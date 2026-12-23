@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>将棋研究室 | 次の一手</title>
+  <style>
+    #board i.target:empty::after {
+      content: "•";
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #f7f5ee;
+      color: #202e2b;
+      font: 15px system-ui;
+      margin: 0;
+    }
+    main {
+      max-width: 970px;
+      margin: auto;
+      padding: 5vh 5%;
+    }
+    header,
+    footer,
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header {
+      border-bottom: 1px solid #cdcfc5;
+      padding-bottom: 18px;
+      color: #225747;
+    }
+    strong {
+      font: bold 22px serif;
+    }
+    article {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 6%;
+      margin-top: 32px;
+    }
+    #board {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      border: 2px solid #62482a;
+      background: #edd09b;
+      box-shadow: 0 4px 8px #5432;
+      container-type: inline-size;
+    }
+    i {
+      aspect-ratio: 1;
+      border: 0.5px solid #937141;
+      display: grid;
+      place-items: center;
+      font: bold 7cqw serif;
+      color: #312010;
+    }
+    i span {
+      font-size: 6.4cqw;
+      line-height: 1.45;
+      text-align: center;
+      width: 89%;
+      background: #ffe2a5;
+      clip-path: polygon(50% 0, 90% 13%, 100% 100%, 0 100%, 10% 13%);
+    }
+    h1 {
+      margin: 0 0 12px;
+      font: bold 28px serif;
+    }
+    p,
+    small {
+      color: #53645e;
+      line-height: 1.8;
+    }
+    button {
+      background: white;
+      border: 1px solid #dcdcd4;
+      border-radius: 9px;
+      width: 100%;
+      margin: 10px 0;
+      padding: 14px;
+      font: bold 19px serif;
+      color: inherit;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      background: #194f42;
+      color: white;
+    }
+    button b {
+      font: 600 15px system-ui;
+    }
+    #pv {
+      line-height: 2.1;
+    }
+    #pv span {
+      display: inline-block;
+      margin-right: 8px;
+    }
+    footer {
+      margin-top: 24px;
+      border-top: 1px solid #cdcfc5;
+      padding-top: 16px;
+    }
+    a {
+      color: #225747;
+    }
+    @media (max-width: 720px) {
+      article {
+        display: block;
+      }
+      #board {
+        max-width: 400px;
+        margin: 0 auto 22px;
+      }
+      main {
+        padding: 18px;
+      }
+    }
+  </style>
+  <main>
+    <header><strong>☗ 将棋研究室</strong>序盤　／　先手番</header>
+    <article>
+      <section>
+        <div id="board"></div>
+        <p>▲７六歩　△３四歩 まで</p>
+      </section>
+      <section>
+        <h1>次の一手</h1>
+        <small>候補手を選ぶと、盤上に移動元と移動先が表示されます。</small>
+        <div id="list">解析中…</div>
+        <p>読み筋</p>
+        <div id="pv" aria-live="polite"></div>
+      </section>
+    </article>
+    <footer>
+      <small>やねうら王　深さ 8 ｜ 評価値は先手視点</small
+      ><a href="/api/analysis">JSON を見る</a>
+    </footer>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id)
+    fetch("/api/analysis")
+      .then((r) => r.json())
+      .then(({ sfen, candidates }) => {
+        const cells = [],
+          names = "歩香桂銀金角飛玉"
+        for (const ch of sfen
+          .split(" ")[0]
+          .replaceAll("/", "")
+          .replace(/[1-9]/g, (n) => " ".repeat(+n))) {
+          const cell = document.createElement("i")
+          if (ch != " ") {
+            const p = document.createElement("span")
+            p.textContent = names["PLNSGBRK".indexOf(ch.toUpperCase())]
+            if (ch === ch.toLowerCase()) p.style.transform = "rotate(180deg)"
+            cell.append(p)
+          }
+          cells.push(cell)
+          el("board").append(cell)
+        }
+        el("list").replaceChildren()
+        candidates.forEach(({ notation, score, move, rank }) => {
+          const btn = document.createElement("button")
+          btn.textContent = rank + "　" + notation[0]
+          const value = document.createElement("b")
+          value.textContent = (score.value > 0 ? "+" : "") + score.value + " cp"
+          btn.append(value)
+          el("list").append(btn)
+          btn.onclick = () => {
+            for (const b of document.querySelectorAll("button"))
+              b.setAttribute("aria-pressed", b === btn)
+            cells.forEach((c) => {
+              c.style.background = ""
+              c.classList.remove("target")
+            })
+            const at = (i) =>
+              cells[(move.charCodeAt(i + 1) - 97) * 9 + 9 - Number(move[i])]
+            at(0).style.background = "#f3a95b"
+            at(2).style.background = "#96c7ac"
+            at(2).classList.add("target")
+
+            el("pv").replaceChildren(
+              ...notation.map((n) => {
+                const s = document.createElement("span")
+                s.textContent = n
+                return s
+              }),
+            )
+          }
+        })
+        el("list").firstChild.click()
+      })
+      .catch(
+        () =>
+          (el("list").textContent =
+            "解析に失敗しました。再読み込みしてください。"),
+      )
+  </script>
+</html>

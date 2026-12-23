@@ -45,3 +45,10 @@ test("real engine returns three distinct legal lines via Hono", async () => {
   }
   expect(moves.size).toBe(3)
 }, 20000)
+
+test("serves the board at the root", async () => {
+  const response = await app.request("/")
+  expect(response.status).toBe(200)
+  expect(response.headers.get("content-type")).toContain("text/html")
+  expect(await response.text()).toContain('id="board"')
+})
