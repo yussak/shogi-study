@@ -10,7 +10,8 @@ test("fixture is the position after two pawn moves", () => {
 })
 
 test("distinguishes signed cp, mate and bounds", () => {
-  const info = (s: string) => parseInfo("info depth 8 multipv 1 score " + s + " pv 2g2f")
+  const info = (s: string) =>
+    parseInfo("info depth 8 multipv 1 score " + s + " pv 2g2f")
   expect(info("cp -12")?.score).toEqual({ type: "cp", value: -12 })
   expect(info("mate 3")?.score).toEqual({ type: "mate", value: 3 })
   expect(info("mate -")?.score.value).toBe("-")
@@ -18,11 +19,16 @@ test("distinguishes signed cp, mate and bounds", () => {
 })
 
 test("does not backfill missing ranks with earlier depths", () => {
-  expect(() => summarize([
-    "info depth 8 score cp 12 multipv 1 pv 2g2f",
-    "info depth 8 score cp 11 multipv 2 pv 6i7h",
-    "info depth 7 score cp 10 multipv 3 pv 9g9f"
-  ], "2g2f")).toThrow("Incomplete")
+  expect(() =>
+    summarize(
+      [
+        "info depth 8 score cp 12 multipv 1 pv 2g2f",
+        "info depth 8 score cp 11 multipv 2 pv 6i7h",
+        "info depth 7 score cp 10 multipv 3 pv 9g9f",
+      ],
+      "2g2f",
+    ),
+  ).toThrow("Incomplete")
 })
 
 test("validates later moves as well", () => {
@@ -51,4 +57,45 @@ test("serves the board at the root", async () => {
   expect(response.status).toBe(200)
   expect(response.headers.get("content-type")).toContain("text/html")
   expect(await response.text()).toContain('id="board"')
+})
+
+const interrupted = [
+  "手合割：平手",
+  "手数----指手---------消費時間--",
+  "   1 ７六歩(77)   ( 0:01/00:00:01)",
+  "*#定跡: ▲７六歩   ▲２六歩",
+  "   2 ８四歩(83)",
+  "   3 ２六歩(27)",
+  "   4 中断         ( 0:01/00:00:02)",
+  "まで3手で中断",
+].join("\r\n")
+function requestKif(kif: string, ply?: number) {
+  return app.request("/api/kif", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kif, ply }),
+  })
+}
+test("interruption and commentary do not advance the position", async () => {
+  const game = await (await requestKif(interrupted)).json()
+  expect(game.frames.map((f: { move: string }) => f.move)).toEqual([
+    "",
+    "7g7f",
+    "8c8d",
+    "2g2f",
+  ])
+  expect(game.result).toBe("中断")
+  const analysis = await (await requestKif(interrupted, 3)).json()
+  expect(analysis.sfen).toBe(game.frames[3].sfen)
+  expect(analysis.sideToMove).toBe("white")
+  expect(analysis.candidates).toHaveLength(3)
+  for (const c of analysis.candidates) {
+    expect(c.reason).toBeTruthy()
+    expect(replay(c.pv, analysis.sfen)).toEqual(c.notation)
+  }
+}, 20000)
+test("invalid moves, unknown input and out of range ply fail before search", async () => {
+  for (const kif of ["garbage", interrupted.replace("７六歩", "７五歩")])
+    expect((await requestKif(kif)).status).toBe(400)
+  expect((await requestKif(interrupted, 4)).status).toBe(400)
 })

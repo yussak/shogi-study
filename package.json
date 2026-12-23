@@ -9,6 +9,7 @@
     "tsshogi": "^2.3.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
@@ -16,8 +17,9 @@
   "scripts": {
     "start": "node src/server.ts",
     "analyze": "node src/cli.ts",
-    "test": "vitest run",
-    "check": "tsc --noEmit"
+    "test": "vitest run src",
+    "check": "tsc --noEmit",
+    "e2e": "playwright test"
   },
   "engines": {
     "node": "24.x"

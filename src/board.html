@@ -3,203 +3,879 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>将棋研究室 | 次の一手</title>
+  />
+  <title>将棋研究室 ｜ 次の一手</title>
   <style>
-    #board i.target:empty::after {
-      content: "•";
-    }
-
     * {
       box-sizing: border-box;
     }
     body {
-      background: #f7f5ee;
-      color: #202e2b;
-      font: 15px system-ui;
       margin: 0;
+      background: #f6f5ef;
+      color: #1d312e;
+      font:
+        15px/1.65 system-ui,
+        sans-serif;
     }
     main {
-      max-width: 970px;
+      max-width: 1080px;
+      padding: 0 4%;
       margin: auto;
-      padding: 5vh 5%;
     }
     header,
-    footer,
-    button {
+    .row,
+    .hand,
+    nav,
+    .pick div {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
     }
     header {
-      border-bottom: 1px solid #cdcfc5;
-      padding-bottom: 18px;
-      color: #225747;
+      padding: 22px 0;
+      border-bottom: 1px solid #d4d9d2;
+    }
+    strong,
+    h1,
+    .move {
+      font:
+        700 24px "Yu Mincho",
+        serif;
     }
     strong {
-      font: bold 22px serif;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      letter-spacing: 2px;
+    }
+    .logo {
+      background: #174e44;
+      color: white;
+      clip-path: polygon(50% 0, 90% 14%, 100% 100%, 0 100%, 10% 14%);
+      padding: 9px 7px 4px;
+      font-size: 18px;
     }
     article {
       display: grid;
-      grid-template-columns: 1.1fr 1fr;
+      grid-template-columns: 1fr 1fr;
       gap: 6%;
-      margin-top: 32px;
+      margin: 25px 0;
+    }
+    button,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #cdd5cf;
+      background: #fff;
+      border-radius: 9px;
+      padding: 8px 14px;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: #1c6959;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .primary {
+      background: #155146;
+      color: white;
+      border-color: #155146;
+      font-weight: 600;
+    }
+    small,
+    footer,
+    .sub {
+      font-size: 13px;
+      color: #596d67;
+    }
+    .hand {
+      padding: 8px 0;
+      font-weight: 600;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+    }
+    .hand b,
+    #turn {
+      font-size: 13px;
+      background: #e1ebe4;
+      color: #164f43;
+      padding: 3px 10px;
+      border-radius: 6px;
+    }
+    #grid {
+      display: grid;
+      grid-template-columns: 1fr 18px;
+      align-items: center;
+    }
+    #files,
+    #ranks {
+      display: grid;
+      text-align: center;
+      font: 13px serif;
+      color: #68726a;
+    }
+    #files {
+      grid-template-columns: repeat(9, 1fr);
+      margin: 2px 18px 4px 0;
+    }
+    #ranks {
+      height: 100%;
+      align-items: center;
+      grid-template-rows: repeat(9, 1fr);
     }
     #board {
       display: grid;
       grid-template-columns: repeat(9, 1fr);
-      border: 2px solid #62482a;
-      background: #edd09b;
-      box-shadow: 0 4px 8px #5432;
       container-type: inline-size;
+      background: linear-gradient(115deg, #f6d9a6, #ecc28a);
+      border: 1.5px solid #644622;
+      box-shadow:
+        0 4px 0 #b58c56,
+        0 7px 14px #76502119;
+      margin-bottom: 5px;
     }
-    i {
-      aspect-ratio: 1;
-      border: 0.5px solid #937141;
+    .cell,
+    .hand button {
+      padding: 0;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      touch-action: manipulation;
+    }
+    .hand button {
+      min-width: 32px;
+      font-weight: 700;
+      border-radius: 5px;
+    }
+    .cell {
       display: grid;
       place-items: center;
-      font: bold 7cqw serif;
-      color: #312010;
+      aspect-ratio: 1;
+      border: 0.5px solid #956e42;
+      color: #2d2118;
+      font: bold 6.5cqw serif;
     }
-    i span {
-      font-size: 6.4cqw;
-      line-height: 1.45;
+    .cell span {
+      display: grid;
+      place-items: center;
+      width: 87%;
+      height: 92%;
+      background: linear-gradient(#ffe6ad, #ffda94);
+      clip-path: polygon(50% 0, 89% 14%, 100% 100%, 0 100%, 11% 14%);
+      padding-top: 6%;
+      text-shadow: 0 1px #fff6;
+    }
+    .cell.away span {
+      transform: rotate(180deg);
+    }
+    .promoted {
+      color: #9f311d;
+    }
+    .cell {
+      position: relative;
+      min-width: 0;
+      width: 100%;
+    }
+    .cell:focus-visible {
+      outline: 3px solid #195745;
+      z-index: 1;
+    }
+    .cell.chosen,
+    .hand .chosen {
+      box-shadow: inset 0 0 0 2px #a34527;
+    }
+    .cell.valid::after {
+      content: "";
+      position: absolute;
+      inset: 34%;
+      background: rgb(151 82 11 / 56%);
+      pointer-events: none;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #branch {
+      margin: 10px 0;
+      padding: 12px;
+      border: 1px solid #b8cec4;
+      border-radius: 10px;
+      background: #e9f1eb;
+    }
+    #branch .row {
+      justify-content: flex-start;
+      flex-wrap: wrap;
+    }
+    #history {
+      margin: 5px 0 10px;
+      max-height: 5em;
+      overflow: auto;
+      overflow-wrap: anywhere;
+    }
+    #promotion {
+      max-width: 350px;
+    }
+    #promotion button {
+      flex: 1;
+    }
+    #promotion p {
+      margin-top: 0;
+    }
+    .choice {
+      position: relative;
+    }
+    .choice .pick {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+      margin: 0;
+    }
+    .choice .pick div {
+      margin: 0;
+      justify-content: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .choice {
+      background: white;
+      border: 1px solid #cdd5cf;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin: 10px 0;
+    }
+    .choice:has([aria-pressed="true"]) {
+      border-color: #196456;
+      background: #edf5ef;
+      box-shadow: inset 4px 0 #196456;
+    }
+    .choice .pick::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    .choice .row {
+      margin-bottom: 6px;
+    }
+    .play {
+      position: relative;
+      flex: none;
+      font-size: 14px;
+      padding: 7px 12px;
+    }
+    .reason {
+      font-size: 14px;
+    }
+    #surface {
+      position: relative;
+    }
+    #arrow {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #arrow path {
+      fill: #008849;
+      stroke: #fffde7;
+      stroke-width: 1.2;
+      stroke-linejoin: round;
+      opacity: 0.91;
+    }
+    .hand .origin {
+      outline: 2px solid #008849;
+      outline-offset: 2px;
+      border-radius: 3px;
+    }
+    nav {
+      margin: 10px 0;
+    }
+    nav select {
+      flex: 1;
+      min-width: 0;
       text-align: center;
-      width: 89%;
-      background: #ffe2a5;
-      clip-path: polygon(50% 0, 90% 13%, 100% 100%, 0 100%, 10% 13%);
+    }
+    nav button {
+      font-size: 20px;
+      line-height: 1.2;
+    }
+    #flip {
+      background: none;
+      border: 0;
+      font-size: 13px;
+      padding: 4px;
     }
     h1 {
-      margin: 0 0 12px;
-      font: bold 28px serif;
+      margin: 0;
+      font-size: 28px;
     }
-    p,
-    small {
-      color: #53645e;
-      line-height: 1.8;
+    #intro {
+      margin: 6px 0 16px;
     }
-    button {
-      background: white;
-      border: 1px solid #dcdcd4;
-      border-radius: 9px;
+    .pick {
       width: 100%;
+      text-align: left;
+      display: block;
       margin: 10px 0;
-      padding: 14px;
-      font: bold 19px serif;
-      color: inherit;
-      cursor: pointer;
+      padding: 14px 17px;
+      line-height: 1.65;
+      font-size: 14px;
     }
-    button[aria-pressed="true"] {
-      background: #194f42;
-      color: white;
+    .pick b {
+      color: #196456;
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
     }
-    button b {
-      font: 600 15px system-ui;
+    .move {
+      font-size: 21px;
+    }
+    .move em {
+      font: 600 13px system-ui;
+      color: #52766b;
+      margin-right: 12px;
     }
     #pv {
-      line-height: 2.1;
+      line-height: 2;
+      margin: 8px 0;
     }
     #pv span {
       display: inline-block;
-      margin-right: 8px;
+      margin-right: 12px;
     }
     footer {
-      margin-top: 24px;
-      border-top: 1px solid #cdcfc5;
-      padding-top: 16px;
+      border-top: 1px solid #d4d9d2;
+      padding: 16px 0 25px;
     }
-    a {
-      color: #225747;
+    dialog {
+      width: min(92vw, 540px);
+      border: 0;
+      border-radius: 16px;
+      padding: 24px;
+      color: inherit;
     }
-    @media (max-width: 720px) {
+    dialog::backdrop {
+      background: #122e2980;
+    }
+    textarea {
+      display: block;
+      resize: vertical;
+      width: 100%;
+      min-height: 180px;
+      margin: 12px 0;
+      font-size: 16px;
+    }
+    #err {
+      color: #9b351b;
+    }
+    @media (max-width: 760px) {
       article {
         display: block;
+        margin-top: 12px;
       }
-      #board {
-        max-width: 400px;
-        margin: 0 auto 22px;
+      section {
+        max-width: 490px;
+        margin: 0 auto 24px;
       }
-      main {
-        padding: 18px;
+      header {
+        padding: 12px 0;
+      }
+      strong {
+        font-size: 19px;
+        letter-spacing: 0;
+      }
+      button {
+        padding: 8px 10px;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      nav {
+        gap: 5px;
       }
     }
   </style>
   <main>
-    <header><strong>☗ 将棋研究室</strong>序盤　／　先手番</header>
+    <header>
+      <strong><span class="logo">歩</span>将棋研究室</strong
+      ><button class="primary" id="open">＋ 棋譜を貼り付け</button>
+    </header>
     <article>
       <section>
-        <div id="board"></div>
-        <p>▲７六歩　△３四歩 まで</p>
+        <div class="row">
+          <small id="status"></small><button id="flip">↻ 盤面を反転</button>
+        </div>
+        <div id="surface">
+          <div class="hand" id="far"></div>
+          <div id="files"></div>
+          <div id="grid">
+            <div id="board"></div>
+            <div id="ranks"></div>
+          </div>
+          <div class="hand" id="near"></div>
+          <svg id="arrow" aria-hidden="true"><path id="shaft" /></svg>
+        </div>
+        <div id="branch" hidden>
+          <b id="branchTitle"></b>
+          <div id="history"></div>
+          <div class="row">
+            <button id="undo">↶ 一手戻る</button
+            ><button id="reset">検討開始に戻る</button>
+          </div>
+        </div>
+        <nav id="record">
+          <button id="first" aria-label="開始局面">«</button
+          ><button id="prev" aria-label="一手戻る">‹</button
+          ><select id="ply" aria-label="局面を選択"></select
+          ><button id="next" aria-label="一手進む">›</button
+          ><button id="last" aria-label="最終局面">»</button>
+        </nav>
       </section>
       <section>
-        <h1>次の一手</h1>
-        <small>候補手を選ぶと、盤上に移動元と移動先が表示されます。</small>
-        <div id="list">解析中…</div>
-        <p>読み筋</p>
-        <div id="pv" aria-live="polite"></div>
+        <div class="row">
+          <h1>次の一手</h1>
+          <b id="turn"></b>
+        </div>
+        <div class="sub" id="intro">
+          盤上の駒や持ち駒を選ぶか、候補の「指す」で試せます。
+        </div>
+        <div id="list" aria-live="polite"></div>
+        <div id="line" hidden>
+          <b>読み筋</b>
+          <div id="pv"></div>
+          <small id="scale"></small>
+        </div>
       </section>
     </article>
     <footer>
-      <small>やねうら王　深さ 8 ｜ 評価値は先手視点</small
-      ><a href="/api/analysis">JSON を見る</a>
+      解析エンジン　やねうら王　／　解説は盤面の変化と定型文に基づく学習用のヒントです。
     </footer>
   </main>
+  <dialog id="promotion" aria-label="成りの選択">
+    <form method="dialog">
+      <p>この駒を成りますか？</p>
+      <div class="row">
+        <button class="primary" value="+">成る</button
+        ><button value="plain">成らず</button>
+      </div>
+      <button value="cancel" style="width: 100%; margin-top: 10px">
+        キャンセル
+      </button>
+    </form>
+  </dialog>
+  <dialog id="modal">
+    <div class="row">
+      <strong>棋譜の読み込み</strong
+      ><button id="close" aria-label="閉じる">×</button>
+    </div>
+    <p>
+      ぴよ将棋の「棋譜をクリップボードにコピー」で KIF
+      形式を選び、全文を貼り付けてください。
+    </p>
+    <textarea
+      id="input"
+      aria-label="KIF形式の棋譜"
+      placeholder="ここに棋譜を貼り付け"
+      spellcheck="false"
+    ></textarea>
+    <small
+      >中断した対局は最後の手、終局した棋譜は開始局面から表示します。</small
+    >
+    <p id="err" role="alert"></p>
+    <div class="row">
+      <button id="demo">例題に戻す</button
+      ><button class="primary" id="load">読み込んで解析</button>
+    </div>
+  </dialog>
   <script>
-    const el = (id) => document.getElementById(id)
-    fetch("/api/analysis")
-      .then((r) => r.json())
-      .then(({ sfen, candidates }) => {
-        const cells = [],
-          names = "歩香桂銀金角飛玉"
-        for (const ch of sfen
-          .split(" ")[0]
-          .replaceAll("/", "")
-          .replace(/[1-9]/g, (n) => " ".repeat(+n))) {
-          const cell = document.createElement("i")
-          if (ch != " ") {
-            const p = document.createElement("span")
-            p.textContent = names["PLNSGBRK".indexOf(ch.toUpperCase())]
-            if (ch === ch.toLowerCase()) p.style.transform = "rotate(180deg)"
-            cell.append(p)
-          }
-          cells.push(cell)
-          el("board").append(cell)
-        }
-        el("list").replaceChildren()
-        candidates.forEach(({ notation, score, move, rank }) => {
-          const btn = document.createElement("button")
-          btn.textContent = rank + "　" + notation[0]
-          const value = document.createElement("b")
-          value.textContent = (score.value > 0 ? "+" : "") + score.value + " cp"
-          btn.append(value)
-          el("list").append(btn)
-          btn.onclick = () => {
-            for (const b of document.querySelectorAll("button"))
-              b.setAttribute("aria-pressed", b === btn)
-            cells.forEach((c) => {
-              c.style.background = ""
-              c.classList.remove("target")
-            })
-            const at = (i) =>
-              cells[(move.charCodeAt(i + 1) - 97) * 9 + 9 - Number(move[i])]
-            at(0).style.background = "#f3a95b"
-            at(2).style.background = "#96c7ac"
-            at(2).classList.add("target")
-
-            el("pv").replaceChildren(
-              ...notation.map((n) => {
-                const s = document.createElement("span")
-                s.textContent = n
-                return s
-              }),
-            )
-          }
-        })
-        el("list").firstChild.click()
-      })
-      .catch(
-        () =>
-          (el("list").textContent =
-            "解析に失敗しました。再読み込みしてください。"),
+    const $ = (id) => document.getElementById(id)
+    const example =
+      "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ８四歩(83)\n3 ２六歩(27)\n4 中断"
+    const names = {
+      P: "歩",
+      L: "香",
+      N: "桂",
+      S: "銀",
+      G: "金",
+      B: "角",
+      R: "飛",
+      K: "玉",
+      "+P": "と",
+      "+L": "杏",
+      "+N": "圭",
+      "+S": "全",
+      "+B": "馬",
+      "+R": "龍",
+    }
+    let frames = [],
+      ply = 0,
+      kif = "",
+      reverse = false,
+      selected,
+      version = 0
+    const span = (text) => {
+      const s = document.createElement("span")
+      s.textContent = text
+      return s
+    }
+    const ordered = (a) => (reverse ? a.reverse() : a)
+    let variation = [],
+      legal = [],
+      source = "",
+      current = ""
+    function positionName(square) {
+      return (
+        "０１２３４５６７８９"[square[0]] +
+        "一二三四五六七八九"["abcdefghi".indexOf(square[1])]
       )
+    }
+    function highlight() {
+      const targets = new Set(
+        legal.filter((m) => m.startsWith(source)).map((m) => m.slice(2, 4)),
+      )
+      for (const button of $("surface").querySelectorAll("button")) {
+        button.classList.toggle(
+          "chosen",
+          !!source && button.dataset.from === source,
+        )
+        button.classList.toggle(
+          "valid",
+          !!source && targets.has(button.dataset.square),
+        )
+      }
+      drawArrow()
+    }
+    function choose(from, to) {
+      if (source && to) {
+        const moves = legal.filter((m) => m.slice(0, 4) === source + to)
+        if (moves.length === 1) return play(moves[0])
+        if (moves.length === 2) {
+          const dialog = $("promotion")
+          dialog.returnValue = "cancel"
+          dialog.onclose = () => {
+            if (dialog.returnValue !== "cancel")
+              play(source + to + (dialog.returnValue === "+" ? "+" : ""))
+          }
+          dialog.showModal()
+          return
+        }
+      }
+      source =
+        from && from !== source && legal.some((m) => m.startsWith(from))
+          ? from
+          : ""
+      highlight()
+    }
+    function play(move) {
+      if (!legal.includes(move)) return
+      if ($("surface").getBoundingClientRect().top < 0)
+        $("surface").scrollIntoView({ block: "start" })
+      go(ply, [...variation, move])
+    }
+    $("undo").onclick = () => go(ply, variation.slice(0, -1))
+    $("reset").onclick = () => go(ply)
+    function draw() {
+      const [diagram, side, hand] = current.split(" ")
+      $("turn").textContent = side === "w" ? "後手番" : "先手番"
+      for (const white of [false, true]) {
+        const h = $(white === reverse ? "near" : "far")
+        const b = document.createElement("b")
+        b.textContent = white ? "後手" : "先手"
+        const pieces = Array.from(hand.matchAll(/(\d*)([a-z])/gi))
+          .filter((m) => (m[2] === m[2].toLowerCase()) === white)
+          .map((m) => {
+            const piece = document.createElement(
+              white === (side === "w") ? "button" : "span",
+            )
+            piece.textContent = names[m[2].toUpperCase()] + m[1]
+            if (piece.tagName === "BUTTON") {
+              piece.dataset.from = m[2].toUpperCase() + "*"
+              piece.onclick = () => choose(piece.dataset.from)
+              piece.setAttribute("aria-label", "持ち駒の" + piece.textContent)
+            }
+            piece.dataset.piece = m[2].toUpperCase()
+            return piece
+          })
+        h.replaceChildren(b, ...(pieces.length ? pieces : ["持ち駒なし"]))
+      }
+      $("files").replaceChildren(
+        ...ordered([..."９８７６５４３２１"]).map(span),
+      )
+      $("ranks").replaceChildren(
+        ...ordered([..."一二三四五六七八九"]).map(span),
+      )
+      const cells = diagram
+        .replaceAll("/", "")
+        .replace(/[1-9]/g, (n) => ".".repeat(+n))
+        .match(/\+?./g)
+        .map((piece, i) => {
+          const cell = document.createElement("button")
+          cell.className = "cell"
+          cell.dataset.square =
+            String(9 - (i % 9)) + "abcdefghi"[Math.floor(i / 9)]
+          if (piece !== ".") {
+            cell.append(span(names[piece.toUpperCase()]))
+            cell.classList.toggle(
+              "away",
+              (piece === piece.toLowerCase()) !== reverse,
+            )
+            cell.classList.toggle("promoted", piece.startsWith("+"))
+          }
+          cell.dataset.from = cell.dataset.square
+          cell.setAttribute(
+            "aria-label",
+            positionName(cell.dataset.square) + cell.textContent,
+          )
+          cell.onclick = () => choose(cell.dataset.square, cell.dataset.square)
+          return cell
+        })
+      $("board").replaceChildren(...ordered(cells))
+      highlight()
+    }
+    function drawArrow() {
+      const path = $("shaft")
+      path.removeAttribute("d")
+      document.querySelector(".hand .origin")?.classList.remove("origin")
+      if (!selected || source) return
+
+      const move = selected.move
+      const square = (id) => $("board").querySelector(`[data-square="${id}"]`)
+      const white = current.split(" ")[1] === "w"
+      const hand = $(white === reverse ? "near" : "far")
+      const drop = move[1] === "*"
+      const originCell = drop
+        ? hand.querySelector(`[data-piece="${move[0]}"]`)
+        : square(move.slice(0, 2))
+      const target = square(move.slice(2, 4))
+      if (!originCell || !target) return
+      if (drop) originCell.classList.add("origin")
+
+      const bounds = $("arrow").getBoundingClientRect()
+      const center = (el) => {
+        const r = el.getBoundingClientRect()
+        return [
+          r.left + r.width / 2 - bounds.left,
+          r.top + r.height / 2 - bounds.top,
+        ]
+      }
+      const [x, y] = center(originCell)
+      const [tx, ty] = center(target)
+      const length = Math.hypot(tx - x, ty - y)
+      const angle = (Math.atan2(ty - y, tx - x) * 180) / Math.PI
+      const unit = Math.min(target.getBoundingClientRect().width, length) / 10
+      const neck = length - 4 * unit
+      const start = (drop ? 2 : 1.8) * unit
+      path.setAttribute("transform", `translate(${x} ${y}) rotate(${angle})`)
+      path.setAttribute(
+        "d",
+        [
+          `M ${start} ${-0.68 * unit} H ${neck} V ${-2.2 * unit}`,
+          `L ${length} 0 L ${neck} ${2.2 * unit} V ${0.68 * unit} H ${start} Z`,
+        ].join(" "),
+      )
+    }
+    new ResizeObserver(drawArrow).observe($("surface"))
+
+    function mark(c, keepSource = false) {
+      selected = c
+      if (!keepSource) source = ""
+      highlight()
+      for (const btn of $("list").querySelectorAll(".pick"))
+        btn.setAttribute("aria-pressed", btn.dataset.move === c.move)
+      $("pv").replaceChildren(...c.notation.map(span))
+    }
+    async function api(kif, ply, token, options = {}, retries = 10) {
+      const res = await fetch("/api/kif", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kif, ply, ...options }),
+      })
+      if (res.status === 429 && retries && token === version) {
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        if (token !== version) return
+        return api(kif, ply, token, options, retries - 1)
+      }
+      const data = await res.json()
+      if (!res.ok) throw Error(data.error)
+      return data
+    }
+    function score({ type, value }) {
+      if (type === "cp") return (value > 0 ? "+" : "") + value + " cp"
+      const losing = String(value).startsWith("-")
+      return (
+        (typeof value === "number" ? Math.abs(value) + "手で" : "") +
+        (losing ? "詰まされる" : "詰み")
+      )
+    }
+    async function go(n, moves = []) {
+      const token = ++version
+      selected = null
+      source = ""
+      legal = []
+      $("line").hidden = true
+      $("list").textContent = "解析中…"
+      $("surface").inert = true
+      $("record").inert = true
+      try {
+        const position = await api(kif, n, token, {
+          variation: moves,
+          positionOnly: true,
+        })
+        if (token !== version) return
+        current = position.sfen
+        legal = position.legal
+        variation = moves
+        ply = n
+        $("surface").inert = false
+        $("record").inert = false
+        $("record").hidden = moves.length > 0
+        $("branch").hidden = !moves.length
+        $("branchTitle").textContent =
+          "検討中　" +
+          (n ? n + "手目" : "開始局面") +
+          "から " +
+          moves.length +
+          "手"
+        $("history").textContent = position.labels.join("　")
+        $("history").scrollTop = $("history").scrollHeight
+        $("ply").value = n
+        $("prev").disabled = $("first").disabled = n === 0
+        $("next").disabled = $("last").disabled = n === frames.length - 1
+        draw()
+        if (moves.length >= 256) {
+          legal = []
+          $("list").textContent =
+            "検討は256手までです。一手戻るか、検討開始に戻ってください。"
+          return
+        }
+        const data = await api(kif, n, token, { variation: moves })
+        if (token !== version) return
+        if (data.terminal) {
+          $("list").textContent =
+            data.terminal === "mate"
+              ? "詰みです。一手戻ると、詰ませた手を確認できます。"
+              : "合法手がありません。"
+          return
+        }
+        $("list").replaceChildren()
+        for (const c of data.candidates) {
+          const btn = document.createElement("button")
+          btn.className = "pick"
+          btn.dataset.move = c.move
+          const row = document.createElement("div"),
+            title = span(
+              c.notation[0] +
+                (c.move[1] === "*" && !c.notation[0].endsWith("打")
+                  ? "打"
+                  : ""),
+            ),
+            rank = document.createElement("em"),
+            points = document.createElement("b")
+          title.className = "move"
+          rank.textContent = "0" + c.rank
+          title.prepend(rank)
+          points.textContent = score(c.score)
+          row.append(title, points)
+          btn.append(row)
+          btn.onclick = () => mark(c)
+          const card = document.createElement("div"),
+            head = document.createElement("div")
+          card.className = "choice"
+          head.className = "row"
+          const action = document.createElement("button")
+          action.className = "play primary"
+          action.textContent = "指す"
+          action.setAttribute("aria-label", c.notation[0] + "を指す")
+          action.onclick = () => play(c.move)
+          const reason = span(c.reason)
+          reason.className = "reason"
+          head.append(btn, action)
+          card.append(head, reason)
+          $("list").append(card)
+        }
+        mark(data.candidates[0], true)
+        $("scale").textContent =
+          "深さ " +
+          data.candidates[0].depth +
+          " ／ 評価値は" +
+          $("turn").textContent.slice(0, 2) +
+          "視点。正の値ほど手番側が有利です。"
+        $("line").hidden = false
+      } catch (e) {
+        if (token === version) {
+          const retry = document.createElement("button")
+          retry.textContent = "再解析"
+          retry.onclick = () => go(n, moves)
+          $("record").inert = false
+          $("list").replaceChildren(e.message + " ", retry)
+        }
+      }
+    }
+    async function load(raw, demo = false) {
+      $("load").disabled = $("demo").disabled = true
+      $("err").textContent = ""
+      try {
+        const text = raw
+          .replace(/^\uFEFF/, "")
+          .replace(/\r\n?/g, "\n")
+          .split("\n")
+          .filter(
+            (l) =>
+              !/^\s*[*#]|^(先手|後手|棋戦|開始日時|終了日時|対局設定|対局結果|戦型)：/.test(
+                l,
+              ),
+          )
+          .join("\n")
+        const game = await api(text)
+        kif = text
+        frames = game.frames
+        const n = game.result && game.result !== "中断" ? 0 : frames.length - 1
+        reverse = frames[n].sfen.split(" ")[1] === "w"
+        $("status").textContent =
+          (demo ? "例題" : "読み込み済み") +
+          "　" +
+          (frames.length - 1) +
+          "手　" +
+          game.result
+        $("ply").replaceChildren(
+          ...frames.map(
+            (f, i) => new Option((i ? i + "手目　" : "") + f.label, i),
+          ),
+        )
+        $("modal").close()
+        $("input").value = ""
+        go(n)
+      } catch (e) {
+        $("err").textContent = e.message
+        if (!frames.length) $("modal").showModal()
+      } finally {
+        $("load").disabled = $("demo").disabled = false
+      }
+    }
+    $("open").onclick = () => {
+      $("err").textContent = ""
+      $("modal").showModal()
+      $("input").focus()
+    }
+    $("close").onclick = () => $("modal").close()
+    $("load").onclick = () => load($("input").value)
+    $("demo").onclick = () => load(example, true)
+    $("flip").onclick = () => {
+      if (!current) return
+      reverse = !reverse
+      draw()
+    }
+    $("ply").onchange = (e) => go(Number(e.target.value))
+    $("first").onclick = () => go(0)
+    $("last").onclick = () => go(frames.length - 1)
+    $("next").onclick = () => go(ply + 1)
+    $("prev").onclick = () => go(ply - 1)
+    load(example, true)
   </script>
 </html>
