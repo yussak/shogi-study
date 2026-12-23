@@ -1,18 +1,91 @@
+import { bodyLimit } from "hono/body-limit"
+import { readGame, legalMoves, studyPosition } from "./kif.ts"
 import { readFileSync } from "node:fs"
 import { Hono } from "hono"
 import { analyze } from "./engine.ts"
 
 export const app = new Hono()
 const board = readFileSync(new URL("./board.html", import.meta.url), "utf8")
-app.get("/", c => c.html(board))
+app.get("/", (c) => c.html(board))
 
-let running: ReturnType<typeof analyze> | undefined
-
-app.get("/api/analysis", async c => {
+app.use(
+  "/api/*",
+  bodyLimit({
+    maxSize: 262144,
+    onError: (c) => c.json({ error: "棋譜が長すぎます。" }, 413),
+  }),
+)
+let busy = false
+function run(start?: string, moves?: string[], current?: string) {
+  busy = true
+  return analyze(start, moves, current).finally(() => {
+    busy = false
+  })
+}
+const waitMessage = { error: "解析中です。少し待って再度お試しください。" }
+app.get("/api/analysis", async (c) => {
   c.header("Cache-Control", "no-store")
-  // All callers analyze the same fixed position.
-  running ??= analyze().finally(() => { running = undefined })
-  return c.json(await running)
+  if (busy) return c.json(waitMessage, 429)
+  return c.json(await run())
+})
+app.post("/api/kif", async (c) => {
+  c.header("Cache-Control", "no-store")
+  const input = await c.req
+    .json<{
+      kif: unknown
+      ply?: number
+      variation?: unknown
+      positionOnly?: boolean
+    }>()
+    .catch(() => null)
+  if (typeof input?.kif !== "string")
+    return c.json({ error: "KIF棋譜を貼り付けてください。" }, 400)
+  let game
+  try {
+    game = readGame(input.kif)
+  } catch {
+    return c.json(
+      {
+        error:
+          "棋譜を読み込めません。盤面図と手順を含むKIF本譜を確認してください。",
+      },
+      400,
+    )
+  }
+  const ply = input.ply
+  if (ply === undefined) return c.json(game)
+  if (!Number.isInteger(ply) || !game.frames[ply])
+    return c.json({ error: "手数が範囲外です。" }, 400)
+  let branch
+  try {
+    branch = studyPosition(
+      game.frames[ply].sfen,
+      input.variation === undefined ? [] : input.variation,
+      ply,
+    )
+  } catch {
+    return c.json(
+      { error: "この手は指せません。検討手順を確認してください。" },
+      400,
+    )
+  }
+  if (input.positionOnly === true)
+    return c.json({
+      sfen: branch.sfen,
+      labels: branch.labels,
+      legal: legalMoves(branch.position),
+    })
+  if (busy) return c.json(waitMessage, 429)
+  return c.json(
+    await run(
+      game.frames[0].sfen,
+      game.frames
+        .slice(1, ply + 1)
+        .map((f) => f.move)
+        .concat(branch.history),
+      branch.sfen,
+    ),
+  )
 })
 app.onError((error, c) => {
   console.error(error)
