@@ -90,3 +90,32 @@ test("同じ局面で後手の金上がりと角道を開ける手を比較す�
   await expect(page.locator("#ply")).toHaveValue("0")
   await expect(review).toBeHidden()
 })
+
+test("盤面を反転しても着手評価は指した側の視点を保つ", async ({ page }) => {
+  await page.goto("/")
+  const summary = page.locator("#outlook")
+  const review = page.locator("#review")
+  await expect(summary).toContainText("後手視点")
+  await expect(review).toContainText("着手前後")
+  const value = async () =>
+    Number((await summary.innerText()).match(/（([+-]?\d+)）/)?.[1])
+  const before = await value()
+  const original = await review.innerText()
+  await page.click("#flip")
+  await expect(summary).toContainText("先手視点")
+  expect(before + (await value())).toBe(0)
+  expect(await review.innerText()).toEqual(original)
+  await expect(page.locator(".choice .rating").first()).toHaveText("最善手")
+  await expect(page.locator("body")).not.toContainText(" cp")
+  const best = await page.locator(".pick").first().getAttribute("data-move")
+  await page.locator(".play").nth(2).click()
+  await expect(review).toContainText("検討手")
+  await expect(review).toContainText("後手視点")
+  await review.getByRole("button", { name: /一手戻って/ }).click()
+  await expect(page.locator("#ply")).toBeVisible()
+  await expect(page.locator("#ply")).toHaveValue("3")
+  await expect(page.locator('.pick[aria-pressed="true"]')).toHaveAttribute(
+    "data-move",
+    best!,
+  )
+})

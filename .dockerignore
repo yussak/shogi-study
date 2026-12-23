@@ -1,4 +1,4 @@
 *
 !package*.json
 !src/
-src/*.test.ts
+src/*.test.*

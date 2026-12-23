@@ -272,6 +272,55 @@
     .reason {
       font-size: 14px;
     }
+    #balance {
+      margin-bottom: 16px;
+    }
+    #balance .row {
+      font-size: 13px;
+      gap: 4px;
+    }
+    #balance b {
+      font-size: 16px;
+    }
+    .bar {
+      height: 9px;
+      border-radius: 6px;
+      margin-top: 7px;
+      overflow: hidden;
+      background: #d29c55;
+      position: relative;
+    }
+    .bar::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 50%;
+      width: 2px;
+      background: white;
+    }
+    #fill {
+      height: 100%;
+      background: #196456;
+    }
+    .rating {
+      font-style: normal;
+      display: inline-block;
+      background: #e1eee5;
+      color: #165842;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: bold;
+      margin-right: 6px;
+    }
+    .rating.warn {
+      background: #fae1d5;
+      color: #942f17;
+    }
+    #review button {
+      margin-top: 8px;
+      font-size: 13px;
+      padding: 6px 10px;
+    }
     #review {
       margin-bottom: 18px;
       background: #fffdf5;
@@ -285,10 +334,13 @@
       margin: 8px 0;
       padding-top: 8px;
     }
-    #review span, #review small, .reply {
+    #review span,
+    #review small,
+    .reply {
       display: block;
     }
-    #review small, .reply {
+    #review small,
+    .reply {
       margin-top: 4px;
       color: #47635d;
     }
@@ -458,6 +510,13 @@
         </nav>
       </section>
       <section>
+        <aside id="balance" aria-live="polite" hidden>
+          <div class="row">
+            <small id="nearSide"></small><b id="outlook"></b
+            ><small id="farSide"></small>
+          </div>
+          <div class="bar" aria-hidden="true"><div id="fill"></div></div>
+        </aside>
         <aside id="review" aria-live="polite" hidden></aside>
         <div class="row">
           <h1>次の一手</h1>
@@ -514,7 +573,8 @@
       ><button class="primary" id="load">読み込んで解析</button>
     </div>
   </dialog>
-  <script>
+  <script type="module">
+    import { assess, grade, opposite, outlook, scoreText } from "/feedback.js"
     const $ = (id) => document.getElementById(id)
     const example =
       "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ８四歩(83)\n3 ２六歩(27)\n4 中断"
@@ -726,22 +786,62 @@
       if (!res.ok) throw Error(data.error)
       return data
     }
-    function score({ type, value }) {
-      if (type === "cp") return (value > 0 ? "+" : "") + value + " cp"
-      const losing = String(value).startsWith("-")
-      return (
-        (typeof value === "number" ? Math.abs(value) + "手で" : "") +
-        (losing ? "詰まされる" : "詰み")
-      )
+    let latest
+    function renderBalance() {
+      const score = latest?.candidates[0]?.score
+      const mate = latest?.terminal === "mate"
+      $("balance").hidden = !score && !mate
+      if ($("balance").hidden) return
+      const side = reverse ? "後手" : "先手"
+      const other = reverse ? "先手" : "後手"
+      const nearTurn = (current.split(" ")[1] === "w") === reverse
+      const view = mate
+        ? {
+            label: nearTurn ? "詰まされました" : "詰み",
+            width: nearTurn ? 0 : 100,
+          }
+        : outlook(nearTurn ? score : opposite(score))
+      $("nearSide").textContent = side + "（下）"
+      $("farSide").textContent = other + "（上）"
+      $("outlook").textContent = side + "視点　" + view.label
+      $("fill").style.width = view.width + "%"
+    }
+
+    function badge(label) {
+      const tag = document.createElement("em")
+      tag.className = "rating"
+      tag.classList.toggle("warn", /悪手|疑問|許す|逃した/.test(label))
+      tag.textContent = label
+      return tag
+    }
+
+    // A path includes the main-line index and all moves in this variation.
+    const analyses = new Map()
+    async function analysis(n, moves, token) {
+      const key = [n, ...moves].join("/")
+      if (analyses.has(key)) return analyses.get(key)
+      const data = await api(kif, n, token, { variation: moves })
+      if (token !== version) return
+      analyses.set(key, data)
+      if (analyses.size > 100) analyses.delete(analyses.keys().next().value)
+      return data
     }
     // Compare replies at the same depth. Their scores belong to the opponent.
     const trials = new Map()
-    function reviewMove(n, moves, position, data) {
+    async function reviewMove(n, moves, position, data, token) {
       const reply = data.candidates[0]
       if (!position.lastReason || (!reply && data.terminal !== "mate")) return
       const move = moves.at(-1) || frames[n].move
       const parent = moves.length ? [n, ...moves.slice(0, -1)] : [n - 1]
       const key = parent.join("/")
+      let before
+      try {
+        before = await analysis(parent[0], parent.slice(1), token)
+      } catch {
+        // Keep the current analysis usable if the previous position failed.
+      }
+      if (token !== version) return
+      const report = assess(before, move, reply)
       const result = reply?.score
       const value = result?.type === "cp" ? -result.value : null
       const entry = {
@@ -750,10 +850,8 @@
         reason: position.lastReason,
         value,
         depth: reply?.depth,
-        points: !result ? "詰み" : score({
-          type: result.type,
-          value: result.value === "+" ? "-" : result.value === "-" ? "+" : -result.value,
-        }),
+        points: result ? scoreText(opposite(result)) : "詰み",
+        report,
         response: reply?.notation[0],
       }
       const other = trials.get(key)?.find((item) => item.move !== move)
@@ -764,13 +862,25 @@
       const panel = $("review")
       const title = document.createElement("b")
       const side = position.sfen.split(" ")[1] === "w" ? "先手" : "後手"
-      title.textContent = (other ? "同じ局面の二手を比較" : "直前の一手") + "　" + side + "視点"
+      title.textContent =
+        (other ? "同じ局面の二手を比較" : "直前の一手") + "　" + side + "視点"
       panel.replaceChildren(title)
       for (const item of pair) {
         const row = document.createElement("div")
         const heading = document.createElement("b")
-        heading.textContent = (item === entry ? (moves.length ? "検討手　" : "本譜　") : "比較手　") + item.label + "　" + item.points
-        row.append(heading, span(item.reason))
+        heading.textContent =
+          (item === entry
+            ? moves.length
+              ? "検討手　"
+              : "本譜　"
+            : "比較手　") +
+          item.label +
+          "　" +
+          item.points
+        row.append(badge(item.report.label), heading)
+        if (item.report.change)
+          row.append(span("着手前後　" + item.report.change))
+        row.append(span(item.reason))
         if (item.response) {
           const response = document.createElement("small")
           response.textContent = "相手の応手例　" + item.response
@@ -778,16 +888,33 @@
         }
         panel.append(row)
       }
+      const alternative = report.alternative
+      if (alternative) {
+        const button = document.createElement("button")
+        button.textContent = "一手戻って " + alternative.notation[0] + " を見る"
+        button.onclick = () => go(parent[0], parent.slice(1))
+        panel.append(button)
+      }
       const note = document.createElement("small")
       if (!other) {
         note.textContent = "一手戻って別の手を試すと、ここで比較できます。"
-      } else if (value !== null && other.value !== null && entry.depth === other.depth) {
+      } else if (
+        value !== null &&
+        other.value !== null &&
+        entry.depth === other.depth
+      ) {
         const gap = Math.abs(value - other.value)
         const better = value > other.value ? entry : other
-        note.textContent = (gap ? better.label + "の評価が " + gap + " cp 高めです。" : "同じ評価です。") +
-          "深さ" + entry.depth + "の読みです。小差なら相手の応手も比べましょう。"
+        note.textContent =
+          (gap
+            ? better.label + "の評価が " + gap + " 点高めです。"
+            : "同じ評価です。") +
+          "深さ" +
+          entry.depth +
+          "の読みです。小差なら相手の応手も比べましょう。"
       } else {
-        note.textContent = "詰みを含む場合や読みの深さが違う場合は点差を出しません。"
+        note.textContent =
+          "詰みを含む場合や読みの深さが違う場合は点差を出しません。"
       }
       panel.append(note)
       panel.hidden = false
@@ -797,6 +924,8 @@
       selected = null
       source = ""
       legal = []
+      latest = undefined
+      $("balance").hidden = true
       $("review").hidden = true
       $("line").hidden = true
       $("list").textContent = "解析中…"
@@ -834,9 +963,11 @@
             "検討は256手までです。一手戻るか、検討開始に戻ってください。"
           return
         }
-        const data = await api(kif, n, token, { variation: moves })
+        const data = await analysis(n, moves, token)
         if (token !== version) return
-        reviewMove(n, moves, position, data)
+        latest = data
+        renderBalance()
+        void reviewMove(n, moves, position, data, token)
         if (data.terminal) {
           $("list").textContent =
             data.terminal === "mate"
@@ -861,7 +992,7 @@
           title.className = "move"
           rank.textContent = "0" + c.rank
           title.prepend(rank)
-          points.textContent = score(c.score)
+          points.textContent = scoreText(c.score)
           row.append(title, points)
           btn.append(row)
           btn.onclick = () => mark(c)
@@ -881,14 +1012,15 @@
           const detail = document.createElement("small")
           detail.className = "reply"
           const best = data.candidates[0].score
+          detail.append(badge(grade(best, c.score, c.rank === 1)))
           const parts = []
           if (c.rank > 1 && best.type === "cp" && c.score.type === "cp") {
             const gap = best.value - c.score.value
-            parts.push(gap ? "第1候補との差 " + gap + " cp" : "第1候補と同点")
+            parts.push(gap ? "第1候補との差 " + gap + "点" : "第1候補と同点")
           }
           if (c.notation[1]) parts.push("応手例 " + c.notation[1])
-          detail.textContent = parts.join("　／　")
-          if (parts.length) card.append(detail)
+          detail.append(parts.join("　／　"))
+          card.append(detail)
           $("list").append(card)
         }
         mark(data.candidates[0], true)
@@ -897,7 +1029,7 @@
           data.candidates[0].depth +
           " ／ 評価値は" +
           $("turn").textContent.slice(0, 2) +
-          "視点。正の値ほど手番側が有利です。"
+          "視点。判定は短い探索による目安です。"
         $("line").hidden = false
       } catch (e) {
         if (token === version) {
@@ -926,6 +1058,7 @@
           .join("\n")
         const game = await api(text)
         trials.clear()
+        analyses.clear()
         kif = text
         frames = game.frames
         const n = game.result && game.result !== "中断" ? 0 : frames.length - 1
@@ -962,6 +1095,7 @@
     $("flip").onclick = () => {
       if (!current) return
       reverse = !reverse
+      renderBalance()
       draw()
     }
     $("ply").onchange = (e) => go(Number(e.target.value))
