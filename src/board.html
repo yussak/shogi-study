@@ -995,7 +995,6 @@
       const [entry, other] = pair
       const panel = $("review")
       const title = document.createElement("summary")
-      title.textContent = other ? "同じ局面の二手を比較" : "直前の一手"
       panel.replaceChildren(title)
       let alternative
       for (const item of pair) {
@@ -1008,17 +1007,18 @@
             : "詰まされました"
         const row = document.createElement("div")
         const heading = document.createElement("b")
-        heading.textContent =
-          (mine ? "自分の手" : "相手の手") +
-          (item === entry
-            ? item.trial
-              ? "（検討手）"
-              : "（本譜）"
-            : "（比較手）") +
-          item.label +
-          "　" +
-          points
-        row.append(badge(report.label), heading)
+        if (item === entry) {
+          title.append(
+            mine ? "自分の手　" : "相手の手　",
+            item.label + "　",
+            badge(report.label),
+          )
+          heading.textContent = (item.trial ? "検討手" : "本譜") + "　" + points
+        } else {
+          heading.textContent = "比較手　" + item.label + "　" + points
+          row.append(badge(report.label))
+        }
+        row.append(heading)
         if (report.change) row.append(span("着手前後　" + report.change))
         row.append(span(reasonFor(item.reason, mine)))
         if (item.reply) {
