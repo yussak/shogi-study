@@ -6,6 +6,17 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
   await expect(page.locator("#turn")).toHaveText("自分の番")
   const cards = page.locator(".choice")
   await expect(cards).toHaveCount(3)
+  for (const [width, height] of [
+    [375, 667],
+    [360, 740],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect(cards.last()).toBeInViewport({ ratio: 1 })
+  }
+  await expect(page.locator("#pv")).toBeHidden()
+  await page.locator("#line summary").click()
+  await expect(page.locator("#pv")).toBeVisible()
   await cards.nth(1).locator(".pick").click()
   await expect(cards.nth(1).locator(".pick")).toHaveAttribute(
     "aria-pressed",
@@ -67,10 +78,12 @@ test("同じ局面で後手の金上がりと角道を開ける手を比較す�
   const review = page.locator("#review")
   const cell = (id: string) => page.locator('[data-square="' + id + '"]')
   await expect(page.locator(".choice")).toHaveCount(3)
-  await expect(page.locator(".choice").nth(1)).toContainText("第1候補")
+  await expect(page.locator("#list")).not.toContainText(/第1候補|応手例|最善手/)
+  await expect(review.locator(".rating")).toBeHidden()
   await cell("4a").click()
   await cell("3b").click()
   await expect(review).toContainText("３二金")
+  await expect(review.locator(".rating")).toBeVisible()
   await expect(review).toContainText("守ります")
   await page.click("#undo")
   await expect(page.locator("#turn")).toHaveText("自分の番")
@@ -107,6 +120,7 @@ test("盤面を反転すると表示値と手番が反転し、判定は変わ�
   await expect(page.locator("#far b")).toHaveText("相手")
   await expect(review).toContainText("相手の手")
   await expect(review).toContainText("着手前後")
+  await review.locator("summary").click()
   const value = async () =>
     Number((await summary.innerText()).match(/（([+-]?\d+)）/)?.[1])
   const before = await value()
@@ -128,7 +142,7 @@ test("盤面を反転すると表示値と手番が反転し、判定は変わ�
   expect(await review.locator(".rating").innerText()).toBe(original)
   expect(await changes()).toEqual(prior.map((n) => -n || 0))
   expect(await scores()).toEqual(candidates.map((n) => -n || 0))
-  await expect(page.locator(".choice .rating").first()).toHaveText("最善手")
+  await expect(page.locator(".choice .rating")).toHaveCount(0)
   await expect(page.locator("body")).not.toContainText(" cp")
   const best = await page.locator(".pick").first().getAttribute("data-move")
   await page.locator(".play").nth(2).click()
