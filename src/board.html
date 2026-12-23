@@ -522,7 +522,6 @@
         <div id="line" hidden>
           <b>読み筋</b>
           <div id="pv"></div>
-          <small id="scale"></small>
         </div>
       </section>
     </article>
@@ -1066,10 +1065,6 @@
         }
         renderCandidateScores()
         mark(data.candidates[0], true)
-        $("scale").textContent =
-          "深さ " +
-          data.candidates[0].depth +
-          " ／ プラスは自分が有利。判定は指した側の目安です。"
         $("line").hidden = false
       } catch (e) {
         if (token === version) {
