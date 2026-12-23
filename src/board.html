@@ -272,6 +272,26 @@
     .reason {
       font-size: 14px;
     }
+    #review {
+      margin-bottom: 18px;
+      background: #fffdf5;
+      border: 1px solid #e1d4af;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+    }
+    #review div {
+      border-top: 1px solid #e1d4af;
+      margin: 8px 0;
+      padding-top: 8px;
+    }
+    #review span, #review small, .reply {
+      display: block;
+    }
+    #review small, .reply {
+      margin-top: 4px;
+      color: #47635d;
+    }
     #surface {
       position: relative;
     }
@@ -438,6 +458,7 @@
         </nav>
       </section>
       <section>
+        <aside id="review" aria-live="polite" hidden></aside>
         <div class="row">
           <h1>次の一手</h1>
           <b id="turn"></b>
@@ -713,11 +734,70 @@
         (losing ? "詰まされる" : "詰み")
       )
     }
+    // Compare replies at the same depth. Their scores belong to the opponent.
+    const trials = new Map()
+    function reviewMove(n, moves, position, data) {
+      const reply = data.candidates[0]
+      if (!position.lastReason || (!reply && data.terminal !== "mate")) return
+      const move = moves.at(-1) || frames[n].move
+      const parent = moves.length ? [n, ...moves.slice(0, -1)] : [n - 1]
+      const key = parent.join("/")
+      const result = reply?.score
+      const value = result?.type === "cp" ? -result.value : null
+      const entry = {
+        move,
+        label: position.labels.at(-1) || frames[n].label,
+        reason: position.lastReason,
+        value,
+        depth: reply?.depth,
+        points: !result ? "詰み" : score({
+          type: result.type,
+          value: result.value === "+" ? "-" : result.value === "-" ? "+" : -result.value,
+        }),
+        response: reply?.notation[0],
+      }
+      const other = trials.get(key)?.find((item) => item.move !== move)
+      const pair = other ? [entry, other] : [entry]
+      trials.set(key, pair)
+      if (trials.size > 256) trials.delete(trials.keys().next().value)
+
+      const panel = $("review")
+      const title = document.createElement("b")
+      const side = position.sfen.split(" ")[1] === "w" ? "先手" : "後手"
+      title.textContent = (other ? "同じ局面の二手を比較" : "直前の一手") + "　" + side + "視点"
+      panel.replaceChildren(title)
+      for (const item of pair) {
+        const row = document.createElement("div")
+        const heading = document.createElement("b")
+        heading.textContent = (item === entry ? (moves.length ? "検討手　" : "本譜　") : "比較手　") + item.label + "　" + item.points
+        row.append(heading, span(item.reason))
+        if (item.response) {
+          const response = document.createElement("small")
+          response.textContent = "相手の応手例　" + item.response
+          row.append(response)
+        }
+        panel.append(row)
+      }
+      const note = document.createElement("small")
+      if (!other) {
+        note.textContent = "一手戻って別の手を試すと、ここで比較できます。"
+      } else if (value !== null && other.value !== null && entry.depth === other.depth) {
+        const gap = Math.abs(value - other.value)
+        const better = value > other.value ? entry : other
+        note.textContent = (gap ? better.label + "の評価が " + gap + " cp 高めです。" : "同じ評価です。") +
+          "深さ" + entry.depth + "の読みです。小差なら相手の応手も比べましょう。"
+      } else {
+        note.textContent = "詰みを含む場合や読みの深さが違う場合は点差を出しません。"
+      }
+      panel.append(note)
+      panel.hidden = false
+    }
     async function go(n, moves = []) {
       const token = ++version
       selected = null
       source = ""
       legal = []
+      $("review").hidden = true
       $("line").hidden = true
       $("list").textContent = "解析中…"
       $("surface").inert = true
@@ -756,6 +836,7 @@
         }
         const data = await api(kif, n, token, { variation: moves })
         if (token !== version) return
+        reviewMove(n, moves, position, data)
         if (data.terminal) {
           $("list").textContent =
             data.terminal === "mate"
@@ -797,6 +878,17 @@
           reason.className = "reason"
           head.append(btn, action)
           card.append(head, reason)
+          const detail = document.createElement("small")
+          detail.className = "reply"
+          const best = data.candidates[0].score
+          const parts = []
+          if (c.rank > 1 && best.type === "cp" && c.score.type === "cp") {
+            const gap = best.value - c.score.value
+            parts.push(gap ? "第1候補との差 " + gap + " cp" : "第1候補と同点")
+          }
+          if (c.notation[1]) parts.push("応手例 " + c.notation[1])
+          detail.textContent = parts.join("　／　")
+          if (parts.length) card.append(detail)
           $("list").append(card)
         }
         mark(data.candidates[0], true)
@@ -833,6 +925,7 @@
           )
           .join("\n")
         const game = await api(text)
+        trials.clear()
         kif = text
         frames = game.frames
         const n = game.result && game.result !== "中断" ? 0 : frames.length - 1

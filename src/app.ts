@@ -1,3 +1,4 @@
+import { hint } from "./hints.ts"
 import { bodyLimit } from "hono/body-limit"
 import { readGame, legalMoves, studyPosition } from "./kif.ts"
 import { readFileSync } from "node:fs"
@@ -69,12 +70,16 @@ app.post("/api/kif", async (c) => {
       400,
     )
   }
-  if (input.positionOnly === true)
+  if (input.positionOnly === true) {
+    const move = branch.history.at(-1) || game.frames[ply].move
+    const previous = branch.history.length ? branch.previous : game.frames[ply - 1]?.sfen
     return c.json({
       sfen: branch.sfen,
       labels: branch.labels,
+      lastReason: move && previous ? hint(previous, move) : null,
       legal: legalMoves(branch.position),
     })
+  }
   if (busy) return c.json(waitMessage, 429)
   return c.json(
     await run(
