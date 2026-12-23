@@ -382,6 +382,7 @@
       border: 0;
       font-size: 13px;
       padding: 4px;
+      min-height: 44px;
     }
     h1 {
       margin: 0;
@@ -468,17 +469,40 @@
         gap: 5px;
       }
     }
+    @media (max-width: 350px) {
+      header button span {
+        display: none;
+      }
+    }
+    @media (max-width: 380px) {
+      .logo {
+        display: none;
+      }
+    }
+    @media (max-width: 460px) {
+      header,
+      header .row {
+        gap: 4px;
+      }
+      header button {
+        font-size: 13px;
+        padding: 9px 6px;
+      }
+      strong {
+        font-size: 16px;
+      }
+    }
   </style>
   <main>
     <header>
-      <strong><span class="logo">歩</span>将棋研究室</strong
-      ><button class="primary" id="open">＋ 棋譜を貼り付け</button>
+      <strong><span class="logo">歩</span>将棋研究室</strong>
+      <div class="row">
+        <button id="flip"><span>↻ </span>盤面を反転</button>
+        <button class="primary" id="open"><span>＋ </span>棋譜を貼り付け</button>
+      </div>
     </header>
     <article>
       <section>
-        <div class="row">
-          <small id="status"></small><button id="flip">↻ 盤面を反転</button>
-        </div>
         <div id="surface">
           <div class="hand" id="far"></div>
           <div id="files"></div>
@@ -1076,7 +1100,7 @@
         }
       }
     }
-    async function load(raw, demo = false) {
+    async function load(raw) {
       $("load").disabled = $("demo").disabled = true
       $("err").textContent = ""
       try {
@@ -1098,12 +1122,6 @@
         frames = game.frames
         const n = game.result && game.result !== "中断" ? 0 : frames.length - 1
         reverse = frames[n].sfen.split(" ")[1] === "w"
-        $("status").textContent =
-          (demo ? "例題" : "読み込み済み") +
-          "　" +
-          (frames.length - 1) +
-          "手　" +
-          game.result
         $("ply").replaceChildren(
           ...frames.map(
             (f, i) => new Option((i ? i + "手目　" : "") + f.label, i),
@@ -1126,7 +1144,7 @@
     }
     $("close").onclick = () => $("modal").close()
     $("load").onclick = () => load($("input").value)
-    $("demo").onclick = () => load(example, true)
+    $("demo").onclick = () => load(example)
     $("flip").onclick = () => {
       if (!current) return
       reverse = !reverse
@@ -1140,6 +1158,6 @@
     $("last").onclick = () => go(frames.length - 1)
     $("next").onclick = () => go(ply + 1)
     $("prev").onclick = () => go(ply - 1)
-    load(example, true)
+    load(example)
   </script>
 </html>
