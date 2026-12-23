@@ -1,0 +1,49 @@
+import { Position, formatMove } from "tsshogi"
+
+export const sfen = "lnsgkgsnl/1r5b1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL b - 3"
+export const depth = 8
+export const count = 3
+
+export function parseInfo(line: string) {
+  if (!line.startsWith("info ") || /\b(string|upperbound|lowerbound)\b/.test(line)) return
+  const d = line.match(/\bdepth (\d+)\b/)
+  const rank = line.match(/\bmultipv (\d+)\b/)
+  const score = line.match(/\bscore (cp|mate) ([+-]?\d+|[+-])(?= |$)/)
+  const moves = line.match(/\bpv (.+)$/)
+  if (!d || !rank || !score || !moves) return
+  const raw = score[2]
+  if (score[1] === "cp" && !Number.isInteger(Number(raw))) return
+  return {
+    depth: Number(d[1]), rank: Number(rank[1]),
+    score: { type: score[1], value: raw === "+" || raw === "-" ? raw : Number(raw) },
+    pv: moves[1].trim().split(/\s+/)
+  }
+}
+
+export function replay(pv: string[]) {
+  const position = Position.newBySFEN(sfen)!
+  return pv.map(usi => {
+    const move = position.createMoveByUSI(usi)
+    if (!move || !position.isValidMove(move)) throw new Error("Illegal PV move: " + usi)
+    const label = formatMove(position, move)
+    position.doMove(move)
+    return label
+  })
+}
+
+export function summarize(lines: string[], bestmove: string) {
+  const rows = new Map<number, NonNullable<ReturnType<typeof parseInfo>>>()
+  for (const line of lines) {
+    const row = parseInfo(line)
+    if (row?.depth === depth) rows.set(row.rank, row)
+  }
+  const candidates = Array.from({ length: count }, (_, i) => {
+    const row = rows.get(i + 1)
+    if (!row) throw new Error("Incomplete MultiPV")
+    const notation = replay(row.pv)
+    return { ...row, move: row.pv[0], notation }
+  })
+  if (candidates[0].move !== bestmove || new Set(candidates.map(c => c.move)).size !== count)
+    throw new Error("Inconsistent MultiPV")
+  return { sfen, sideToMove: "black", scorePerspective: "sideToMove", bestmove, candidates }
+}

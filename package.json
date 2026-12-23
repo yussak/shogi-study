@@ -1,0 +1,25 @@
+{
+  "name": "shogi-hint",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@mizarjp/yaneuraou.k-p": "^7.6.3-alpha.0",
+    "hono": "^5.0.5",
+    "tsshogi": "^2.3.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "analyze": "node src/cli.ts",
+    "test": "vitest run",
+    "check": "tsc --noEmit"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}
