@@ -3,16 +3,27 @@ import { test, expect } from "@playwright/test"
 test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) => {
   await page.goto("/")
   await expect(page.locator("#ply")).toHaveValue("3")
-  await expect(page.locator("#turn")).toHaveText("後手番")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
   const cards = page.locator(".choice")
   await expect(cards).toHaveCount(3)
+  for (const [width, height] of [
+    [375, 667],
+    [360, 740],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect(cards.last()).toBeInViewport({ ratio: 1 })
+  }
+  await expect(page.locator("#pv")).toBeHidden()
+  await page.locator("#line summary").click()
+  await expect(page.locator("#pv")).toBeVisible()
   await cards.nth(1).locator(".pick").click()
   await expect(cards.nth(1).locator(".pick")).toHaveAttribute(
     "aria-pressed",
     "true",
   )
   await cards.nth(1).locator(".play").click()
-  await expect(page.locator("#turn")).toHaveText("先手番")
+  await expect(page.locator("#turn")).toHaveText("相手の番")
   await expect(page.locator("#branch")).toBeVisible()
   await cards.first().locator(".play").click()
   await expect(page.locator("#branchTitle")).toContainText("から 2手")
@@ -21,8 +32,8 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
   await page.click("#reset")
   await expect(page.locator("#ply")).toBeVisible()
   await expect(page.locator("#ply")).toHaveValue("3")
-  await expect(page.locator("#turn")).toHaveText("後手番")
-  await expect(page.locator("#near b")).toHaveText("後手")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await expect(page.locator("#near b")).toHaveText("自分")
   await expect(page.locator(".pick")).toHaveCount(3)
   expect(
     await page.evaluate(
@@ -60,4 +71,88 @@ test("本譜途中から角交換・成り・持ち駒打ちを試す", async ({
   await expect(cell("8h")).toHaveText("角")
   await page.click("#next")
   await expect(cell("2f")).toHaveText("歩")
+})
+
+test("同じ局面で後手の金上がりと角道を開ける手を比較する", async ({ page }) => {
+  await page.goto("/")
+  const review = page.locator("#review")
+  const cell = (id: string) => page.locator('[data-square="' + id + '"]')
+  await expect(page.locator(".choice")).toHaveCount(3)
+  await expect(page.locator("#list")).not.toContainText(/第1候補|応手例|最善手/)
+  await expect(review.locator(".rating")).toBeHidden()
+  await cell("4a").click()
+  await cell("3b").click()
+  await expect(review).toContainText("３二金")
+  await expect(review.locator(".rating")).toBeVisible()
+  await expect(review).toContainText("守ります")
+  await page.click("#undo")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await cell("3c").click()
+  await cell("3d").click()
+  await expect(review).toContainText("同じ局面の二手を比較")
+  await expect(review).toContainText("自分の手")
+  await expect(review).toContainText("角交換")
+  await expect(review.locator("div")).toHaveCount(2)
+  await expect(review.locator("div").first()).toContainText("３四歩")
+  await expect(review.locator("div").last()).toContainText("３二金")
+  const reply = await page.locator(".pick b").first().innerText()
+  const points = await review.locator("div b").first().innerText()
+  expect(points.split("　").at(-1)).toBe(reply)
+  const grades = await review.locator(".rating").allTextContents()
+  await page.click("#flip")
+  await expect(review).toContainText("相手の手")
+  expect(await review.locator(".rating").allTextContents()).toEqual(grades)
+  await expect(review.locator("div")).toHaveCount(2)
+  await page.click("#reset")
+  await page.click("#first")
+  await expect(page.locator("#ply")).toHaveValue("0")
+  await expect(review).toBeHidden()
+})
+
+test("盤面を反転すると表示値と手番が反転し、判定は変わらない", async ({
+  page,
+}) => {
+  await page.goto("/")
+  const summary = page.locator("#outlook")
+  const review = page.locator("#review")
+  await expect(page.locator("#nearSide")).toHaveText("自分")
+  await expect(page.locator("#farSide")).toHaveText("相手")
+  await expect(page.locator("#far b")).toHaveText("相手")
+  await expect(review).toContainText("相手の手")
+  await expect(review).toContainText("着手前後")
+  await review.locator("summary").click()
+  const value = async () =>
+    Number((await summary.innerText()).match(/（([+-]?\d+)）/)?.[1])
+  const before = await value()
+  const original = await review.locator(".rating").innerText()
+  const changes = async () =>
+    (await review.locator("div span").first().innerText())
+      .match(/[+-]?\d+/g)!
+      .map(Number)
+  const scores = async () =>
+    (await page.locator(".pick b").allTextContents()).map(Number)
+  const prior = await changes()
+  const candidates = await scores()
+  expect(prior[1]).toBe(before)
+  expect(candidates[0]).toBe(before)
+  await page.click("#flip")
+  await expect(page.locator("#turn")).toHaveText("相手の番")
+  await expect(review).toContainText("自分の手")
+  expect(before + (await value())).toBe(0)
+  expect(await review.locator(".rating").innerText()).toBe(original)
+  expect(await changes()).toEqual(prior.map((n) => -n || 0))
+  expect(await scores()).toEqual(candidates.map((n) => -n || 0))
+  await expect(page.locator(".choice .rating")).toHaveCount(0)
+  await expect(page.locator("body")).not.toContainText(" cp")
+  const best = await page.locator(".pick").first().getAttribute("data-move")
+  await page.locator(".play").nth(2).click()
+  await expect(review).toContainText("検討手")
+  await expect(review).toContainText("相手の手")
+  await review.getByRole("button", { name: /一手戻って/ }).click()
+  await expect(page.locator("#ply")).toBeVisible()
+  await expect(page.locator("#ply")).toHaveValue("3")
+  await expect(page.locator('.pick[aria-pressed="true"]')).toHaveAttribute(
+    "data-move",
+    best!,
+  )
 })

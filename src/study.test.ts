@@ -14,11 +14,14 @@ const request = (variation: unknown, positionOnly = true) =>
 
 test("main line and branch remain independent, including analysis", async () => {
   const start = await (await request([])).json()
+  expect(start.lastReason).toContain("角交換")
   expect(start.legal).toContain("8h2b")
   expect(start.legal).toContain("8h2b+")
   const moves = ["8h2b+", "3a2b", "B*5e"]
   const branch = await (await request(moves)).json()
   expect(branch.labels).toHaveLength(3)
+  const capture = await (await request(["8h2b+"])).json()
+  expect(capture.lastReason).toContain("馬")
   expect(branch.sfen).toContain(" w b 6")
   const analysis = await (await request(moves, false)).json()
   expect(analysis.sfen).toBe(branch.sfen)

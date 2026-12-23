@@ -52,11 +52,13 @@ export function studyPosition(start: string, moves: unknown, ply: number) {
   const p = Position.newBySFEN(start)!
   const labels: string[] = []
   const history: string[] = []
+  let previous = start
   for (const usi of moves) {
     if (typeof usi !== "string" || usi.length > 5) throw Error("Invalid move")
     const move = p.createMoveByUSI(usi)
     if (!move || move.usi !== usi || !p.isValidMove(move))
       throw Error("Illegal variation")
+    if (history.length === moves.length - 1) previous = p.sfen
     labels.push(formatMove(p, move))
     history.push(move.usi)
     p.doMove(move)
@@ -64,6 +66,7 @@ export function studyPosition(start: string, moves: unknown, ply: number) {
   return {
     position: p,
     sfen: p.getSFEN(ply + history.length + 1),
+    previous,
     labels,
     history,
   }

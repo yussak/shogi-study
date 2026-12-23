@@ -89,9 +89,7 @@
       border-color: #155146;
       font-weight: 600;
     }
-    small,
-    footer,
-    .sub {
+    small {
       font-size: 13px;
       color: #596d67;
     }
@@ -272,6 +270,76 @@
     .reason {
       font-size: 14px;
     }
+    #balance {
+      margin-bottom: 16px;
+    }
+    #balance .row {
+      font-size: 13px;
+      gap: 4px;
+    }
+    #balance b {
+      font-size: 16px;
+    }
+    .bar {
+      height: 9px;
+      border-radius: 6px;
+      margin-top: 7px;
+      overflow: hidden;
+      background: #d29c55;
+      position: relative;
+    }
+    .bar::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 50%;
+      width: 2px;
+      background: white;
+    }
+    #fill {
+      height: 100%;
+      background: #196456;
+    }
+    .rating {
+      font-style: normal;
+      display: inline-block;
+      background: #e1eee5;
+      color: #165842;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: bold;
+      margin-right: 6px;
+    }
+    .rating.warn {
+      background: #fae1d5;
+      color: #942f17;
+    }
+    #review button {
+      margin-top: 8px;
+      font-size: 13px;
+      padding: 6px 10px;
+    }
+    #review {
+      margin: 10px 0;
+      background: #fffdf5;
+      border: 1px solid #e1d4af;
+      border-radius: 10px;
+      padding: 0 14px 8px;
+      font-size: 14px;
+    }
+    #review div {
+      border-top: 1px solid #e1d4af;
+      margin: 8px 0;
+      padding-top: 8px;
+    }
+    #review span,
+    #review small {
+      display: block;
+    }
+    #review small {
+      margin-top: 4px;
+      color: #47635d;
+    }
     #surface {
       position: relative;
     }
@@ -311,13 +379,11 @@
       border: 0;
       font-size: 13px;
       padding: 4px;
+      min-height: 44px;
     }
     h1 {
       margin: 0;
       font-size: 28px;
-    }
-    #intro {
-      margin: 6px 0 16px;
     }
     .pick {
       width: 100%;
@@ -349,9 +415,13 @@
       display: inline-block;
       margin-right: 12px;
     }
-    footer {
+    summary {
+      cursor: pointer;
+      font-weight: bold;
+      padding: 10px 0;
+    }
+    #line {
       border-top: 1px solid #d4d9d2;
-      padding: 16px 0 25px;
     }
     dialog {
       width: min(92vw, 540px);
@@ -377,14 +447,14 @@
     @media (max-width: 760px) {
       article {
         display: block;
-        margin-top: 12px;
+        margin-top: 2px;
       }
       section {
         max-width: 490px;
-        margin: 0 auto 24px;
+        margin: 0 auto;
       }
       header {
-        padding: 12px 0;
+        padding: 3px 0;
       }
       strong {
         font-size: 19px;
@@ -393,24 +463,124 @@
       button {
         padding: 8px 10px;
       }
-      h1 {
-        font-size: 24px;
+      #surface {
+        max-width: max(290px, 100svh - 490px);
+        margin: auto;
+      }
+      .hand {
+        padding: 4px 0;
+        gap: 6px;
       }
       nav {
         gap: 5px;
+        margin: 2px 0;
+      }
+      #balance {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 4px 0;
+      }
+      #balance .bar {
+        flex: 1;
+        margin: 0;
+      }
+      #balance small {
+        display: none;
+      }
+      #balance b {
+        font-size: 14px;
+      }
+      h1 {
+        font-size: 19px;
+      }
+      .choice {
+        padding: 4px 10px;
+        margin: 5px 0;
+        line-height: 1.35;
+      }
+      .choice .row {
+        margin: 0;
+      }
+      .move {
+        font-size: 18px;
+      }
+      .play {
+        padding: 4px 10px;
+      }
+      .reason {
+        display: block;
+        font-size: 13px;
+      }
+    }
+    @media (max-width: 760px) and (max-height: 780px) {
+      .choice {
+        margin: 3px 0;
+        padding-block: 2px;
+      }
+      .hand {
+        padding: 2px 0;
+      }
+      .reason {
+        line-height: 1.25;
+      }
+      #balance {
+        margin: 2px 0;
+      }
+    }
+    @media (max-width: 760px) and (max-height: 735px) {
+      #surface {
+        max-width: max(270px, 100svh - 414px);
+      }
+      .choice:has([aria-pressed="false"]) .reason {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      header {
+        padding: 0;
+      }
+      nav button,
+      nav select {
+        padding-block: 5px;
+      }
+    }
+    @media (max-width: 350px) {
+      header button span {
+        display: none;
+      }
+    }
+    @media (max-width: 380px) {
+      .logo {
+        display: none;
+      }
+    }
+    @media (max-width: 460px) {
+      header,
+      header .row {
+        gap: 4px;
+      }
+      header button {
+        font-size: 13px;
+        padding: 9px 6px;
+      }
+      strong {
+        font-size: 16px;
       }
     }
   </style>
   <main>
     <header>
-      <strong><span class="logo">歩</span>将棋研究室</strong
-      ><button class="primary" id="open">＋ 棋譜を貼り付け</button>
+      <strong><span class="logo">歩</span>将棋研究室</strong>
+      <div class="row">
+        <button id="flip"><span>↻ </span>盤面を反転</button>
+        <button class="primary" id="open">
+          <span>＋ </span>棋譜を貼り付け
+        </button>
+      </div>
     </header>
     <article>
       <section>
-        <div class="row">
-          <small id="status"></small><button id="flip">↻ 盤面を反転</button>
-        </div>
         <div id="surface">
           <div class="hand" id="far"></div>
           <div id="files"></div>
@@ -438,24 +608,26 @@
         </nav>
       </section>
       <section>
+        <aside id="balance" aria-live="polite" hidden>
+          <div class="row">
+            <small id="nearSide"></small><b id="outlook"></b
+            ><small id="farSide"></small>
+          </div>
+          <div class="bar" aria-hidden="true"><div id="fill"></div></div>
+        </aside>
+
         <div class="row">
           <h1>次の一手</h1>
           <b id="turn"></b>
         </div>
-        <div class="sub" id="intro">
-          盤上の駒や持ち駒を選ぶか、候補の「指す」で試せます。
-        </div>
         <div id="list" aria-live="polite"></div>
-        <div id="line" hidden>
-          <b>読み筋</b>
+        <details id="review" hidden></details>
+        <details id="line" hidden>
+          <summary>読み筋</summary>
           <div id="pv"></div>
-          <small id="scale"></small>
-        </div>
+        </details>
       </section>
     </article>
-    <footer>
-      解析エンジン　やねうら王　／　解説は盤面の変化と定型文に基づく学習用のヒントです。
-    </footer>
   </main>
   <dialog id="promotion" aria-label="成りの選択">
     <form method="dialog">
@@ -474,26 +646,22 @@
       <strong>棋譜の読み込み</strong
       ><button id="close" aria-label="閉じる">×</button>
     </div>
-    <p>
-      ぴよ将棋の「棋譜をクリップボードにコピー」で KIF
-      形式を選び、全文を貼り付けてください。
-    </p>
+
     <textarea
       id="input"
       aria-label="KIF形式の棋譜"
-      placeholder="ここに棋譜を貼り付け"
+      placeholder="KIF形式の棋譜"
       spellcheck="false"
     ></textarea>
-    <small
-      >中断した対局は最後の手、終局した棋譜は開始局面から表示します。</small
-    >
+
     <p id="err" role="alert"></p>
     <div class="row">
       <button id="demo">例題に戻す</button
       ><button class="primary" id="load">読み込んで解析</button>
     </div>
   </dialog>
-  <script>
+  <script type="module">
+    import { assess, displayScore, outlook, scoreText } from "/feedback.js"
     const $ = (id) => document.getElementById(id)
     const example =
       "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ８四歩(83)\n3 ２六歩(27)\n4 中断"
@@ -582,11 +750,11 @@
     $("reset").onclick = () => go(ply)
     function draw() {
       const [diagram, side, hand] = current.split(" ")
-      $("turn").textContent = side === "w" ? "後手番" : "先手番"
+      $("turn").textContent = myTurn() ? "自分の番" : "相手の番"
       for (const white of [false, true]) {
         const h = $(white === reverse ? "near" : "far")
         const b = document.createElement("b")
-        b.textContent = white ? "後手" : "先手"
+        b.textContent = white === reverse ? "自分" : "相手"
         const pieces = Array.from(hand.matchAll(/(\d*)([a-z])/gi))
           .filter((m) => (m[2] === m[2].toLowerCase()) === white)
           .map((m) => {
@@ -705,19 +873,184 @@
       if (!res.ok) throw Error(data.error)
       return data
     }
-    function score({ type, value }) {
-      if (type === "cp") return (value > 0 ? "+" : "") + value + " cp"
-      const losing = String(value).startsWith("-")
-      return (
-        (typeof value === "number" ? Math.abs(value) + "手で" : "") +
-        (losing ? "詰まされる" : "詰み")
-      )
+    function myTurn() {
+      return (current.split(" ")[1] === "w") === reverse
+    }
+
+    // The engine's hint templates use pronouns relative to the mover.
+    function reasonFor(text, mine) {
+      return mine
+        ? text
+        : text.replace(/自分|相手/g, (word) =>
+            word === "自分" ? "相手" : "自分",
+          )
+    }
+
+    let latest, reviewState
+    function renderBalance() {
+      const score = latest?.candidates[0]?.score
+      const mate = latest?.terminal === "mate"
+      $("balance").hidden = !score && !mate
+      if ($("balance").hidden) return
+      const nearTurn = myTurn()
+      const view = mate
+        ? {
+            label: nearTurn ? "詰まされました" : "詰み",
+            width: nearTurn ? 0 : 100,
+          }
+        : outlook(displayScore(score, nearTurn))
+      $("nearSide").textContent = "自分"
+      $("farSide").textContent = "相手"
+      $("outlook").textContent = view.label
+      $("fill").style.width = view.width + "%"
+    }
+
+    function renderCandidateScores() {
+      if (!latest) return
+      $("list")
+        .querySelectorAll(".choice")
+        .forEach((card, index) => {
+          const c = latest.candidates[index]
+          card.querySelector(".pick b").textContent = scoreText(
+            displayScore(c.score, myTurn()),
+          )
+          card.querySelector(".reason").textContent = reasonFor(
+            c.reason,
+            myTurn(),
+          )
+        })
+    }
+
+    function badge(label) {
+      const tag = document.createElement("em")
+      tag.className = "rating"
+      tag.classList.toggle("warn", /悪手|疑問|許す|逃した/.test(label))
+      tag.textContent = label
+      return tag
+    }
+
+    // A path includes the main-line index and all moves in this variation.
+    const analyses = new Map()
+    async function analysis(n, moves, token) {
+      const key = [n, ...moves].join("/")
+      if (analyses.has(key)) return analyses.get(key)
+      const data = await api(kif, n, token, { variation: moves })
+      if (token !== version) return
+      analyses.set(key, data)
+      if (analyses.size > 100) analyses.delete(analyses.keys().next().value)
+      return data
+    }
+    // Compare replies at the same depth. Their scores belong to the opponent.
+    const trials = new Map()
+    async function reviewMove(n, moves, position, data, token) {
+      const reply = data.candidates[0]
+      if (!position.lastReason || (!reply && data.terminal !== "mate")) return
+      const move = moves.at(-1) || frames[n].move
+      const parent = moves.length ? [n, ...moves.slice(0, -1)] : [n - 1]
+      const key = parent.join("/")
+      let before
+      try {
+        before = await analysis(parent[0], parent.slice(1), token)
+      } catch {
+        // Keep the current analysis usable if the previous position failed.
+      }
+      if (token !== version) return
+      const entry = {
+        move,
+        label: position.labels.at(-1) || frames[n].label,
+        reason: position.lastReason,
+        before,
+        reply,
+        trial: !!moves.length,
+      }
+      const other = trials.get(key)?.find((item) => item.move !== move)
+      const pair = other ? [entry, other] : [entry]
+      trials.set(key, pair)
+      if (trials.size > 256) trials.delete(trials.keys().next().value)
+
+      reviewState = { pair, parent }
+      $("review").open = entry.trial
+      renderReview()
+    }
+
+    function renderReview() {
+      if (!reviewState) return
+      const { pair, parent } = reviewState
+      const mine = !myTurn()
+      const [entry, other] = pair
+      const panel = $("review")
+      const title = document.createElement("summary")
+      title.textContent = other ? "同じ局面の二手を比較" : "直前の一手"
+      panel.replaceChildren(title)
+      let alternative
+      for (const item of pair) {
+        const report = assess(item.before, item.move, item.reply, mine)
+        if (item === entry) alternative = report.alternative
+        const points = item.reply
+          ? scoreText(displayScore(item.reply.score, myTurn()))
+          : mine
+            ? "詰み"
+            : "詰まされました"
+        const row = document.createElement("div")
+        const heading = document.createElement("b")
+        heading.textContent =
+          (mine ? "自分の手" : "相手の手") +
+          (item === entry
+            ? item.trial
+              ? "（検討手）"
+              : "（本譜）"
+            : "（比較手）") +
+          item.label +
+          "　" +
+          points
+        row.append(badge(report.label), heading)
+        if (report.change) row.append(span("着手前後　" + report.change))
+        row.append(span(reasonFor(item.reason, mine)))
+        if (item.reply) {
+          const response = document.createElement("small")
+          response.textContent =
+            (mine ? "相手" : "自分") + "の応手例　" + item.reply.notation[0]
+          row.append(response)
+        }
+        panel.append(row)
+      }
+      if (alternative) {
+        const button = document.createElement("button")
+        button.textContent = "一手戻って " + alternative.notation[0] + " を見る"
+        button.onclick = () => go(parent[0], parent.slice(1))
+        panel.append(button)
+      }
+      if (
+        other &&
+        entry.reply?.score.type === "cp" &&
+        other.reply?.score.type === "cp" &&
+        entry.reply.depth === other.reply.depth
+      ) {
+        const delta =
+          displayScore(entry.reply.score, myTurn()).value -
+          displayScore(other.reply.score, myTurn()).value
+        const higher = delta > 0 ? entry : other
+        const note = document.createElement("small")
+        note.textContent = delta
+          ? higher.label +
+            "の方が自分にとって " +
+            Math.abs(delta) +
+            " 点有利です。"
+          : "同じ評価です。"
+        panel.append(note)
+      }
+      panel.hidden = false
     }
     async function go(n, moves = []) {
       const token = ++version
       selected = null
       source = ""
       legal = []
+      reviewState = undefined
+      latest = undefined
+      $("balance").hidden = true
+      $("review").hidden = true
+      $("line").open = false
       $("line").hidden = true
       $("list").textContent = "解析中…"
       $("surface").inert = true
@@ -754,13 +1087,14 @@
             "検討は256手までです。一手戻るか、検討開始に戻ってください。"
           return
         }
-        const data = await api(kif, n, token, { variation: moves })
+        const data = await analysis(n, moves, token)
         if (token !== version) return
+        latest = data
+        renderBalance()
+        void reviewMove(n, moves, position, data, token)
         if (data.terminal) {
           $("list").textContent =
-            data.terminal === "mate"
-              ? "詰みです。一手戻ると、詰ませた手を確認できます。"
-              : "合法手がありません。"
+            data.terminal === "mate" ? "詰みです。" : "合法手がありません。"
           return
         }
         $("list").replaceChildren()
@@ -780,7 +1114,6 @@
           title.className = "move"
           rank.textContent = "0" + c.rank
           title.prepend(rank)
-          points.textContent = score(c.score)
           row.append(title, points)
           btn.append(row)
           btn.onclick = () => mark(c)
@@ -793,19 +1126,15 @@
           action.textContent = "指す"
           action.setAttribute("aria-label", c.notation[0] + "を指す")
           action.onclick = () => play(c.move)
-          const reason = span(c.reason)
+          const reason = span("")
           reason.className = "reason"
           head.append(btn, action)
           card.append(head, reason)
+
           $("list").append(card)
         }
+        renderCandidateScores()
         mark(data.candidates[0], true)
-        $("scale").textContent =
-          "深さ " +
-          data.candidates[0].depth +
-          " ／ 評価値は" +
-          $("turn").textContent.slice(0, 2) +
-          "視点。正の値ほど手番側が有利です。"
         $("line").hidden = false
       } catch (e) {
         if (token === version) {
@@ -817,7 +1146,7 @@
         }
       }
     }
-    async function load(raw, demo = false) {
+    async function load(raw) {
       $("load").disabled = $("demo").disabled = true
       $("err").textContent = ""
       try {
@@ -833,16 +1162,12 @@
           )
           .join("\n")
         const game = await api(text)
+        trials.clear()
+        analyses.clear()
         kif = text
         frames = game.frames
         const n = game.result && game.result !== "中断" ? 0 : frames.length - 1
         reverse = frames[n].sfen.split(" ")[1] === "w"
-        $("status").textContent =
-          (demo ? "例題" : "読み込み済み") +
-          "　" +
-          (frames.length - 1) +
-          "手　" +
-          game.result
         $("ply").replaceChildren(
           ...frames.map(
             (f, i) => new Option((i ? i + "手目　" : "") + f.label, i),
@@ -865,10 +1190,13 @@
     }
     $("close").onclick = () => $("modal").close()
     $("load").onclick = () => load($("input").value)
-    $("demo").onclick = () => load(example, true)
+    $("demo").onclick = () => load(example)
     $("flip").onclick = () => {
       if (!current) return
       reverse = !reverse
+      renderBalance()
+      renderCandidateScores()
+      renderReview()
       draw()
     }
     $("ply").onchange = (e) => go(Number(e.target.value))
@@ -876,6 +1204,6 @@
     $("last").onclick = () => go(frames.length - 1)
     $("next").onclick = () => go(ply + 1)
     $("prev").onclick = () => go(ply - 1)
-    load(example, true)
+    load(example)
   </script>
 </html>
