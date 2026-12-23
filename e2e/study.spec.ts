@@ -156,3 +156,37 @@ test("盤面を反転すると表示値と手番が反転し、判定は変わ�
     best!,
   )
 })
+
+test("初回読み込みから解析完了まで盤面と手数操作の位置を保つ", async ({
+  page,
+}) => {
+  let resume!: () => void
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await page.route(
+    "**/api/kif",
+    async (route) => {
+      await pending
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  await page.goto("/")
+  const positions = () =>
+    page
+      .locator("#board, #record, h1")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect().top),
+      )
+  const before = await positions()
+  await expect(page.locator("#board")).toBeEmpty()
+  expect((await page.locator("#board").boundingBox())!.height).toBeGreaterThan(
+    300,
+  )
+  await expect(page.locator("#record")).toHaveJSProperty("inert", true)
+  resume()
+  await expect(page.locator(".choice")).toHaveCount(3)
+  const after = await positions()
+  after.forEach((top, i) => expect(Math.abs(top - before[i])).toBeLessThan(1))
+})

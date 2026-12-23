@@ -120,6 +120,7 @@
       color: #68726a;
     }
     #files {
+      min-height: 1lh;
       grid-template-columns: repeat(9, 1fr);
       margin: 2px 18px 4px 0;
     }
@@ -138,6 +139,15 @@
         0 4px 0 #b58c56,
         0 7px 14px #76502119;
       margin-bottom: 5px;
+    }
+    #board:empty::before {
+      content: "";
+      grid-column: 1 / -1;
+      aspect-ratio: 1;
+      background:
+        linear-gradient(to right, #956e42 1px, transparent 1px),
+        linear-gradient(to bottom, #956e42 1px, transparent 1px);
+      background-size: calc(100% / 9) calc(100% / 9);
     }
     .cell,
     .hand button {
@@ -277,7 +287,12 @@
       font-size: 13px;
       gap: 4px;
     }
+    #balance.pending,
+    #turn:empty {
+      visibility: hidden;
+    }
     #balance b {
+      min-height: 1lh;
       font-size: 16px;
     }
     .bar {
@@ -581,14 +596,14 @@
     </header>
     <article>
       <section>
-        <div id="surface">
-          <div class="hand" id="far"></div>
+        <div id="surface" inert>
+          <div class="hand" id="far"><b>相手</b></div>
           <div id="files"></div>
           <div id="grid">
             <div id="board"></div>
             <div id="ranks"></div>
           </div>
-          <div class="hand" id="near"></div>
+          <div class="hand" id="near"><b>自分</b></div>
           <svg id="arrow" aria-hidden="true"><path id="shaft" /></svg>
         </div>
         <div id="branch" hidden>
@@ -599,7 +614,7 @@
             ><button id="reset">検討開始に戻る</button>
           </div>
         </div>
-        <nav id="record">
+        <nav id="record" inert>
           <button id="first" aria-label="開始局面">«</button
           ><button id="prev" aria-label="一手戻る">‹</button
           ><select id="ply" aria-label="局面を選択"></select
@@ -608,7 +623,7 @@
         </nav>
       </section>
       <section>
-        <aside id="balance" aria-live="polite" hidden>
+        <aside id="balance" aria-live="polite" class="pending">
           <div class="row">
             <small id="nearSide"></small><b id="outlook"></b
             ><small id="farSide"></small>
@@ -620,7 +635,7 @@
           <h1>次の一手</h1>
           <b id="turn"></b>
         </div>
-        <div id="list" aria-live="polite"></div>
+        <div id="list" aria-live="polite">読み込み中…</div>
         <details id="review" hidden></details>
         <details id="line" hidden>
           <summary>読み筋</summary>
@@ -890,8 +905,8 @@
     function renderBalance() {
       const score = latest?.candidates[0]?.score
       const mate = latest?.terminal === "mate"
-      $("balance").hidden = !score && !mate
-      if ($("balance").hidden) return
+      $("balance").classList.toggle("pending", !score && !mate)
+      if (!score && !mate) return
       const nearTurn = myTurn()
       const view = mate
         ? {
@@ -1048,7 +1063,7 @@
       legal = []
       reviewState = undefined
       latest = undefined
-      $("balance").hidden = true
+      $("balance").classList.add("pending")
       $("review").hidden = true
       $("line").open = false
       $("line").hidden = true
