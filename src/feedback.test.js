@@ -47,3 +47,13 @@ test("詰みと点数を分離する", () => {
   ).not.toContain("変化")
   expect(assess(before, "6g6f", undefined).label).toBe("詰み")
 })
+
+test("相手の悪手は自分の評価が上がる", () => {
+  const position = { candidates: [{ ...best, score: cp(200) }] }
+  const result = assess(position, "6g6f", { score: cp(350), depth: 8 }, false)
+  expect(result.change).toBe("-200 → +350（変化 +550）")
+  expect(result.label).toBe("悪手")
+  expect(
+    assess(position, "6g6f", { score: mate(3), depth: 8 }, false).change,
+  ).toBe("-200 → 3手で詰み")
+})

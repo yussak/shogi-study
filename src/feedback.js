@@ -59,7 +59,12 @@ export function grade(best, played, first = false) {
   return "大悪手"
 }
 
-export function assess(before, move, reply) {
+export function displayScore(score, mine) {
+  return mine ? score : opposite(score)
+}
+
+// Evaluate the move as played. Only the displayed numbers depend on board orientation.
+export function assess(before, move, reply, mine = true) {
   const best = before?.candidates[0]
   if (!reply) return { label: "詰み", change: "" }
   if (!best) return { label: "判定保留", change: "" }
@@ -68,14 +73,13 @@ export function assess(before, move, reply) {
     best.depth === reply.depth &&
     best.score.type === "cp" &&
     after.type === "cp"
-  const change = comparable
-    ? signed(best.score.value) +
-      " → " +
-      signed(after.value) +
-      "（変化 " +
-      signed(after.value - best.score.value) +
-      "）"
-    : scoreText(best.score) + " → " + scoreText(after)
+  const from = displayScore(best.score, mine)
+  const to = displayScore(after, mine)
+  const change =
+    scoreText(from) +
+    " → " +
+    scoreText(to) +
+    (comparable ? "（変化 " + signed(to.value - from.value) + "）" : "")
   // Prefer comparing moves from the same root search when available.
   const candidate = before.candidates.find((c) => c.move === move)
   const label = candidate
