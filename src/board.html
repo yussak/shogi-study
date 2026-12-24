@@ -335,7 +335,7 @@
       color: #ab241a;
     }
     .choice {
-      position: relative;
+      cursor: pointer;
     }
     .choice .pick {
       padding: 0;
@@ -357,18 +357,29 @@
       padding: 12px 14px;
       margin: 10px 0;
     }
-    .choice:has([aria-pressed="true"]) {
+    .choice:has([aria-expanded="true"]) {
       border-color: #196456;
       background: #edf5ef;
       box-shadow: inset 4px 0 #196456;
     }
-    .choice .pick::after {
+    .choice .row::after {
       content: "";
-      position: absolute;
-      inset: 0;
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border: solid #196456;
+      border-width: 0 2px 2px 0;
+      transform: translateY(-2px) rotate(45deg);
+      margin: 0 5px;
+    }
+    .choice:has([aria-expanded="true"]) .row::after {
+      transform: translateY(2px) rotate(225deg);
     }
     .choice .row {
-      margin-bottom: 6px;
+      min-height: 40px;
+    }
+    .choice-detail {
+      padding: 6px 0;
     }
     .play {
       position: relative;
@@ -499,26 +510,10 @@
       color: #52766b;
       margin-right: 12px;
     }
-    .pv-toggle {
-      position: relative;
-      flex: none;
-      padding: 4px;
-      border: 0;
-      background: transparent;
+    .pv b {
+      display: block;
       color: #196456;
       font-size: 13px;
-      font-weight: 600;
-    }
-    .pv-toggle::before {
-      content: "";
-      display: inline-block;
-      margin-right: 5px;
-      border: 5px solid transparent;
-      border-left: 7px solid currentColor;
-      border-right: 0;
-    }
-    .pv-toggle[aria-expanded="true"]::before {
-      transform: rotate(90deg);
     }
     .pv {
       position: relative;
@@ -640,9 +635,7 @@
         margin: 5px 0;
         line-height: 1.35;
       }
-      .choice .row {
-        margin: 0;
-      }
+
       .move {
         font-size: 18px;
       }
@@ -674,11 +667,6 @@
         max-width: max(320px, 100svh - 382px);
         margin: auto;
       }
-      .choice:has([aria-pressed="false"]) .reason {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
       header {
         padding-block: 0;
       }
@@ -688,11 +676,11 @@
       }
     }
     @media (max-width: 760px) and (max-height: 710px) {
+      .choice .row {
+        min-height: 34px;
+      }
       .choice {
         padding-block: 1px;
-      }
-      .choice:has([aria-pressed="false"]) .reason {
-        display: none;
       }
       .choice .play {
         padding-block: 3px;
@@ -990,12 +978,6 @@
       $("board").replaceChildren(...ordered(cells))
       highlight()
     }
-    function mark(c, keepSource = false) {
-      if (!keepSource) source = ""
-      highlight()
-      for (const btn of $("list").querySelectorAll(".pick"))
-        btn.setAttribute("aria-pressed", btn.dataset.move === c.move)
-    }
     async function api(kif, ply, token, options = {}, retries = 10) {
       const res = await fetch("/api/kif", {
         method: "POST",
@@ -1155,7 +1137,7 @@
       if (alternative) {
         const button = document.createElement("button")
         button.textContent = "一手戻って " + alternative.notation[0] + " を見る"
-        button.onclick = () => go(parent[0], parent.slice(1))
+        button.onclick = () => go(parent[0], parent.slice(1), alternative.move)
         panel.append(button)
       }
       if (
@@ -1179,7 +1161,7 @@
       }
       panel.hidden = false
     }
-    async function go(n, moves = []) {
+    async function go(n, moves = [], expandMove) {
       const token = ++version
       source = ""
       legal = []
@@ -1251,7 +1233,6 @@
           title.prepend(rank)
           row.append(title, points)
           btn.append(row)
-          btn.onclick = () => mark(c)
           const card = document.createElement("div"),
             head = document.createElement("div")
           card.className = "choice"
@@ -1263,28 +1244,29 @@
           action.onclick = () => play(c.move)
           const reason = span("")
           reason.className = "reason"
+          const detail = document.createElement("div")
+          detail.className = "choice-detail"
+          detail.id = "detail-" + c.rank
           const pv = document.createElement("div")
-          pv.id = "pv-" + c.rank
           pv.className = "pv"
-          pv.hidden = true
-          pv.append(...c.notation.map(span))
-          const toggle = document.createElement("button")
-          toggle.className = "pv-toggle"
-          toggle.textContent = "読み筋"
-          toggle.setAttribute("aria-label", c.notation[0] + "の読み筋")
-          toggle.setAttribute("aria-controls", pv.id)
-          toggle.setAttribute("aria-expanded", "false")
-          toggle.onclick = () => {
-            pv.hidden = !pv.hidden
-            toggle.setAttribute("aria-expanded", String(!pv.hidden))
+          const label = document.createElement("b")
+          label.textContent = "読み筋"
+          pv.append(label, ...c.notation.map(span))
+          detail.append(reason, pv)
+          btn.setAttribute("aria-controls", detail.id)
+          function setExpanded(open) {
+            detail.hidden = !open
+            btn.setAttribute("aria-expanded", String(open))
           }
-          head.append(btn, toggle, action)
-          card.append(head, reason, pv)
-
+          setExpanded(c.move === expandMove)
+          card.onclick = (event) => {
+            if (!action.contains(event.target)) setExpanded(detail.hidden)
+          }
+          head.append(btn, action)
+          card.append(head, detail)
           $("list").append(card)
         }
         renderCandidateScores()
-        mark(data.candidates[0], true)
       } catch (e) {
         if (token === version) {
           const retry = document.createElement("button")

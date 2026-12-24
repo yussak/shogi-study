@@ -31,20 +31,22 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
   for (const card of await cards.all()) {
     const pv = card.locator(".pv")
     await expect(pv).toBeHidden()
-    await card.getByRole("button", { name: /の読み筋$/ }).click()
+    await expect(card.locator(".reason")).toBeHidden()
+    await card.locator(".move").click()
+    await expect(card.locator(".reason")).toBeVisible()
     await expect(pv).toBeVisible()
     const move = await pv.locator("span").first().innerText()
     await expect(card.locator(".play")).toHaveAccessibleName(move + "を指す")
   }
   await expect(page.locator(".pv:visible")).toHaveCount(3)
-  await cards.first().locator(".pv-toggle").click()
+  await cards.first().locator(".reason").click()
   await expect(page.locator(".pv:visible")).toHaveCount(2)
-  await cards.nth(1).locator(".pick").click()
-  await expect(page.locator(".pv:visible")).toHaveCount(2)
+  await cards.nth(1).locator(".pick").press("Enter")
+  await expect(page.locator(".pv:visible")).toHaveCount(1)
   await expect(page.locator("#surface svg")).toHaveCount(0)
   await expect(cards.nth(1).locator(".pick")).toHaveAttribute(
-    "aria-pressed",
-    "true",
+    "aria-expanded",
+    "false",
   )
   await cards.nth(1).locator(".play").click()
   await expect(page.locator("#turn")).toHaveText("相手の番")
@@ -207,7 +209,7 @@ test("盤面を反転すると表示値と手番が反転し、判定は変わ�
   await review.getByRole("button", { name: /一手戻って/ }).click()
   await expect(page.locator("#ply")).toBeVisible()
   await expect(page.locator("#ply")).toHaveValue("3")
-  await expect(page.locator('.pick[aria-pressed="true"]')).toHaveAttribute(
+  await expect(page.locator('.pick[aria-expanded="true"]')).toHaveAttribute(
     "data-move",
     best!,
   )
