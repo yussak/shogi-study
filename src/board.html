@@ -578,13 +578,17 @@
     <article>
       <section>
         <div id="surface" inert>
-          <div class="hand" id="far"><b>相手</b></div>
+          <div class="hand" id="far">
+            <b style="visibility: hidden">▲先手</b>
+          </div>
           <div id="files"></div>
           <div id="grid">
             <div id="board"></div>
             <div id="ranks"></div>
           </div>
-          <div class="hand" id="near"><b>自分</b></div>
+          <div class="hand" id="near">
+            <b style="visibility: hidden">△後手</b>
+          </div>
         </div>
         <div id="branch" hidden>
           <b id="branchTitle"></b>
@@ -747,7 +751,7 @@
       for (const white of [false, true]) {
         const h = $(white === reverse ? "near" : "far")
         const b = document.createElement("b")
-        b.textContent = white === reverse ? "自分" : "相手"
+        b.textContent = white ? "△後手" : "▲先手"
         const pieces = Array.from(hand.matchAll(/(\d*)([a-z])/gi))
           .filter((m) => (m[2] === m[2].toLowerCase()) === white)
           .map((m) => {
