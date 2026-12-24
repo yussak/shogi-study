@@ -99,6 +99,8 @@ docker build --secret id=ca,src=/etc/ssl/certs/ca-certificates.crt -t shogi-hint
 
 ## アーキテクチャ
 
+[システム構成と解析の流れ](docs/architecture.md) に、棋譜の読み込みから候補手の表示までをシーケンス図とリクエスト例でまとめています。
+
 ```mermaid
 flowchart LR
     UI["ブラウザ"] <-->|棋譜・解析結果| API["Hono API"]
