@@ -13,7 +13,7 @@ flowchart TB
         Feedback["形勢表示・着手判定"]
         UI <--> Feedback
     end
-    subgraph Server["Node.js 24"]
+    subgraph Server["Node.js 26"]
         API["Hono API"]
         KIF["棋譜の復元・合法手の列挙"]
         Engine["エンジンの起動・通信"]
