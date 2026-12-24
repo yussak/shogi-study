@@ -1,3 +1,5 @@
+import { Position } from "tsshogi"
+import { positionNotes, trends } from "./positionNotes.ts"
 import { hint } from "./hints.ts"
 import { bodyLimit } from "hono/body-limit"
 import { readGame, studyMoves, studyPosition } from "./kif.ts"
@@ -77,6 +79,7 @@ app.post("/api/kif", async (c) => {
     )
   }
   if (input.positionOnly === true) {
+    const legal = studyMoves(branch.position)
     const move = branch.history.at(-1) || game.frames[ply].move
     const previous = branch.history.length
       ? branch.previous
@@ -85,24 +88,27 @@ app.post("/api/kif", async (c) => {
       sfen: branch.sfen,
       labels: branch.labels,
       lastReason: move && previous ? hint(previous, move) : null,
-      legal: studyMoves(branch.position),
+      legal,
+      notes: positionNotes(
+        branch.position,
+        Position.newBySFEN(game.frames[0].sfen)!,
+        ply + branch.history.length,
+        legal.some((move) => !move.startsWith("!")),
+      ),
     })
   }
   if (busy) return c.json(waitMessage, 429)
-  if (branch.engineStart)
-    return c.json(
-      await run(branch.engineStart, branch.engineMoves, branch.sfen),
-    )
-  return c.json(
-    await run(
-      game.frames[0].sfen,
-      game.frames
-        .slice(1, ply + 1)
-        .map((f) => f.move)
-        .concat(branch.history),
-      branch.sfen,
-    ),
-  )
+  const data = branch.engineStart
+    ? await run(branch.engineStart, branch.engineMoves, branch.sfen)
+    : await run(
+        game.frames[0].sfen,
+        game.frames
+          .slice(1, ply + 1)
+          .map((f) => f.move)
+          .concat(branch.history),
+        branch.sfen,
+      )
+  return c.json({ ...data, trends: trends(branch.position, data.candidates) })
 })
 app.onError((error, c) => {
   console.error(error)

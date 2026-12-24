@@ -1,4 +1,4 @@
-import { hint } from "./hints.ts"
+import { explainMove } from "./hints.ts"
 import { Position, formatMove } from "tsshogi"
 
 export const sfen =
@@ -58,7 +58,12 @@ export function summarize(
     if (!row || row.depth !== rows.get(1)?.depth)
       throw new Error("Incomplete MultiPV")
     const notation = replay(row.pv, start)
-    return { ...row, move: row.pv[0], reason: hint(start, row.pv[0]), notation }
+    return {
+      ...row,
+      move: row.pv[0],
+      ...explainMove(start, row.pv[0], row.pv[1]),
+      notation,
+    }
   })
   if (
     candidates[0].move !== bestmove ||

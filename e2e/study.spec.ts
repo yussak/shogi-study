@@ -259,6 +259,49 @@ test("初回読み込みから解析完了まで盤面と手数操作の位置�
   after.forEach((top, i) => expect(Math.abs(top - before[i])).toBeLessThan(1))
 })
 
+test("盤面解説は反転で変わらず、局面移動で更新される", async ({ page }) => {
+  await page.goto("/")
+  const notes = page.locator("#notes")
+  await expect(notes).toContainText("先手は飛車先を２六まで")
+  await expect(page.locator("#trends")).toBeHidden()
+  await page.click("#analyze")
+  await expect(notes).toContainText("評価差")
+  const text = await notes.innerText()
+  await page.locator("#flip").click()
+  expect(await notes.innerText()).toBe(text)
+  await page.locator("#first").click()
+  await expect(notes).toContainText("先手番")
+  await expect(page.locator("#trends")).toBeHidden()
+  await expect(notes).not.toContainText("２六まで")
+  await page.locator("#notes > summary").click()
+  await expect(page.locator("#point")).toBeHidden()
+})
+
+test("終盤の例題で問いを読み、着手後に手動で評価を確認する", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.click("#analyze")
+  await expect(page.locator(".purpose")).toHaveText([
+    "飛車先を受ける",
+    "角道を開く",
+    "飛車先を伸ばす",
+  ])
+  await page.locator("#open").click()
+  await page.locator("#endgame").click()
+  await expect(page.locator("#question")).toContainText("王手")
+  await expect(page.locator(".choice")).toHaveCount(0)
+  for (const id of ["balance", "trends", "review"])
+    await expect(page.locator("#" + id)).toBeHidden()
+  await page.getByRole("button", { name: "５五馬", exact: true }).click()
+  await page.getByRole("button", { name: "２八龍", exact: true }).click()
+  await expect(page.locator("#history")).toContainText("２八馬")
+  await expect(page.locator("#review")).toBeHidden()
+  await page.click("#analyze")
+  await expect(page.locator("#review")).toBeVisible()
+  await expect(page.locator("#list")).toBeVisible()
+})
+
 test("どちらの側も連続で動かし、反転しても手番と履歴が一致する", async ({
   page,
 }) => {
@@ -279,6 +322,7 @@ test("どちらの側も連続で動かし、反転しても手番と履歴が�
     { timeout: 15000 },
   )
   await expect(page.locator("#review")).not.toContainText("判定保留")
+  await expect(page.locator("#trends")).toBeVisible()
   await cell("8d").click()
   await cell("8e").click()
   await expect(turn).toHaveText("相手の番")
