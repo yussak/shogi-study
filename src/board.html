@@ -390,6 +390,10 @@
     .reason {
       font-size: 14px;
     }
+    #analyze {
+      width: 100%;
+      min-height: 46px;
+    }
     #balance {
       margin-bottom: 16px;
     }
@@ -550,9 +554,6 @@
     #notes .facts summary { font-size: 13px; font-weight: 500; padding: 8px 0; }
     #notes .facts { border-top: 1px solid #c9d9ce; }
     .purpose { font-size: 12px; background: #e7efe8; color: #175043; padding: 2px 6px; border-radius: 5px; }
-    #think { font-size: 13px; padding: 3px 8px; color: #155146; }
-    .thinking :is(#balance, #trends, #review, #list, h1) { display: none; }
-    .thinking #think { background: #155146; color: white; }
     @media (max-width: 400px) {
       .choice .pick div { gap: 4px; }
       .move em { margin-right: 5px; }
@@ -810,7 +811,6 @@
 
           <div class="row">
             <h1>候補手</h1>
-            <button id="think" aria-controls="list balance trends review">候補を隠す</button>
             <b id="turn"></b>
           </div>
         </div>
@@ -852,7 +852,7 @@
     <div class="row">
       <button id="demo">序盤の例題</button>
       <button id="endgame">終盤の例題</button
-      ><button class="primary" id="load">読み込んで解析</button>
+      ><button class="primary" id="load">読み込む</button>
     </div>
   </dialog>
   <script type="module">
@@ -923,7 +923,9 @@
     }
     function highlight() {
       const targets = new Set(
-        legal.filter((m) => m.startsWith(source)).map((m) => m.slice(2, 4)),
+        legal
+          .filter((m) => m.startsWith(source))
+          .map((m) => m.slice(source.length, source.length + 2)),
       )
       for (const button of $("surface").querySelectorAll("button")) {
         button.classList.toggle(
@@ -938,7 +940,7 @@
     }
     function choose(from, to) {
       if (source && to) {
-        const moves = legal.filter((m) => m.slice(0, 4) === source + to)
+        const moves = legal.filter((m) => m.startsWith(source + to))
         if (moves.length === 1) return play(moves[0])
         if (moves.length === 2) {
           const dialog = $("promotion")
@@ -961,17 +963,10 @@
           : ""
       highlight()
     }
-    function setThinking(on) {
-      document.body.classList.toggle("thinking", on)
-      $("think").textContent = on ? "候補と評価を見る" : "候補を隠す"
-      if (on) $("notes").open = true
-    }
-    $("think").onclick = () => setThinking(!document.body.classList.contains("thinking"))
     function play(move) {
       if (!legal.includes(move)) return
       if ($("surface").getBoundingClientRect().top < 0)
         $("surface").scrollIntoView({ block: "start" })
-      setThinking(false)
       go(ply, [...variation, move])
     }
     $("undo").onclick = () => go(ply, variation.slice(0, -1))
@@ -987,9 +982,7 @@
         const pieces = Array.from(hand.matchAll(/(\d*)([a-z])/gi))
           .filter((m) => (m[2] === m[2].toLowerCase()) === white)
           .map((m) => {
-            const piece = document.createElement(
-              white === (side === "w") ? "button" : "span",
-            )
+            const piece = document.createElement("button")
             const name = names[m[2].toUpperCase()]
             piece.append(span(name))
             if (m[1]) {
@@ -997,15 +990,17 @@
               count.textContent = m[1]
               piece.append(count)
             }
-            if (piece.tagName === "BUTTON") {
-              piece.dataset.from = m[2].toUpperCase() + "*"
-              piece.onclick = () => choose(piece.dataset.from)
-              piece.setAttribute(
-                "aria-label",
-                "持ち駒の" + name + (m[1] ? m[1] + "枚" : ""),
-              )
-            }
             piece.dataset.piece = m[2].toUpperCase()
+            const prefix = white === (side === "w") ? "" : "!"
+            piece.dataset.from = prefix + piece.dataset.piece + "*"
+            piece.onclick = () => choose(piece.dataset.from)
+            piece.setAttribute(
+              "aria-label",
+              (white ? "後手" : "先手") +
+                "の持ち駒の" +
+                name +
+                (m[1] ? m[1] + "枚" : ""),
+            )
             return piece
           })
         h.querySelector(".tray").replaceChildren(...pieces)
@@ -1017,7 +1012,7 @@
         ...ordered([..."一二三四五六七八九"]).map(span),
       )
       const lastMove = variation.at(-1) || frames[ply].move
-      const from = lastMove.slice(0, 2)
+      const from = lastMove.replace(/^!/, "").slice(0, 2)
       const cells = diagram
         .replaceAll("/", "")
         .replace(/[1-9]/g, (n) => ".".repeat(+n))
@@ -1037,12 +1032,14 @@
             )
             cell.classList.toggle("promoted", piece.startsWith("+"))
           }
-          cell.dataset.from = cell.dataset.square
+          const other =
+            piece !== "." && (piece === piece.toLowerCase()) !== (side === "w")
+          cell.dataset.from = (other ? "!" : "") + cell.dataset.square
           cell.setAttribute(
             "aria-label",
             positionName(cell.dataset.square) + cell.textContent,
           )
-          cell.onclick = () => choose(cell.dataset.square, cell.dataset.square)
+          cell.onclick = () => choose(cell.dataset.from, cell.dataset.square)
           return cell
         })
       $("board").replaceChildren(...ordered(cells))
@@ -1121,10 +1118,10 @@
 
     // A path includes the main-line index and all moves in this variation.
     const analyses = new Map()
-    async function analysis(n, moves, token) {
-      const key = [n, ...moves].join("/")
+    async function analysis(n, moves, token, otherTurn = false) {
+      const key = [n, ...moves, otherTurn].join("/")
       if (analyses.has(key)) return analyses.get(key)
-      const data = await api(kif, n, token, { variation: moves })
+      const data = await api(kif, n, token, { variation: moves, otherTurn })
       if (token !== version) return
       analyses.set(key, data)
       if (analyses.size > 100) analyses.delete(analyses.keys().next().value)
@@ -1135,12 +1132,14 @@
     async function reviewMove(n, moves, position, data, token) {
       const reply = data.candidates[0]
       if (!position.lastReason || (!reply && data.terminal !== "mate")) return
-      const move = moves.at(-1) || frames[n].move
+      const step = moves.at(-1) || frames[n].move
+      const otherTurn = step.startsWith("!")
+      const move = step.replace(/^!/, "")
       const parent = moves.length ? [n, ...moves.slice(0, -1)] : [n - 1]
-      const key = parent.join("/")
+      const key = [...parent, otherTurn].join("/")
       let before
       try {
-        before = await analysis(parent[0], parent.slice(1), token)
+        before = await analysis(parent[0], parent.slice(1), token, otherTurn)
       } catch {
         // Keep the current analysis usable if the previous position failed.
       }
@@ -1152,6 +1151,7 @@
         before,
         reply,
         trial: !!moves.length,
+        otherTurn,
       }
       const other = trials.get(key)?.find((item) => item.move !== move)
       const pair = other ? [entry, other] : [entry]
@@ -1204,9 +1204,12 @@
         }
         panel.append(row)
       }
-      if (alternative) {
+      if (alternative && entry.otherTurn) {
+        // Undo restores the original turn, whose candidates belong to the other player.
+        panel.append(span("第1候補　" + alternative.notation[0]))
+      } else if (alternative) {
         const button = document.createElement("button")
-        button.textContent = "一手戻って " + alternative.notation[0] + " を見る"
+        button.textContent = "一手戻って検討（第1候補 " + alternative.notation[0] + "）"
         button.onclick = () => go(parent[0], parent.slice(1), alternative.move)
         panel.append(button)
       }
@@ -1249,6 +1252,7 @@
       )
       $("shelter").hidden = !kings.length
       $("shelter").textContent = kings.join("\n")
+      $("trends").textContent = ""
       $("trends").hidden = true
       $("notes").hidden = false
     }
@@ -1262,7 +1266,7 @@
       $("balance").classList.add("pending")
       $("review").hidden = true
       $("notes").hidden = true
-      $("list").textContent = "解析中…"
+      $("list").textContent = "読み込み中…"
       $("surface").inert = true
       $("record").inert = true
       try {
@@ -1298,6 +1302,24 @@
             "検討は256手までです。一手戻るか、検討開始に戻ってください。"
           return
         }
+        const button = document.createElement("button")
+        button.id = "analyze"
+        button.className = "primary"
+        button.textContent = "候補手を見る"
+        button.onclick = () => showCandidates(n, moves, position, token, expandMove)
+        $("list").replaceChildren(button)
+      } catch (e) {
+        if (token !== version) return
+        $("record").inert = false
+        const retry = document.createElement("button")
+        retry.textContent = "再読み込み"
+        retry.onclick = () => go(n, moves, expandMove)
+        $("list").replaceChildren(e.message + " ", retry)
+      }
+    }
+    async function showCandidates(n, moves, position, token, expandMove) {
+      $("list").textContent = "解析中…"
+      try {
         const data = await analysis(n, moves, token)
         if (token !== version) return
         latest = data
@@ -1372,9 +1394,8 @@
       } catch (e) {
         if (token === version) {
           const retry = document.createElement("button")
-          retry.textContent = "再解析"
-          retry.onclick = () => go(n, moves)
-          $("record").inert = false
+          retry.textContent = "候補手を見る"
+          retry.onclick = () => showCandidates(n, moves, position, token, expandMove)
           $("list").replaceChildren(e.message + " ", retry)
         }
       }

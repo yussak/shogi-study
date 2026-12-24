@@ -2,7 +2,7 @@ import { Position } from "tsshogi"
 import { positionNotes, trends } from "./positionNotes.ts"
 import { hint } from "./hints.ts"
 import { bodyLimit } from "hono/body-limit"
-import { readGame, legalMoves, studyPosition } from "./kif.ts"
+import { readGame, studyMoves, studyPosition } from "./kif.ts"
 import { readFileSync } from "node:fs"
 import { Hono } from "hono"
 import { analyze } from "./engine.ts"
@@ -43,6 +43,7 @@ app.post("/api/kif", async (c) => {
       ply?: number
       variation?: unknown
       positionOnly?: boolean
+      otherTurn?: boolean
     }>()
     .catch(() => null)
   if (typeof input?.kif !== "string")
@@ -69,6 +70,7 @@ app.post("/api/kif", async (c) => {
       game.frames[ply].sfen,
       input.variation === undefined ? [] : input.variation,
       ply,
+      input.otherTurn === true,
     )
   } catch {
     return c.json(
@@ -77,7 +79,7 @@ app.post("/api/kif", async (c) => {
     )
   }
   if (input.positionOnly === true) {
-    const legal = legalMoves(branch.position)
+    const legal = studyMoves(branch.position)
     const move = branch.history.at(-1) || game.frames[ply].move
     const previous = branch.history.length
       ? branch.previous
@@ -91,19 +93,21 @@ app.post("/api/kif", async (c) => {
         branch.position,
         Position.newBySFEN(game.frames[0].sfen)!,
         ply + branch.history.length,
-        legal.length > 0,
+        legal.some((move) => !move.startsWith("!")),
       ),
     })
   }
   if (busy) return c.json(waitMessage, 429)
-  const data = await run(
-    game.frames[0].sfen,
-    game.frames
-      .slice(1, ply + 1)
-      .map((f) => f.move)
-      .concat(branch.history),
-    branch.sfen,
-  )
+  const data = branch.engineStart
+    ? await run(branch.engineStart, branch.engineMoves, branch.sfen)
+    : await run(
+        game.frames[0].sfen,
+        game.frames
+          .slice(1, ply + 1)
+          .map((f) => f.move)
+          .concat(branch.history),
+        branch.sfen,
+      )
   return c.json({ ...data, trends: trends(branch.position, data.candidates) })
 })
 app.onError((error, c) => {

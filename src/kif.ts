@@ -46,15 +46,32 @@ export function readGame(text: string) {
 }
 
 // Replay only the branch after the selected main-line position.
-export function studyPosition(start: string, moves: unknown, ply: number) {
+export function studyPosition(
+  start: string,
+  moves: unknown,
+  ply: number,
+  otherTurn = false,
+) {
   if (!Array.isArray(moves) || moves.length > 256)
     throw Error("Invalid variation")
   const p = Position.newBySFEN(start)!
   const labels: string[] = []
   const history: string[] = []
   let previous = start
-  for (const usi of moves) {
-    if (typeof usi !== "string" || usi.length > 5) throw Error("Invalid move")
+  // USI histories must alternate. Restart the engine line at the last turn change.
+  let engineStart: string | undefined
+  let offset = 0
+  function switchTurn() {
+    if (p.checked) throw Error("Cannot skip a check")
+    p.setColor(reverseColor(p.color))
+    offset = history.length
+    engineStart = p.getSFEN(ply + offset + 1)
+  }
+  for (const step of moves) {
+    if (typeof step !== "string" || step.length > 6) throw Error("Invalid move")
+    const switched = step.startsWith("!")
+    if (switched) switchTurn()
+    const usi = switched ? step.slice(1) : step
     const move = p.createMoveByUSI(usi)
     if (!move || move.usi !== usi || !p.isValidMove(move))
       throw Error("Illegal variation")
@@ -63,7 +80,10 @@ export function studyPosition(start: string, moves: unknown, ply: number) {
     history.push(move.usi)
     p.doMove(move)
   }
+  if (otherTurn) switchTurn()
   return {
+    engineStart,
+    engineMoves: history.slice(offset),
     position: p,
     sfen: p.getSFEN(ply + history.length + 1),
     previous,
@@ -90,4 +110,13 @@ export function legalMoves(p: Position, limit = Infinity) {
     }
   }
   return moves
+}
+
+// The ! prefix belongs to the study API only, never to the USI engine.
+export function studyMoves(p: Position) {
+  const moves = legalMoves(p)
+  if (p.checked) return moves
+  const other = p.clone()
+  other.setColor(reverseColor(p.color))
+  return moves.concat(legalMoves(other).map((move) => "!" + move))
 }
