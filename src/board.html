@@ -499,11 +499,35 @@
       color: #52766b;
       margin-right: 12px;
     }
-    #pv {
+    .pv-toggle {
+      position: relative;
+      flex: none;
+      padding: 4px;
+      border: 0;
+      background: transparent;
+      color: #196456;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .pv-toggle::before {
+      content: "";
+      display: inline-block;
+      margin-right: 5px;
+      border: 5px solid transparent;
+      border-left: 7px solid currentColor;
+      border-right: 0;
+    }
+    .pv-toggle[aria-expanded="true"]::before {
+      transform: rotate(90deg);
+    }
+    .pv {
+      position: relative;
+      border-top: 1px solid #d4d9d2;
+      padding-top: 6px;
       line-height: 2;
       margin: 8px 0;
     }
-    #pv span {
+    .pv span {
       display: inline-block;
       margin-right: 12px;
     }
@@ -511,9 +535,6 @@
       cursor: pointer;
       font-weight: bold;
       padding: 10px 0;
-    }
-    #line {
-      border-top: 1px solid #d4d9d2;
     }
     dialog {
       width: min(92vw, 540px);
@@ -761,10 +782,6 @@
         </div>
         <div id="list" aria-live="polite">読み込み中…</div>
         <details id="review" hidden></details>
-        <details id="line" hidden>
-          <summary>読み筋</summary>
-          <div id="pv"></div>
-        </details>
       </section>
     </article>
   </main>
@@ -978,7 +995,6 @@
       highlight()
       for (const btn of $("list").querySelectorAll(".pick"))
         btn.setAttribute("aria-pressed", btn.dataset.move === c.move)
-      $("pv").replaceChildren(...c.notation.map(span))
     }
     async function api(kif, ply, token, options = {}, retries = 10) {
       const res = await fetch("/api/kif", {
@@ -1171,8 +1187,6 @@
       latest = undefined
       $("balance").classList.add("pending")
       $("review").hidden = true
-      $("line").open = false
-      $("line").hidden = true
       $("list").textContent = "解析中…"
       $("surface").inert = true
       $("record").inert = true
@@ -1249,14 +1263,28 @@
           action.onclick = () => play(c.move)
           const reason = span("")
           reason.className = "reason"
-          head.append(btn, action)
-          card.append(head, reason)
+          const pv = document.createElement("div")
+          pv.id = "pv-" + c.rank
+          pv.className = "pv"
+          pv.hidden = true
+          pv.append(...c.notation.map(span))
+          const toggle = document.createElement("button")
+          toggle.className = "pv-toggle"
+          toggle.textContent = "読み筋"
+          toggle.setAttribute("aria-label", c.notation[0] + "の読み筋")
+          toggle.setAttribute("aria-controls", pv.id)
+          toggle.setAttribute("aria-expanded", "false")
+          toggle.onclick = () => {
+            pv.hidden = !pv.hidden
+            toggle.setAttribute("aria-expanded", String(!pv.hidden))
+          }
+          head.append(btn, toggle, action)
+          card.append(head, reason, pv)
 
           $("list").append(card)
         }
         renderCandidateScores()
         mark(data.candidates[0], true)
-        $("line").hidden = false
       } catch (e) {
         if (token === version) {
           const retry = document.createElement("button")
