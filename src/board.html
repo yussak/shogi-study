@@ -24,7 +24,6 @@
     }
     header,
     .row,
-    .hand,
     nav,
     .pick div {
       display: flex;
@@ -96,12 +95,11 @@
     .hand {
       padding: 8px 0;
       font-weight: 600;
-      justify-content: flex-start;
     }
     .tray {
       display: flex;
       align-items: center;
-      flex: 1;
+      justify-content: center;
       min-width: 0;
       min-height: 40px;
       padding: 0 4px;
@@ -122,6 +120,18 @@
       padding: 3px 10px;
       border-radius: 6px;
     }
+    .hand b {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      padding: 0;
+      font-size: 12px;
+      line-height: 16px;
+      border-radius: 4px;
+    }
+    .hand,
     #grid {
       display: grid;
       grid-template-columns: 1fr 18px;
@@ -551,7 +561,9 @@
       }
       .hand {
         padding: 4px 0;
-        gap: 6px;
+      }
+      .hand b {
+        font-size: 11px;
       }
       .tray {
         min-height: 34px;

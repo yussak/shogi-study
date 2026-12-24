@@ -17,6 +17,12 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
   ]) {
     await page.setViewportSize({ width, height })
     await expect(cards.last()).toBeInViewport({ ratio: 1 })
+    const board = await page.locator("#board").boundingBox()
+    for (const tray of await page.locator(".tray").all()) {
+      const box = await tray.boundingBox()
+      expect(box?.x).toBe(board?.x)
+      expect(box?.width).toBe(board?.width)
+    }
   }
   await expect(page.locator("#pv")).toBeHidden()
   await page.locator("#line summary").click()
