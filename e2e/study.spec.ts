@@ -4,6 +4,10 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
   await page.goto("/")
   await expect(page.locator("#ply")).toHaveValue("3")
   await expect(page.locator("#turn")).toHaveText("自分の番")
+  for (const tray of ["#near .tray", "#far .tray"]) {
+    await expect(page.locator(tray)).toBeVisible()
+    await expect(page.locator(tray)).toBeEmpty()
+  }
   const cards = page.locator(".choice")
   await expect(cards).toHaveCount(3)
   for (const [width, height] of [
@@ -84,6 +88,7 @@ test("本譜途中から角交換・成り・持ち駒打ちを試す", async ({
   await expect(cell("2b")).toHaveText("銀")
   await page.click("#flip")
   await expect(origin).toHaveAttribute("data-square", "3a")
+  await expect(page.locator("#near .tray button span")).toHaveText("角")
   await page.click("#near button[data-piece=B]")
   await expect(cell("5e")).toHaveClass(/valid/)
   await cell("5e").click()

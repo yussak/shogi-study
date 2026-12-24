@@ -97,7 +97,22 @@
       padding: 8px 0;
       font-weight: 600;
       justify-content: flex-start;
-      flex-wrap: wrap;
+    }
+    .tray {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+      min-height: 40px;
+      padding: 0 4px;
+      border: 1px solid #b78c57;
+      border-radius: 5px;
+      background:
+        repeating-linear-gradient(0deg, #bd874410 0 1px, transparent 1px 5px),
+        linear-gradient(110deg, #f5d9ac, #e9c18b);
+      box-shadow:
+        inset 0 2px 4px #86542124,
+        0 2px #ab7944;
     }
     .hand b,
     #turn {
@@ -157,10 +172,27 @@
       border-radius: 0;
       touch-action: manipulation;
     }
-    .hand button {
-      min-width: 32px;
-      font-weight: 700;
+    .tray [data-piece] {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 42px;
+      min-width: 0;
+      height: 38px;
+      border-radius: 4px;
+      font: bold 21px serif;
+      color: #2d2118;
+      filter: drop-shadow(0 1px 1px #78481c88);
+    }
+    .tray small {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      padding: 0 3px;
       border-radius: 5px;
+      background: #58371e;
+      color: white;
+      font: bold 12px/16px system-ui;
     }
     .cell {
       display: grid;
@@ -173,6 +205,7 @@
     .cell.last-from {
       background: #ff9f43;
     }
+    .tray [data-piece] span,
     .cell span {
       display: grid;
       place-items: center;
@@ -183,6 +216,11 @@
       padding-top: 6%;
       text-shadow: 0 1px #fff6;
     }
+    .tray [data-piece] span {
+      max-width: 31px;
+      height: 85%;
+    }
+    #far .tray [data-piece] span,
     .cell.away span {
       transform: rotate(180deg);
     }
@@ -508,12 +546,27 @@
         padding: 8px 10px;
       }
       #surface {
-        max-width: max(290px, 100svh - 490px);
+        max-width: max(286px, 100svh - 504px);
         margin: auto;
       }
       .hand {
         padding: 4px 0;
         gap: 6px;
+      }
+      .tray {
+        min-height: 34px;
+        padding: 0 2px;
+      }
+      .tray [data-piece] {
+        width: 37px;
+        height: 32px;
+        font-size: 18px;
+      }
+      .tray [data-piece] span {
+        max-width: 26px;
+      }
+      .tray small {
+        font: bold 11px/14px system-ui;
       }
       nav {
         gap: 5px;
@@ -574,7 +627,7 @@
     }
     @media (max-width: 760px) and (max-height: 735px) {
       #surface {
-        max-width: max(270px, 100svh - 414px);
+        max-width: max(258px, 100svh - 428px);
       }
       .choice:has([aria-pressed="false"]) .reason {
         white-space: nowrap;
@@ -628,6 +681,7 @@
         <div id="surface" inert>
           <div class="hand" id="far">
             <b style="visibility: hidden">▲先手</b>
+            <div class="tray"></div>
           </div>
           <div id="files"></div>
           <div id="grid">
@@ -636,6 +690,7 @@
           </div>
           <div class="hand" id="near">
             <b style="visibility: hidden">△後手</b>
+            <div class="tray"></div>
           </div>
         </div>
         <div id="branch" hidden>
@@ -814,7 +869,8 @@
       $("turn").textContent = myTurn() ? "自分の番" : "相手の番"
       for (const white of [false, true]) {
         const h = $(white === reverse ? "near" : "far")
-        const b = document.createElement("b")
+        const b = h.querySelector("b")
+        b.style.visibility = "visible"
         b.textContent = white ? "△後手" : "▲先手"
         const pieces = Array.from(hand.matchAll(/(\d*)([a-z])/gi))
           .filter((m) => (m[2] === m[2].toLowerCase()) === white)
@@ -822,16 +878,25 @@
             const piece = document.createElement(
               white === (side === "w") ? "button" : "span",
             )
-            piece.textContent = names[m[2].toUpperCase()] + m[1]
+            const name = names[m[2].toUpperCase()]
+            piece.append(span(name))
+            if (m[1]) {
+              const count = document.createElement("small")
+              count.textContent = m[1]
+              piece.append(count)
+            }
             if (piece.tagName === "BUTTON") {
               piece.dataset.from = m[2].toUpperCase() + "*"
               piece.onclick = () => choose(piece.dataset.from)
-              piece.setAttribute("aria-label", "持ち駒の" + piece.textContent)
+              piece.setAttribute(
+                "aria-label",
+                "持ち駒の" + name + (m[1] ? m[1] + "枚" : ""),
+              )
             }
             piece.dataset.piece = m[2].toUpperCase()
             return piece
           })
-        h.replaceChildren(b, ...(pieces.length ? pieces : ["持ち駒なし"]))
+        h.querySelector(".tray").replaceChildren(...pieces)
       }
       $("files").replaceChildren(
         ...ordered([..."９８７６５４３２１"]).map(span),
