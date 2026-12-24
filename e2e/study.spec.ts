@@ -17,7 +17,13 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
   await expect(page.locator("#pv")).toBeHidden()
   await page.locator("#line summary").click()
   await expect(page.locator("#pv")).toBeVisible()
+  await expect(page.locator("#surface svg")).toHaveCount(0)
+  const firstLine = await page.locator("#pv").innerText()
   await cards.nth(1).locator(".pick").click()
+  await expect(page.locator("#surface svg")).toHaveCount(0)
+  await expect(page.locator("#pv")).not.toHaveText(firstLine, {
+    useInnerText: true,
+  })
   await expect(cards.nth(1).locator(".pick")).toHaveAttribute(
     "aria-pressed",
     "true",

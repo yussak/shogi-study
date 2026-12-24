@@ -358,28 +358,6 @@
       margin-top: 4px;
       color: #47635d;
     }
-    #surface {
-      position: relative;
-    }
-    #arrow {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-    #arrow path {
-      fill: #008849;
-      stroke: #fffde7;
-      stroke-width: 1.2;
-      stroke-linejoin: round;
-      opacity: 0.91;
-    }
-    .hand .origin {
-      outline: 2px solid #008849;
-      outline-offset: 2px;
-      border-radius: 3px;
-    }
     nav {
       margin: 10px 0;
     }
@@ -607,7 +585,6 @@
             <div id="ranks"></div>
           </div>
           <div class="hand" id="near"><b>自分</b></div>
-          <svg id="arrow" aria-hidden="true"><path id="shaft" /></svg>
         </div>
         <div id="branch" hidden>
           <b id="branchTitle"></b>
@@ -703,7 +680,6 @@
       ply = 0,
       kif = "",
       reverse = false,
-      selected,
       version = 0
     const span = (text) => {
       const s = document.createElement("span")
@@ -735,7 +711,6 @@
           !!source && targets.has(button.dataset.square),
         )
       }
-      drawArrow()
     }
     function choose(from, to) {
       if (source && to) {
@@ -827,52 +802,7 @@
       $("board").replaceChildren(...ordered(cells))
       highlight()
     }
-    function drawArrow() {
-      const path = $("shaft")
-      path.removeAttribute("d")
-      document.querySelector(".hand .origin")?.classList.remove("origin")
-      if (!selected || source) return
-
-      const move = selected.move
-      const square = (id) => $("board").querySelector(`[data-square="${id}"]`)
-      const white = current.split(" ")[1] === "w"
-      const hand = $(white === reverse ? "near" : "far")
-      const drop = move[1] === "*"
-      const originCell = drop
-        ? hand.querySelector(`[data-piece="${move[0]}"]`)
-        : square(move.slice(0, 2))
-      const target = square(move.slice(2, 4))
-      if (!originCell || !target) return
-      if (drop) originCell.classList.add("origin")
-
-      const bounds = $("arrow").getBoundingClientRect()
-      const center = (el) => {
-        const r = el.getBoundingClientRect()
-        return [
-          r.left + r.width / 2 - bounds.left,
-          r.top + r.height / 2 - bounds.top,
-        ]
-      }
-      const [x, y] = center(originCell)
-      const [tx, ty] = center(target)
-      const length = Math.hypot(tx - x, ty - y)
-      const angle = (Math.atan2(ty - y, tx - x) * 180) / Math.PI
-      const unit = Math.min(target.getBoundingClientRect().width, length) / 10
-      const neck = length - 4 * unit
-      const start = (drop ? 2 : 1.8) * unit
-      path.setAttribute("transform", `translate(${x} ${y}) rotate(${angle})`)
-      path.setAttribute(
-        "d",
-        [
-          `M ${start} ${-0.68 * unit} H ${neck} V ${-2.2 * unit}`,
-          `L ${length} 0 L ${neck} ${2.2 * unit} V ${0.68 * unit} H ${start} Z`,
-        ].join(" "),
-      )
-    }
-    new ResizeObserver(drawArrow).observe($("surface"))
-
     function mark(c, keepSource = false) {
-      selected = c
       if (!keepSource) source = ""
       highlight()
       for (const btn of $("list").querySelectorAll(".pick"))
@@ -1064,7 +994,6 @@
     }
     async function go(n, moves = []) {
       const token = ++version
-      selected = null
       source = ""
       legal = []
       reviewState = undefined
