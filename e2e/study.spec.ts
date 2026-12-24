@@ -1,4 +1,10 @@
-import { test, expect } from "@playwright/test"
+import { test, expect, type Page } from "@playwright/test"
+
+// 手動反転は非表示。残している反転処理のみ直接検証する。
+async function flipForTest(page: Page) {
+  await expect(page.locator("#flip")).toBeHidden()
+  await page.locator("#flip").dispatchEvent("click")
+}
 
 test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) => {
   await page.goto("/")
@@ -105,7 +111,7 @@ test("本譜途中から角交換・成り・持ち駒打ちを試す", async ({
   await cell("3a").click()
   await cell("2b").click()
   await expect(cell("2b")).toHaveText("銀")
-  await page.click("#flip")
+  await flipForTest(page)
   await expect(origin).toHaveAttribute("data-square", "3a")
   await expect(page.locator("#near .tray button span")).toHaveText("角")
   await page.click("#near button[data-piece=B]")
@@ -157,7 +163,7 @@ test("同じ局面で後手の金上がりと角道を開ける手を比較す�
   const points = await review.locator("div b").first().innerText()
   expect(points.split("　").at(-1)).toBe(reply)
   const grades = await review.locator(".rating").allTextContents()
-  await page.click("#flip")
+  await flipForTest(page)
   await expect(heading).toContainText(/相手の手.*３四歩/)
   expect(await review.locator(".rating").allTextContents()).toEqual(grades)
   await expect(review.locator("div")).toHaveCount(2)
@@ -197,7 +203,7 @@ test("盤面を反転すると表示値と手番が反転し、判定は変わ�
   const candidates = await scores()
   expect(prior[1]).toBe(before)
   expect(candidates[0]).toBe(before)
-  await page.click("#flip")
+  await flipForTest(page)
   await expect(page.locator("#far b")).toHaveText("△後手")
   await expect(page.locator("#near b")).toHaveText("▲先手")
   await expect(bottomLeft).toHaveAttribute("data-square", "9i")
@@ -267,7 +273,7 @@ test("盤面解説は反転で変わらず、局面移動で更新される", as
   await page.click("#analyze")
   await expect(notes).toContainText("評価差")
   const text = await notes.innerText()
-  await page.locator("#flip").click()
+  await flipForTest(page)
   expect(await notes.innerText()).toBe(text)
   await page.locator("#first").click()
   await expect(notes).toContainText("先手番")
@@ -326,7 +332,7 @@ test("どちらの側も連続で動かし、反転しても手番と履歴が�
   await cell("8d").click()
   await cell("8e").click()
   await expect(turn).toHaveText("相手の番")
-  await page.click("#flip")
+  await flipForTest(page)
   await cell("8e").click()
   await cell("8f").click()
   await expect(cell("8f")).toHaveText("歩")
@@ -388,7 +394,7 @@ test("終盤道場は先手視点で、対局とは別の局面と読み筋を�
   await expect(page.locator("#turn")).toHaveText("相手の番")
   await page.click("#game")
   await expect(page.locator("#ply")).toHaveValue("2")
-  await expect(page.locator("#flip")).toBeVisible()
+  await expect(page.locator("#flip")).toBeHidden()
   await page.click("#dojo")
   await expect(page.locator("#history")).toContainText("２八馬")
   await expect(page.locator("#turn")).toHaveText("相手の番")

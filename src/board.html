@@ -796,7 +796,7 @@
         <button id="game" aria-pressed="true">対局</button>
       </div>
       <div class="row">
-        <button id="flip"><span>↻ </span>盤面を反転</button>
+        <button id="flip" hidden><span>↻ </span>盤面を反転</button>
         <button class="primary" id="open">
           <span>＋ </span>棋譜を貼り付け
         </button>
@@ -1499,7 +1499,6 @@
         const saved = resume && sessions.get(mode)
         $("dojo").setAttribute("aria-pressed", String(mode === "dojo"))
         $("game").setAttribute("aria-pressed", String(mode === "game"))
-        $("flip").hidden = mode === "dojo"
         trials = saved ? saved.trials : new Map()
         analyses = saved ? saved.analyses : new Map()
         kif = text
