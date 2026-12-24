@@ -1,6 +1,6 @@
 import { hint } from "./hints.ts"
 import { bodyLimit } from "hono/body-limit"
-import { readGame, legalMoves, studyPosition } from "./kif.ts"
+import { readGame, studyMoves, studyPosition } from "./kif.ts"
 import { readFileSync } from "node:fs"
 import { Hono } from "hono"
 import { analyze } from "./engine.ts"
@@ -41,6 +41,7 @@ app.post("/api/kif", async (c) => {
       ply?: number
       variation?: unknown
       positionOnly?: boolean
+      otherTurn?: boolean
     }>()
     .catch(() => null)
   if (typeof input?.kif !== "string")
@@ -67,6 +68,7 @@ app.post("/api/kif", async (c) => {
       game.frames[ply].sfen,
       input.variation === undefined ? [] : input.variation,
       ply,
+      input.otherTurn === true,
     )
   } catch {
     return c.json(
@@ -83,10 +85,14 @@ app.post("/api/kif", async (c) => {
       sfen: branch.sfen,
       labels: branch.labels,
       lastReason: move && previous ? hint(previous, move) : null,
-      legal: legalMoves(branch.position),
+      legal: studyMoves(branch.position),
     })
   }
   if (busy) return c.json(waitMessage, 429)
+  if (branch.engineStart)
+    return c.json(
+      await run(branch.engineStart, branch.engineMoves, branch.sfen),
+    )
   return c.json(
     await run(
       game.frames[0].sfen,
