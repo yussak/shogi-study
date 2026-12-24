@@ -860,7 +860,9 @@
     }
     function highlight() {
       const targets = new Set(
-        legal.filter((m) => m.startsWith(source)).map((m) => m.slice(2, 4)),
+        legal
+          .filter((m) => m.startsWith(source))
+          .map((m) => m.slice(source.length, source.length + 2)),
       )
       for (const button of $("surface").querySelectorAll("button")) {
         button.classList.toggle(
@@ -875,7 +877,7 @@
     }
     function choose(from, to) {
       if (source && to) {
-        const moves = legal.filter((m) => m.slice(0, 4) === source + to)
+        const moves = legal.filter((m) => m.startsWith(source + to))
         if (moves.length === 1) return play(moves[0])
         if (moves.length === 2) {
           const dialog = $("promotion")
@@ -917,9 +919,7 @@
         const pieces = Array.from(hand.matchAll(/(\d*)([a-z])/gi))
           .filter((m) => (m[2] === m[2].toLowerCase()) === white)
           .map((m) => {
-            const piece = document.createElement(
-              white === (side === "w") ? "button" : "span",
-            )
+            const piece = document.createElement("button")
             const name = names[m[2].toUpperCase()]
             piece.append(span(name))
             if (m[1]) {
@@ -927,15 +927,17 @@
               count.textContent = m[1]
               piece.append(count)
             }
-            if (piece.tagName === "BUTTON") {
-              piece.dataset.from = m[2].toUpperCase() + "*"
-              piece.onclick = () => choose(piece.dataset.from)
-              piece.setAttribute(
-                "aria-label",
-                "持ち駒の" + name + (m[1] ? m[1] + "枚" : ""),
-              )
-            }
             piece.dataset.piece = m[2].toUpperCase()
+            const prefix = white === (side === "w") ? "" : "!"
+            piece.dataset.from = prefix + piece.dataset.piece + "*"
+            piece.onclick = () => choose(piece.dataset.from)
+            piece.setAttribute(
+              "aria-label",
+              (white ? "後手" : "先手") +
+                "の持ち駒の" +
+                name +
+                (m[1] ? m[1] + "枚" : ""),
+            )
             return piece
           })
         h.querySelector(".tray").replaceChildren(...pieces)
@@ -947,7 +949,7 @@
         ...ordered([..."一二三四五六七八九"]).map(span),
       )
       const lastMove = variation.at(-1) || frames[ply].move
-      const from = lastMove.slice(0, 2)
+      const from = lastMove.replace(/^!/, "").slice(0, 2)
       const cells = diagram
         .replaceAll("/", "")
         .replace(/[1-9]/g, (n) => ".".repeat(+n))
@@ -967,12 +969,14 @@
             )
             cell.classList.toggle("promoted", piece.startsWith("+"))
           }
-          cell.dataset.from = cell.dataset.square
+          const other =
+            piece !== "." && (piece === piece.toLowerCase()) !== (side === "w")
+          cell.dataset.from = (other ? "!" : "") + cell.dataset.square
           cell.setAttribute(
             "aria-label",
             positionName(cell.dataset.square) + cell.textContent,
           )
-          cell.onclick = () => choose(cell.dataset.square, cell.dataset.square)
+          cell.onclick = () => choose(cell.dataset.from, cell.dataset.square)
           return cell
         })
       $("board").replaceChildren(...ordered(cells))
@@ -1051,10 +1055,10 @@
 
     // A path includes the main-line index and all moves in this variation.
     const analyses = new Map()
-    async function analysis(n, moves, token) {
-      const key = [n, ...moves].join("/")
+    async function analysis(n, moves, token, otherTurn = false) {
+      const key = [n, ...moves, otherTurn].join("/")
       if (analyses.has(key)) return analyses.get(key)
-      const data = await api(kif, n, token, { variation: moves })
+      const data = await api(kif, n, token, { variation: moves, otherTurn })
       if (token !== version) return
       analyses.set(key, data)
       if (analyses.size > 100) analyses.delete(analyses.keys().next().value)
@@ -1065,12 +1069,14 @@
     async function reviewMove(n, moves, position, data, token) {
       const reply = data.candidates[0]
       if (!position.lastReason || (!reply && data.terminal !== "mate")) return
-      const move = moves.at(-1) || frames[n].move
+      const step = moves.at(-1) || frames[n].move
+      const otherTurn = step.startsWith("!")
+      const move = step.replace(/^!/, "")
       const parent = moves.length ? [n, ...moves.slice(0, -1)] : [n - 1]
-      const key = parent.join("/")
+      const key = [...parent, otherTurn].join("/")
       let before
       try {
-        before = await analysis(parent[0], parent.slice(1), token)
+        before = await analysis(parent[0], parent.slice(1), token, otherTurn)
       } catch {
         // Keep the current analysis usable if the previous position failed.
       }
@@ -1082,6 +1088,7 @@
         before,
         reply,
         trial: !!moves.length,
+        otherTurn,
       }
       const other = trials.get(key)?.find((item) => item.move !== move)
       const pair = other ? [entry, other] : [entry]
@@ -1134,7 +1141,10 @@
         }
         panel.append(row)
       }
-      if (alternative) {
+      if (alternative && entry.otherTurn) {
+        // Undo restores the original turn, whose candidates belong to the other player.
+        panel.append(span("第1候補　" + alternative.notation[0]))
+      } else if (alternative) {
         const button = document.createElement("button")
         button.textContent = "一手戻って " + alternative.notation[0] + " を見る"
         button.onclick = () => go(parent[0], parent.slice(1), alternative.move)

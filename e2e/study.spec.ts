@@ -248,3 +248,39 @@ test("初回読み込みから解析完了まで盤面と手数操作の位置�
   const after = await positions()
   after.forEach((top, i) => expect(Math.abs(top - before[i])).toBeLessThan(1))
 })
+
+test("どちらの側も連続で動かし、反転しても手番と履歴が一致する", async ({
+  page,
+}) => {
+  await page.goto("/")
+  const cell = (square: string) =>
+    page.locator('[data-square="' + square + '"]')
+  const turn = page.locator("#turn")
+  await expect(turn).toHaveText("自分の番")
+  await cell("2f").click()
+  await expect(cell("2e")).toHaveClass(/valid/)
+  await cell("2e").click()
+  await expect(cell("2e")).toHaveText("歩")
+  await expect(cell("2f")).toHaveClass(/last-from/)
+  await expect(turn).toHaveText("自分の番")
+  await expect(page.locator("#review summary")).toContainText(
+    /相手の手.*２五歩/,
+    { timeout: 15000 },
+  )
+  await expect(page.locator("#review")).not.toContainText("判定保留")
+  await cell("8d").click()
+  await cell("8e").click()
+  await expect(turn).toHaveText("相手の番")
+  await page.click("#flip")
+  await cell("8e").click()
+  await cell("8f").click()
+  await expect(cell("8f")).toHaveText("歩")
+  await expect(turn).toHaveText("自分の番")
+  await expect(page.locator("#history")).toContainText(/２五歩.*８五歩.*８六歩/)
+  await page.click("#undo")
+  await expect(cell("8e")).toHaveText("歩")
+  await page.click("#reset")
+  await expect(cell("2f")).toHaveText("歩")
+  await expect(cell("8d")).toHaveText("歩")
+  await expect(page.locator("#ply")).toHaveValue("3")
+})
