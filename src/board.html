@@ -170,6 +170,9 @@
       color: #2d2118;
       font: bold 6.5cqw serif;
     }
+    .cell.last-from {
+      background: #ff9f43;
+    }
     .cell span {
       display: grid;
       place-items: center;
@@ -793,6 +796,8 @@
       $("ranks").replaceChildren(
         ...ordered([..."一二三四五六七八九"]).map(span),
       )
+      const lastMove = variation.at(-1) || frames[ply].move
+      const from = lastMove.slice(0, 2)
       const cells = diagram
         .replaceAll("/", "")
         .replace(/[1-9]/g, (n) => ".".repeat(+n))
@@ -802,6 +807,7 @@
           cell.className = "cell"
           cell.dataset.square =
             String(9 - (i % 9)) + "abcdefghi"[Math.floor(i / 9)]
+          if (cell.dataset.square === from) cell.classList.add("last-from")
           if (piece !== ".") {
             cell.append(span(names[piece.toUpperCase()]))
             cell.classList.toggle(
