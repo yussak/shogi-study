@@ -99,3 +99,8 @@ test("invalid moves, unknown input and out of range ply fail before search", asy
     expect((await requestKif(kif)).status).toBe(400)
   expect((await requestKif(interrupted, 4)).status).toBe(400)
 })
+
+test("短い読み筋では先の目的を推測しない", () => {
+  const result = summarize(["info depth 8 score cp 12 pv 2g2f"], "2g2f", sfen, 1)
+  expect(result.candidates[0].plan).toContain("特定できません")
+})

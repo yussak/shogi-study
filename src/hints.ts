@@ -1,3 +1,4 @@
+import { legalMoves } from "./kif.ts"
 import {
   unpromotedPieceType,
   Position,
@@ -144,4 +145,53 @@ export function explainMove(sfen: string, usi: string, reply?: string) {
       facts.join("") ||
       "この手の狙いは特定できませんでした。読み筋で相手の応手を確認してください。",
   }
+}
+
+// Summarize milestones in a validated engine line, from the first mover's side.
+export function linePlan(start: string, pv: string[], notation: string[]) {
+  const p = Position.newBySFEN(start)!
+  const side = p.color
+  const first = p.createMoveByUSI(pv[0])!
+  const gained = first.capturedPieceType && unpromotedPieceType(first.capturedPieceType)
+  const initiallyHeld = gained && p.hand(side).count(gained)
+  const goals: { priority: number; text: string }[] = []
+  let exchange = ""
+  for (const [i, usi] of pv.entries()) {
+    const move = p.createMoveByUSI(usi)!
+    const own = p.color === side
+    const defending = p.checked
+    const before = p.sfen
+    p.doMove(move)
+    if (i === pv.length - 1 && p.checked && !legalMoves(p, 1).length)
+      return notation[i] + (own ? "まで進むと相手玉が詰みます。" : "で自分の玉が詰むため、この順は危険です。")
+    if (i === 1 && move.capturedPieceType && move.to.equals(first.to))
+      exchange = notation[i] + "と" + name(move.capturedPieceType) + "を取らせた後、"
+    if (!own || !i) continue
+    const add = (priority: number, goal: string) =>
+      goals.push({ priority, text: notation[i] + "で" + goal + "。" })
+    if (i === 2 && move.from === gained && !initiallyHeld) {
+      const targets = p.board.listSquaresByColor(p.color)
+        .filter(s => p.board.hasPower(s, side) &&
+          !p.board.hasPower(s, side, { ignore: move.to }))
+        .map(s => label(s) + "の" + name(p.board.at(s)!.type))
+      const aim = targets.length ? "、" + targets.join("と") + "を狙います" : "ます"
+      goals.push({
+        priority: 6,
+        text: "初手で得た" + name(gained) + "を" + notation[i] + "と打ち" + aim + "。",
+      })
+    } else if (p.checked) add(5, "王手をかけ、相手に受けを迫ります")
+    else if (move.promote) add(4, name(p.board.at(move.to)!.type) + "を作ります")
+    else if (move.capturedPieceType && move.capturedPieceType !== "pawn")
+      add(4, name(move.capturedPieceType) + "を取り、持ち駒を増やします")
+    else if (defending) add(3, "王手をしのぎます")
+    else if (move.pieceType === "king") add(1, "玉を移動します")
+    else {
+      const intent = explainMove(before, usi)
+      if (intent.purpose) goals.push({ priority: 2, text: notation[i] + "と進めます。" + intent.reason })
+    }
+  }
+  const main = [...goals].sort((a, b) => b.priority - a.priority)[0]
+  if (!main) return "この手順だけでは、その先の狙いは特定できません。"
+  const steps = goals[0] === main ? [main] : [goals[0], main]
+  return exchange + steps.map((step) => step.text).join("その後、")
 }

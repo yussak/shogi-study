@@ -1,4 +1,4 @@
-import { explainMove } from "./hints.ts"
+import { explainMove, linePlan } from "./hints.ts"
 import { Position, formatMove } from "tsshogi"
 
 export const sfen =
@@ -62,6 +62,7 @@ export function summarize(
       ...row,
       move: row.pv[0],
       ...explainMove(start, row.pv[0], row.pv[1]),
+      plan: linePlan(start, row.pv, notation),
       notation,
     }
   })
