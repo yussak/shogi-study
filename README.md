@@ -14,7 +14,7 @@
 
 ## ローカルで起動する
 
-Node.js 24 と npm を使います。将棋エンジンと評価関数は依存パッケージに含まれます。**APIキーは不要**で、インストール後はオフラインでも解析できます。
+Node.js 26 と npm を使います。将棋エンジンと評価関数は依存パッケージに含まれます。**APIキーは不要**で、インストール後はオフラインでも解析できます。
 
 ```sh
 git clone https://github.com/yussak/shogi-study.git
@@ -90,7 +90,7 @@ docker build --secret id=ca,src=/etc/ssl/certs/ca-certificates.crt -t shogi-hint
 | 役割 | 使用技術 |
 | --- | --- |
 | 盤面・操作画面 | HTML、CSS、JavaScript |
-| サーバー | Node.js 24、TypeScript、Hono |
+| サーバー | Node.js 26、TypeScript、Hono |
 | 棋譜・合法手の管理 | tsshogi |
 | 局面解析 | やねうら王（WebAssembly）、水匠Petite |
 | テスト | Vitest、Playwright |
