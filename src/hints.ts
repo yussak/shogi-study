@@ -1,6 +1,6 @@
 import { Position, Square, pieceTypeToStringForMove as name } from "tsshogi"
 
-function label(s: Square) {
+export function label(s: Square) {
   return "０１２３４５６７８９"[s.file] + "〇一二三四五六七八九"[s.rank]
 }
 

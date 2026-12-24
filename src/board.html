@@ -531,6 +531,24 @@
       font-weight: bold;
       padding: 10px 0;
     }
+    #notes {
+      margin: 0 0 12px;
+      background: #e7efe8;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-size: 14px;
+    }
+    #notes summary { color: #174e44; }
+    #phase { font-size: 12px; font-weight: 500; margin-left: 8px; }
+    #notes p { margin: 0; padding-bottom: 9px; }
+    #notes b { margin-right: 8px; }
+    #shelter { white-space: pre-line; }
+    #trends { border-top: 1px solid #c9d9ce; padding-top: 8px; }
+    #point { font-size: 15px; }
+    @media (max-width: 760px) {
+      #notes { margin: 10px 0; }
+      #notes summary { padding: 8px 0; }
+    }
     dialog {
       width: min(92vw, 540px);
       border: 0;
@@ -754,6 +772,13 @@
         </nav>
       </section>
       <section>
+        <details id="notes" open hidden>
+          <summary>現在の盤面<span id="phase"></span></summary>
+          <p id="point"></p>
+          <p><b>駒の増減</b><span id="material"></span></p>
+          <p id="shelter"></p>
+          <p id="trends" hidden></p>
+        </details>
         <div class="overview">
           <aside id="balance" aria-live="polite" class="pending">
             <div class="row">
@@ -1161,6 +1186,26 @@
       }
       panel.hidden = false
     }
+    const compact = matchMedia("(max-width: 760px)")
+    function placeNotes() {
+      if (compact.matches) $("list").after($("notes"))
+      else document.querySelector(".overview").before($("notes"))
+    }
+    compact.addEventListener("change", placeNotes)
+    placeNotes()
+    function renderNotes(notes) {
+      $("phase").textContent = notes.mover + "番 ・ " + notes.phase + "（目安）"
+      $("point").textContent = notes.point
+      $("material").textContent = notes.material
+      const kings = notes.kings.map(k =>
+        k.side + "玉の隣に金銀" + k.guards + "枚。相手の利きは周囲" + k.pressure + "マス。"
+      )
+      $("shelter").hidden = !kings.length
+      $("shelter").textContent = kings.join("\n")
+      $("trends").hidden = true
+      $("notes").hidden = false
+    }
+
     async function go(n, moves = [], expandMove) {
       const token = ++version
       source = ""
@@ -1169,6 +1214,7 @@
       latest = undefined
       $("balance").classList.add("pending")
       $("review").hidden = true
+      $("notes").hidden = true
       $("list").textContent = "解析中…"
       $("surface").inert = true
       $("record").inert = true
@@ -1178,6 +1224,7 @@
           positionOnly: true,
         })
         if (token !== version) return
+        renderNotes(position.notes)
         current = position.sfen
         legal = position.legal
         variation = moves
@@ -1207,6 +1254,8 @@
         const data = await analysis(n, moves, token)
         if (token !== version) return
         latest = data
+        $("trends").textContent = data.trends.join(" ")
+        $("trends").hidden = !data.trends.length
         renderBalance()
         void reviewMove(n, moves, position, data, token)
         if (data.terminal) {

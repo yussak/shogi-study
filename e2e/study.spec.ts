@@ -248,3 +248,18 @@ test("初回読み込みから解析完了まで盤面と手数操作の位置�
   const after = await positions()
   after.forEach((top, i) => expect(Math.abs(top - before[i])).toBeLessThan(1))
 })
+
+test("盤面解説は反転で変わらず、局面移動で更新される", async ({ page }) => {
+  await page.goto("/")
+  const notes = page.locator("#notes")
+  await expect(notes).toContainText("先手は飛車先を２六まで")
+  await expect(notes).toContainText("評価差")
+  const text = await notes.innerText()
+  await page.locator("#flip").click()
+  expect(await notes.innerText()).toBe(text)
+  await page.locator("#first").click()
+  await expect(notes).toContainText("先手番")
+  await expect(notes).not.toContainText("２六まで")
+  await page.locator("#notes summary").click()
+  await expect(page.locator("#point")).toBeHidden()
+})
