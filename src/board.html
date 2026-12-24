@@ -231,12 +231,60 @@
     }
     #promotion {
       max-width: 350px;
+      padding: 0;
+      background: #ffce79;
+      box-shadow: 0 10px 32px #25180555;
+    }
+    #promotion .row {
+      background: #985615;
+      color: white;
+      padding: 5px 6px 5px 16px;
+      font-size: 21px;
     }
     #promotion button {
-      flex: 1;
+      color: white;
+      background: linear-gradient(#363332, #68625d);
+      border: 1px solid #fff8;
+      box-shadow: 0 2px 3px #572c1233;
     }
-    #promotion p {
-      margin-top: 0;
+    #promotion button:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 1px;
+    }
+    #promotion .row button {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      font: 32px/1 sans-serif;
+    }
+    .promotion-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 16px 8%;
+    }
+    .promotion-options button {
+      font-size: 17px;
+      font-weight: bold;
+      padding: 10px 0 6px;
+    }
+    .promotion-options span {
+      display: grid;
+      place-items: center;
+      writing-mode: vertical-rl;
+      width: 61px;
+      height: 70px;
+      margin: 0 auto 6px;
+      padding-top: 5px;
+      font:
+        bold 29px/1 "Yu Mincho",
+        serif;
+      color: #271a0d;
+      background: linear-gradient(#fff1cd, #f5cd8a);
+      clip-path: polygon(50% 0, 90% 12%, 100% 100%, 0 100%, 10% 12%);
+    }
+    #promotedPiece {
+      color: #ab241a;
     }
     .choice {
       position: relative;
@@ -628,16 +676,20 @@
       </section>
     </article>
   </main>
-  <dialog id="promotion" aria-label="成りの選択">
+  <dialog id="promotion" aria-labelledby="promotionTitle">
     <form method="dialog">
-      <p>この駒を成りますか？</p>
       <div class="row">
-        <button class="primary" value="+">成る</button
-        ><button value="plain">成らず</button>
+        <b id="promotionTitle">成りますか？</b>
+        <button value="cancel" aria-label="キャンセル">×</button>
       </div>
-      <button value="cancel" style="width: 100%; margin-top: 10px">
-        キャンセル
-      </button>
+      <div class="promotion-options">
+        <button value="plain">
+          <span id="plainPiece" aria-hidden="true"></span>成らない
+        </button>
+        <button value="+">
+          <span id="promotedPiece" aria-hidden="true"></span>成る
+        </button>
+      </div>
     </form>
   </dialog>
   <dialog id="modal">
@@ -679,6 +731,14 @@
       "+S": "全",
       "+B": "馬",
       "+R": "龍",
+    }
+    const promotionNames = {
+      P: ["歩兵", "と金"],
+      L: ["香車", "成香"],
+      N: ["桂馬", "成桂"],
+      S: ["銀将", "成銀"],
+      B: ["角行", "龍馬"],
+      R: ["飛車", "龍王"],
     }
     let frames = [],
       ply = 0,
@@ -722,6 +782,10 @@
         if (moves.length === 1) return play(moves[0])
         if (moves.length === 2) {
           const dialog = $("promotion")
+          const piece = $("board").querySelector(".chosen").dataset.piece
+          const [plain, promoted] = promotionNames[piece]
+          $("plainPiece").textContent = plain
+          $("promotedPiece").textContent = promoted
           dialog.returnValue = "cancel"
           dialog.onclose = () => {
             if (dialog.returnValue !== "cancel")
@@ -788,7 +852,8 @@
             String(9 - (i % 9)) + "abcdefghi"[Math.floor(i / 9)]
           if (cell.dataset.square === from) cell.classList.add("last-from")
           if (piece !== ".") {
-            cell.append(span(names[piece.toUpperCase()]))
+            cell.dataset.piece = piece.toUpperCase()
+            cell.append(span(names[cell.dataset.piece]))
             cell.classList.toggle(
               "away",
               (piece === piece.toLowerCase()) !== reverse,
