@@ -390,6 +390,10 @@
     .reason {
       font-size: 14px;
     }
+    #analyze {
+      width: 100%;
+      min-height: 46px;
+    }
     #balance {
       margin-bottom: 16px;
     }
@@ -805,7 +809,7 @@
     <p id="err" role="alert"></p>
     <div class="row">
       <button id="demo">例題に戻す</button
-      ><button class="primary" id="load">読み込んで解析</button>
+      ><button class="primary" id="load">読み込む</button>
     </div>
   </dialog>
   <script type="module">
@@ -1146,7 +1150,7 @@
         panel.append(span("第1候補　" + alternative.notation[0]))
       } else if (alternative) {
         const button = document.createElement("button")
-        button.textContent = "一手戻って " + alternative.notation[0] + " を見る"
+        button.textContent = "一手戻って検討（第1候補 " + alternative.notation[0] + "）"
         button.onclick = () => go(parent[0], parent.slice(1), alternative.move)
         panel.append(button)
       }
@@ -1179,7 +1183,7 @@
       latest = undefined
       $("balance").classList.add("pending")
       $("review").hidden = true
-      $("list").textContent = "解析中…"
+      $("list").textContent = "読み込み中…"
       $("surface").inert = true
       $("record").inert = true
       try {
@@ -1214,6 +1218,24 @@
             "検討は256手までです。一手戻るか、検討開始に戻ってください。"
           return
         }
+        const button = document.createElement("button")
+        button.id = "analyze"
+        button.className = "primary"
+        button.textContent = "候補手を見る"
+        button.onclick = () => showCandidates(n, moves, position, token, expandMove)
+        $("list").replaceChildren(button)
+      } catch (e) {
+        if (token !== version) return
+        $("record").inert = false
+        const retry = document.createElement("button")
+        retry.textContent = "再読み込み"
+        retry.onclick = () => go(n, moves, expandMove)
+        $("list").replaceChildren(e.message + " ", retry)
+      }
+    }
+    async function showCandidates(n, moves, position, token, expandMove) {
+      $("list").textContent = "解析中…"
+      try {
         const data = await analysis(n, moves, token)
         if (token !== version) return
         latest = data
@@ -1280,9 +1302,8 @@
       } catch (e) {
         if (token === version) {
           const retry = document.createElement("button")
-          retry.textContent = "再解析"
-          retry.onclick = () => go(n, moves)
-          $("record").inert = false
+          retry.textContent = "候補手を見る"
+          retry.onclick = () => showCandidates(n, moves, position, token, expandMove)
           $("list").replaceChildren(e.message + " ", retry)
         }
       }
