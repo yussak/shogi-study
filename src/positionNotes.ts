@@ -83,23 +83,48 @@ export function positionNotes(
       Number(p.board.at(b)!.type === "pawn"),
   )
   const focus = loose[0]
+  const own = kings.find((k) => k.side === mover)
+  const other = kings.find((k) => k.side !== mover)
+  const pressure = own?.pressure ?? 0
+  const race = pressure >= 2 && (other?.pressure ?? 0) >= 1
+  const phase =
+    !hasMoves ||
+    race ||
+    pressure >= 3 ||
+    (ply >= 60 && kings.some((k) => k.pressure >= 3))
+      ? "終盤"
+      : ply < 25 && kings.every((k) => k.pressure === 0)
+        ? "序盤"
+        : "中盤"
   let point
+  let question = ""
   if (!hasMoves)
     point = p.checked
       ? mover + "玉は詰んでいます。"
       : mover + "に合法手がありません。"
-  else if (p.checked)
-    point =
-      mover + "玉に王手がかかっています。まず王手を解消する手を探しましょう。"
-  else if (focus)
+  else if (p.checked) {
+    point = mover + "玉に王手がかかっています。"
+    question =
+      "王手をかけた駒を取る、玉を逃がす、合駒をする。このうち可能な手はどれでしょう？"
+  } else if (race) {
+    point = "双方の玉の周囲に相手の利きが届いています。"
+    question =
+      "王手をかけて相手に応じさせる手と、自玉を攻めている駒を取り除く手を比べてみましょう。"
+  } else if (focus) {
     point =
       mover +
       "の" +
       label(focus) +
       "の" +
       name(p.board.at(focus)!.type) +
-      "に相手の利きが届き、味方の利きがありません。取られた場合の応手を確認しましょう。"
-  else {
+      "に相手の利きが届き、味方の利きがありません。"
+    question =
+      "逃がす手と、別の駒で守る手を探しましょう。取らせて攻めるなら、次に何ができますか？"
+  } else if (pressure >= 2) {
+    point = mover + "玉の周囲" + pressure + "マスに相手の利きが届いています。"
+    question =
+      "次に王手を受けたらどこへ逃げられますか？ 逃げ道を作る手と攻め駒を狙う手を探しましょう。"
+  } else {
     const rook = p.color === Color.WHITE ? new Square(2, 8) : new Square(8, 2)
     const pawn = new Square(rook.file, p.color === Color.WHITE ? 6 : 4)
     const enemy = (s: Square, type: string) =>
@@ -109,21 +134,27 @@ export function positionNotes(
       enemy(pawn, "pawn") &&
       !p.board.at(new Square(rook.file, (rook.rank + pawn.rank) / 2)) &&
       !p.board.at(new Square(rook.file, 5))
-    )
+    ) {
       point =
         side(reverseColor(p.color)) +
         "は飛車先を" +
         label(pawn) +
-        "まで伸ばしています。さらに歩を進められたときの受けを考えましょう。"
-    else point = mover + "の駒で、相手の利きだけが届いている駒はありません。"
+        "まで伸ばしています。次に" +
+        label(new Square(rook.file, 5)) +
+        "歩と進む余地があります。"
+      question =
+        "飛車先を受ける準備をしますか？ それとも、角や飛車を使って先に攻めの形を作りますか？"
+    } else if (phase === "序盤") {
+      point = "まだ双方の玉の周囲に相手の利きは届いていません。"
+      question =
+        "角の通り道と飛車の前を見て、どの歩を動かすと大駒が働くか考えましょう。"
+    } else {
+      point = mover + "の駒で、相手の利きだけが届いている駒はありません。"
+      question =
+        "相手の次の一手を予想してみましょう。先に受ける必要がありますか？"
+    }
   }
-  const phase =
-    !hasMoves || (ply >= 60 && kings.some((k) => k.pressure >= 3))
-      ? "終盤"
-      : ply < 25 && kings.every((k) => k.pressure === 0)
-        ? "序盤"
-        : "中盤"
-  return { mover, phase, point, material: material(p, start), kings }
+  return { mover, phase, point, question, material: material(p, start), kings }
 }
 
 type Candidate = {

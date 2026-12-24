@@ -1,3 +1,4 @@
+import { explainMove } from "./hints.ts"
 import { expect, test } from "vitest"
 import { Position } from "tsshogi"
 import { positionNotes, trends } from "./positionNotes.ts"
@@ -48,4 +49,14 @@ test("異なる応手を同じ表記だけでまとめず、詰みと評価値�
       { ...b, pv: ["7i7h", "P*8d"], score: { type: "mate", value: "-" } },
     ]),
   ).toEqual([])
+})
+
+test("終盤の例題では龍を取る手と銀の王手を区別し、取り返しを説明する", () => {
+  const start = "6g1k/7p1/6S1p/9/4+B4/9/pp7/1G5+r1/K8 b Gs 1"
+  const p = Position.newBySFEN(start)!
+  expect(positionNotes(p, p, 0, true).phase).toBe("終盤")
+  expect(explainMove(start, "5e2h").reason).toContain("飛を持ち駒")
+  const check = explainMove(start, "3c2b", "3a2b")
+  expect(check.purpose).toBe("王手")
+  expect(check.reason).toContain("金で２二の銀を取ります")
 })

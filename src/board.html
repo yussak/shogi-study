@@ -531,6 +531,7 @@
       font-weight: bold;
       padding: 10px 0;
     }
+    #modal .row { flex-wrap: wrap; }
     #notes {
       margin: 0 0 12px;
       background: #e7efe8;
@@ -544,7 +545,20 @@
     #notes b { margin-right: 8px; }
     #shelter { white-space: pre-line; }
     #trends { border-top: 1px solid #c9d9ce; padding-top: 8px; }
-    #point { font-size: 15px; }
+    #point { font-size: 14px; }
+    #question { font-size: 16px; font-weight: 600; line-height: 1.6; }
+    #notes .facts summary { font-size: 13px; font-weight: 500; padding: 8px 0; }
+    #notes .facts { border-top: 1px solid #c9d9ce; }
+    .purpose { font-size: 12px; background: #e7efe8; color: #175043; padding: 2px 6px; border-radius: 5px; }
+    #think { font-size: 13px; padding: 3px 8px; color: #155146; }
+    .thinking :is(#balance, #trends, #review, #list, h1) { display: none; }
+    .thinking #think { background: #155146; color: white; }
+    @media (max-width: 400px) {
+      .choice .pick div { gap: 4px; }
+      .move em { margin-right: 5px; }
+      .purpose { padding: 1px 3px; font-size: 11px; }
+      .overview { flex-wrap: wrap; }
+    }
     @media (max-width: 760px) {
       #notes { margin: 10px 0; }
       #notes summary { padding: 8px 0; }
@@ -594,6 +608,7 @@
       }
       .overview {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 10px;
       }
@@ -643,6 +658,7 @@
         display: none;
       }
       #balance b {
+        white-space: nowrap;
         font-size: 14px;
       }
       h1 {
@@ -775,8 +791,12 @@
         <details id="notes" open hidden>
           <summary>現在の盤面<span id="phase"></span></summary>
           <p id="point"></p>
-          <p><b>駒の増減</b><span id="material"></span></p>
-          <p id="shelter"></p>
+          <p id="question"></p>
+          <details class="facts">
+            <summary>駒の増減と玉の守り</summary>
+            <p id="material"></p>
+            <p id="shelter"></p>
+          </details>
           <p id="trends" hidden></p>
         </details>
         <div class="overview">
@@ -790,6 +810,7 @@
 
           <div class="row">
             <h1>候補手</h1>
+            <button id="think" aria-controls="list balance trends review">候補を隠す</button>
             <b id="turn"></b>
           </div>
         </div>
@@ -829,7 +850,8 @@
 
     <p id="err" role="alert"></p>
     <div class="row">
-      <button id="demo">例題に戻す</button
+      <button id="demo">序盤の例題</button>
+      <button id="endgame">終盤の例題</button
       ><button class="primary" id="load">読み込んで解析</button>
     </div>
   </dialog>
@@ -838,6 +860,22 @@
     const $ = (id) => document.getElementById(id)
     const example =
       "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ８四歩(83)\n3 ２六歩(27)\n4 中断"
+    const endgame = `後手の持駒：銀　
+  ９ ８ ７ ６ ５ ４ ３ ２ １
++---------------------------+
+| ・ ・ ・ ・ ・ ・v金 ・v玉|一
+| ・ ・ ・ ・ ・ ・ ・v歩 ・|二
+| ・ ・ ・ ・ ・ ・ 銀 ・v歩|三
+| ・ ・ ・ ・ ・ ・ ・ ・ ・|四
+| ・ ・ ・ ・ 馬 ・ ・ ・ ・|五
+| ・ ・ ・ ・ ・ ・ ・ ・ ・|六
+|v歩v歩 ・ ・ ・ ・ ・ ・ ・|七
+| ・ 金 ・ ・ ・ ・ ・v龍 ・|八
+| 玉 ・ ・ ・ ・ ・ ・ ・ ・|九
++---------------------------+
+先手の持駒：金　
+先手番
+手数----指手---------消費時間--`
     const names = {
       P: "歩",
       L: "香",
@@ -923,10 +961,17 @@
           : ""
       highlight()
     }
+    function setThinking(on) {
+      document.body.classList.toggle("thinking", on)
+      $("think").textContent = on ? "候補と評価を見る" : "候補を隠す"
+      if (on) $("notes").open = true
+    }
+    $("think").onclick = () => setThinking(!document.body.classList.contains("thinking"))
     function play(move) {
       if (!legal.includes(move)) return
       if ($("surface").getBoundingClientRect().top < 0)
         $("surface").scrollIntoView({ block: "start" })
+      setThinking(false)
       go(ply, [...variation, move])
     }
     $("undo").onclick = () => go(ply, variation.slice(0, -1))
@@ -1196,6 +1241,8 @@
     function renderNotes(notes) {
       $("phase").textContent = notes.mover + "番 ・ " + notes.phase + "（目安）"
       $("point").textContent = notes.point
+      $("question").textContent = notes.question
+      $("question").hidden = !notes.question
       $("material").textContent = notes.material
       const kings = notes.kings.map(k =>
         k.side + "玉の隣に金銀" + k.guards + "枚。相手の利きは周囲" + k.pressure + "マス。"
@@ -1280,7 +1327,13 @@
           title.className = "move"
           rank.textContent = "0" + c.rank
           title.prepend(rank)
-          row.append(title, points)
+          row.append(title)
+          if (c.purpose) {
+            const purpose = span(c.purpose)
+            purpose.className = "purpose"
+            row.append(purpose)
+          }
+          row.append(points)
           btn.append(row)
           const card = document.createElement("div"),
             head = document.createElement("div")
@@ -1327,7 +1380,7 @@
       }
     }
     async function load(raw) {
-      $("load").disabled = $("demo").disabled = true
+      $("endgame").disabled = $("load").disabled = $("demo").disabled = true
       $("err").textContent = ""
       try {
         const text = raw
@@ -1360,7 +1413,7 @@
         $("err").textContent = e.message
         if (!frames.length) $("modal").showModal()
       } finally {
-        $("load").disabled = $("demo").disabled = false
+        $("endgame").disabled = $("load").disabled = $("demo").disabled = false
       }
     }
     $("open").onclick = () => {
@@ -1371,6 +1424,7 @@
     $("close").onclick = () => $("modal").close()
     $("load").onclick = () => load($("input").value)
     $("demo").onclick = () => load(example)
+    $("endgame").onclick = () => load(endgame)
     $("flip").onclick = () => {
       if (!current) return
       reverse = !reverse

@@ -1,4 +1,9 @@
-import { Position, Square, pieceTypeToStringForMove as name } from "tsshogi"
+import {
+  unpromotedPieceType,
+  Position,
+  Square,
+  pieceTypeToStringForMove as name,
+} from "tsshogi"
 
 export function label(s: Square) {
   return "０１２３４５６７８９"[s.file] + "〇一二三四五六七八九"[s.rank]
@@ -6,6 +11,10 @@ export function label(s: Square) {
 
 // Explain observable changes, independently of the engine's score.
 export function hint(sfen: string, usi: string) {
+  return explainMove(sfen, usi).reason
+}
+
+export function explainMove(sfen: string, usi: string, reply?: string) {
   const p = Position.newBySFEN(sfen)!
   const m = p.createMoveByUSI(usi)!
   const side = p.color
@@ -26,27 +35,31 @@ export function hint(sfen: string, usi: string) {
       own(8, 7, "P") &&
       own(8, 8, "B")
     )
-      return (
-        "金で" +
-        point(8, 7) +
-        "の歩と" +
-        point(8, 8) +
-        "の角を守ります。相手の飛車先からの攻めに備える手です。"
-      )
+      return {
+        purpose: "飛車先を受ける",
+        reason:
+          "金で" +
+          point(8, 7) +
+          "の歩と" +
+          point(8, 8) +
+          "の角を守ります。相手の飛車先からの攻めに備える手です。",
+      }
     if (m.pieceType === "pawn" && dest(7, 6) && own(8, 8, "B") && !at(6, 6)) {
       const exchange =
         [5, 4, 3].every((i) => !at(i, i)) &&
         at(2, 2)?.sfen.toUpperCase() === "B" &&
         at(2, 2)?.color !== side
-      return (
-        point(8, 8) +
-        "の角の通り道を開きます。" +
-        (exchange
-          ? "相手の" +
-            point(2, 2) +
-            "の角まで利きが届き、双方が角交換を狙えます。"
-          : "角が" + point(6, 6) + "まで動けるようになります。")
-      )
+      return {
+        purpose: "角道を開く",
+        reason:
+          point(8, 8) +
+          "の角の通り道を開きます。" +
+          (exchange
+            ? "相手の" +
+              point(2, 2) +
+              "の角まで利きが届き、双方が角交換を狙えます。"
+            : "角が" + point(6, 6) + "まで動けるようになります。"),
+      }
     }
     if (
       m.pieceType === "pawn" &&
@@ -57,11 +70,13 @@ export function hint(sfen: string, usi: string) {
       at(2, 3)?.color !== side &&
       at(2, 3)?.type === "pawn"
     )
-      return (
-        "飛車の前の歩を伸ばします。次に" +
-        point(2, 4) +
-        "歩とぶつけ、相手が歩で取れば飛車で取り返す狙いです。"
-      )
+      return {
+        purpose: "飛車先を伸ばす",
+        reason:
+          "飛車の前の歩を伸ばします。次に" +
+          point(2, 4) +
+          "歩とぶつけ、相手が歩で取れば飛車で取り返す狙いです。",
+      }
   }
   p.doMove(m)
   const facts = []
@@ -71,7 +86,9 @@ export function hint(sfen: string, usi: string) {
       label(m.to) +
         "の" +
         name(m.capturedPieceType) +
-        "を取り、持ち駒を増やします。",
+        "を取り、" +
+        name(unpromotedPieceType(m.capturedPieceType)) +
+        "を持ち駒にします。",
     )
   if (m.promote)
     facts.push(
@@ -100,8 +117,31 @@ export function hint(sfen: string, usi: string) {
       added.slice(0, 3).map(label).join("・") +
         "に新しく利きが届きます。相手がその地点を使いにくくなります。",
     )
-  return (
-    facts.join("") ||
-    "この手の狙いは特定できませんでした。読み筋で相手の応手を確認してください。"
-  )
+  const response = reply && p.createMoveByUSI(reply)
+  if (response && response.to.equals(m.to) && response.capturedPieceType)
+    facts.push(
+      "読み筋では、相手は" +
+        name(response.pieceType) +
+        "で" +
+        label(m.to) +
+        "の" +
+        name(response.capturedPieceType) +
+        "を取ります。",
+    )
+
+  let purpose = ""
+  if (checked) purpose = "王手を防ぐ"
+  else if (p.checked) purpose = m.promote ? "成って王手" : "王手"
+  else if (m.capturedPieceType) purpose = name(m.capturedPieceType) + "を取る"
+  else if (m.promote) purpose = name(p.board.at(m.to)!.type) + "を作る"
+  else if (target) {
+    const piece = p.board.at(target)!
+    purpose = name(piece.type) + (piece.color === side ? "を守る" : "を狙う")
+  } else if (added.length) purpose = "利きを広げる"
+  return {
+    purpose,
+    reason:
+      facts.join("") ||
+      "この手の狙いは特定できませんでした。読み筋で相手の応手を確認してください。",
+  }
 }

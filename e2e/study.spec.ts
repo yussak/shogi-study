@@ -260,6 +260,28 @@ test("盤面解説は反転で変わらず、局面移動で更新される", as
   await page.locator("#first").click()
   await expect(notes).toContainText("先手番")
   await expect(notes).not.toContainText("２六まで")
-  await page.locator("#notes summary").click()
+  await page.locator("#notes > summary").click()
   await expect(page.locator("#point")).toBeHidden()
+})
+
+test("候補を隠して終盤の例題を考え、着手後に評価を確認する", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await expect(page.locator(".purpose")).toHaveText([
+    "飛車先を受ける",
+    "角道を開く",
+    "飛車先を伸ばす",
+  ])
+  await page.locator("#think").click()
+  await page.locator("#open").click()
+  await page.locator("#endgame").click()
+  await expect(page.locator("#question")).toContainText("王手")
+  await expect(page.locator(".choice")).toHaveCount(3)
+  for (const id of ["balance", "trends", "list", "review"])
+    await expect(page.locator("#" + id)).toBeHidden()
+  await page.getByRole("button", { name: "５五馬", exact: true }).click()
+  await page.getByRole("button", { name: "２八龍", exact: true }).click()
+  await expect(page.locator("#review")).toBeVisible()
+  await expect(page.locator("#list")).toBeVisible()
 })
