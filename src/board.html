@@ -537,6 +537,9 @@
       color: #9b351b;
     }
     @media (max-width: 760px) {
+      main {
+        padding-inline: 6px;
+      }
       article {
         display: block;
         margin-top: 2px;
@@ -546,7 +549,7 @@
         margin: 0 auto;
       }
       header {
-        padding: 3px 0;
+        padding: 3px 6px;
       }
       strong {
         font-size: 19px;
@@ -555,9 +558,16 @@
       button {
         padding: 8px 10px;
       }
-      #surface {
-        max-width: max(286px, 100svh - 504px);
-        margin: auto;
+      .overview {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .overview .row {
+        display: contents;
+      }
+      .overview h1 {
+        order: -1;
       }
       .hand {
         padding: 4px 0;
@@ -585,6 +595,7 @@
         margin: 2px 0;
       }
       #balance {
+        flex: 1;
         display: flex;
         align-items: center;
         gap: 10px;
@@ -622,7 +633,7 @@
         font-size: 13px;
       }
     }
-    @media (max-width: 760px) and (max-height: 780px) {
+    @media (max-width: 760px) and (max-height: 820px) {
       .choice {
         margin: 3px 0;
         padding-block: 2px;
@@ -637,9 +648,10 @@
         margin: 2px 0;
       }
     }
-    @media (max-width: 760px) and (max-height: 735px) {
+    @media (max-width: 760px) and (max-height: 810px) {
       #surface {
-        max-width: max(258px, 100svh - 428px);
+        max-width: max(320px, 100svh - 382px);
+        margin: auto;
       }
       .choice:has([aria-pressed="false"]) .reason {
         white-space: nowrap;
@@ -647,11 +659,22 @@
         text-overflow: ellipsis;
       }
       header {
-        padding: 0;
+        padding-block: 0;
       }
       nav button,
       nav select {
         padding-block: 5px;
+      }
+    }
+    @media (max-width: 760px) and (max-height: 710px) {
+      .choice {
+        padding-block: 1px;
+      }
+      .choice:has([aria-pressed="false"]) .reason {
+        display: none;
+      }
+      .choice .play {
+        padding-block: 3px;
       }
     }
     @media (max-width: 350px) {
@@ -722,17 +745,19 @@
         </nav>
       </section>
       <section>
-        <aside id="balance" aria-live="polite" class="pending">
-          <div class="row">
-            <small id="nearSide"></small><b id="outlook"></b
-            ><small id="farSide"></small>
-          </div>
-          <div class="bar" aria-hidden="true"><div id="fill"></div></div>
-        </aside>
+        <div class="overview">
+          <aside id="balance" aria-live="polite" class="pending">
+            <div class="row">
+              <small id="nearSide"></small><b id="outlook"></b
+              ><small id="farSide"></small>
+            </div>
+            <div class="bar" aria-hidden="true"><div id="fill"></div></div>
+          </aside>
 
-        <div class="row">
-          <h1>次の一手</h1>
-          <b id="turn"></b>
+          <div class="row">
+            <h1>次の一手</h1>
+            <b id="turn"></b>
+          </div>
         </div>
         <div id="list" aria-live="polite">読み込み中…</div>
         <details id="review" hidden></details>
