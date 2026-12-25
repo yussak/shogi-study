@@ -394,6 +394,28 @@
     .reason {
       font-size: 14px;
     }
+    #whyButton {
+      width: 100%;
+      margin-bottom: 8px;
+      color: #174e44;
+      min-height: 44px;
+    }
+    #whyPanel {
+      background: #edf4ef;
+      padding: 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      font-size: 15px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+    #whyPanel b { display: block; color: #174e44; font-size: 15px; }
+    #whyPanel b:not(:first-child) { margin-top: 10px; }
+    #whyPanel p { margin: 4px 0 12px; }
+    #whyPanel .whyLine { margin: 6px 0 14px; background: white; border-radius: 6px; padding: 8px; }
+    #whyPanel details { margin-top: 12px; border-top: 1px solid #bdcfc6; }
+    #whyPanel table { width: 100%; table-layout: fixed; font-size: 14px; border-collapse: collapse; margin-bottom: 10px; }
+    #whyPanel th, #whyPanel td { padding: 5px 2px; text-align: left; border-bottom: 1px solid #d2ded7; }
     #aiReply {
       margin-bottom: 8px;
     }
@@ -855,6 +877,8 @@
             <b id="turn"></b>
           </div>
         </div>
+        <button id="whyButton" hidden aria-controls="whyPanel" aria-expanded="false">形勢の理由を見る</button>
+        <div id="whyPanel" hidden aria-live="polite"></div>
         <button id="aiReply" hidden>AIに指してもらう</button>
         <div id="replyError" role="alert"></div>
         <div id="list" aria-live="polite">読み込み中…</div>
@@ -1176,6 +1200,165 @@
         })
     }
 
+    const whyButton = $("whyButton")
+    const whyPanel = $("whyPanel")
+
+    async function investigate(n, moves, token, root) {
+      const facts = await api(kif, n, token, {
+        variation: moves,
+        outlookMoves: root.candidates.map(c => c.move),
+        outlookLine: root.candidates[0].pv.slice(0, 16),
+      })
+      if (token !== version) return
+      if (!facts.checked) {
+        const threat = await analysis(n, moves, token, true)
+        if (token !== version) return
+        facts.threat = threat.candidates[0]
+      }
+      for (const plan of facts.plans) {
+        const after = await analysis(n, [...moves, plan.move], token)
+        if (token !== version) return
+        plan.reply = after.candidates[0]
+        plan.terminal = after.terminal
+      }
+      return facts
+    }
+
+    function showEvidence({ black, white, plans, threat, checked, events }) {
+      whyPanel.replaceChildren()
+      function add(parent, tag, text) {
+        const node = document.createElement(tag)
+        node.textContent = text
+        parent.append(node)
+        return node
+      }
+      const mine = myTurn()
+      const mover = mine ? "先手" : "後手"
+      const opponent = mine ? "後手" : "先手"
+      const [best, other] = plans
+      const score = displayScore(latest.candidates[0].score, mine)
+      const favored = score.value > 0 ? "先手" : "後手"
+      const defending = score.value > 0 ? "後手" : "先手"
+      const king = score.value > 0 ? white : black
+      const rival = score.value > 0 ? black : white
+      const first = latest.candidates[0]
+      add(whyPanel, "b", "先手から見た形勢　" + outlook(score).label)
+      const facts = []
+      if (Math.abs(score.value) > 100) {
+        if (king.escapes < rival.escapes)
+          facts.push(defending + "玉の逃げ道は" + king.escapes + "マス、" +
+            favored + "玉は" + rival.escapes + "マスです。")
+        if (king.attackers.length > rival.attackers.length)
+          facts.push(defending + "玉の周囲には" + favored + "の" +
+            king.attackers.join("・") + "が利いています。")
+        if (rival.material > king.material)
+          facts.push("盤上と持ち駒の合計で" + favored + "が歩" +
+            (rival.material - king.material) + "枚分上回っています。")
+      }
+      if (facts.length) add(whyPanel, "p", facts.join(""))
+      const reading = events.slice(0, 6).filter(e => e.capture || e.check).slice(0, 3)
+      const sentences = reading.map(e => {
+        const who = e.side === "black" ? "先手" : "後手"
+        const captured = e.capture === "と" ? "と金" : e.capture
+        const action = captured ? captured + (e.check ? "を取り、王手をかけます。" : "を取ります。")
+          : "王手をかけます。"
+        return who + "は" + e.move + "で" + action
+      })
+      const attack = reading.find(e => e.check &&
+        (e.side === "black" ? "先手" : "後手") === favored)
+      if (attack && Math.abs(score.value) > 100 && king.escapes < rival.escapes) {
+        add(whyPanel, "p", "第1候補の読み筋でも、" + favored + "は" + attack.move +
+          "で逃げ道の少ない" + defending + "玉に王手をかけます。")
+      } else {
+        add(whyPanel, "p", sentences.length ? "第1候補の読み筋では、" + sentences.join("") :
+          "第1候補は" + best.notation + "です。" + reasonFor(first.reason, mine))
+      }
+      add(whyPanel, "div", first.notation.join(" ")).className = "whyLine"
+      add(whyPanel, "small", "盤面と読み筋で確認できる判断材料です。各要素の配点は不明です。")
+
+      if (threat) {
+        add(whyPanel, "b", "仮に" + opponent + "が先に指せたら")
+        add(whyPanel, "p", opponent + "の狙いは" + moveLabel(threat.move, threat.notation[0]) + "です。")
+        add(whyPanel, "div", threat.notation.join(" ")).className = "whyLine"
+      } else if (checked) {
+        add(whyPanel, "p", mover + "玉に王手がかかっているため、手番を渡す仮定は省きました。")
+      }
+
+      add(whyPanel, "b", "着手後の比較（先手から見た評価）")
+      for (const plan of plans) {
+        const { reply, notation, kind, effect, rank } = plan
+        const score = reply?.score.type === "cp"
+          ? scoreText(displayScore(reply.score, !mine)) : ""
+        const title = [rank ? "第" + rank + "候補" : "参考手", notation, kind, score]
+        add(whyPanel, "b", title.filter(Boolean).join("　"))
+        if (effect) add(whyPanel, "p", effect + "手です。")
+        add(whyPanel, "div", [notation, ...(reply?.notation || [])].join(" ")).className = "whyLine"
+      }
+      if (best.reply?.score.type === "cp" && other?.reply?.score.type === "cp" &&
+          best.reply.depth === other.reply.depth) {
+        const diff = other.reply.score.value - best.reply.score.value
+        const better = diff > 0 ? best : other
+        const worse = diff > 0 ? other : best
+        add(whyPanel, "p", diff === 0 ? "この二手の評価は同じです。" :
+          "追加の読みでは、" + worse.notation + "より" + better.notation +
+          "の方が" + mover + "にとって" + Math.abs(diff) + "点有利です。")
+      }
+      add(whyPanel, "small", "各手を指した局面から読み直したため、候補一覧の評価と異なる場合があります。")
+
+      const details = document.createElement("details")
+      whyPanel.append(details)
+      add(details, "summary", "駒の働きと玉の安全度")
+      const table = document.createElement("table")
+      details.append(table)
+      for (const [label, key] of [
+        ["", ""], ["駒の合計", "material"], ["持ち駒", "hand"],
+        ["玉の逃げ道", "escapes"], ["玉に隣接する金銀", "guards"],
+        ["玉周辺に利く敵駒", "attackers"], ["利きのあるマス", "reach"],
+        ["敵の利きにある駒", "targets"],
+      ]) {
+        const row = table.insertRow()
+        add(row, "th", label)
+        for (const side of [black, white]) {
+          const value = side[key]
+          add(row, key ? "td" : "th", !key ? (side === black ? "先手" : "後手") :
+            Array.isArray(value) ? value.join("・") || "なし" : value)
+        }
+      }
+      add(details, "small", "駒の合計は持ち駒を含み、歩1・香3・桂4・銀5・金6・角8・飛10で換算。成駒は元の駒で数えます。形勢の点数とは別の目安です。")
+    }
+
+    function setupEvidence(n, moves, token, root) {
+      if (mode !== "dojo" || root.candidates[0]?.score.type !== "cp") return
+      whyButton.hidden = false
+      let pending
+      whyButton.onclick = async () => {
+        const opening = whyPanel.hidden
+        whyPanel.hidden = !opening
+        whyButton.setAttribute("aria-expanded", String(opening))
+        whyButton.textContent = opening ? "形勢の理由を閉じる" : "形勢の理由を見る"
+        if (!opening) return
+        whyPanel.textContent = "相手の狙いと応手を解析中…"
+        try {
+          pending ??= root.evidence || investigate(n, moves, token, root)
+          const result = await pending
+          if (token !== version) return
+          root.evidence = result
+          if (!whyPanel.hidden) showEvidence(result)
+        } catch {
+          pending = undefined
+          if (token !== version || whyPanel.hidden) return
+          whyPanel.textContent = "追加解析に失敗しました。"
+          const retry = document.createElement("button")
+          retry.textContent = "再試行"
+          retry.onclick = () => {
+            whyPanel.hidden = true
+            whyButton.click()
+          }
+          whyPanel.append(retry)
+        }
+      }
+    }
+
     function badge(label) {
       const tag = document.createElement("em")
       tag.className = "rating"
@@ -1364,6 +1547,10 @@
       legal = []
       reviewState = undefined
       latest = undefined
+      whyButton.hidden = whyPanel.hidden = true
+      whyButton.setAttribute("aria-expanded", "false")
+      whyButton.textContent = "形勢の理由を見る"
+      whyPanel.replaceChildren()
       $("balance").classList.add("pending")
       $("review").hidden = true
       $("notes").hidden = true
@@ -1436,6 +1623,7 @@
           $("trends").hidden = !data.trends.length
         }
         renderBalance()
+        setupEvidence(n, moves, token, data)
         const lineOnly = mode === "dojo" && isMatedScore(data.candidates[0]?.score)
         if (!lineOnly) void reviewMove(n, moves, position, data, token)
         if (data.terminal) {
