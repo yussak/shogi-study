@@ -1137,11 +1137,18 @@
     }
 
     let latest, reviewState
+    function hideMateForecast(score) {
+      return mode === "dojo" && score?.type === "mate"
+    }
+    function visibleScore(score) {
+      return hideMateForecast(score) ? "" : scoreText(displayScore(score, myTurn()))
+    }
     function renderBalance() {
       const score = latest?.candidates[0]?.score
       const mate = latest?.terminal === "mate"
-      $("balance").classList.toggle("pending", !score && !mate)
-      if (!score && !mate) return
+      const show = mate || (score && !hideMateForecast(score))
+      $("balance").classList.toggle("pending", !show)
+      if (!show) return
       const nearTurn = myTurn()
       const view = mate
         ? {
@@ -1161,9 +1168,9 @@
         .querySelectorAll(".choice")
         .forEach((card, index) => {
           const c = latest.candidates[index]
-          card.querySelector(".pick b").textContent = scoreText(
-            displayScore(c.score, myTurn()),
-          )
+          const points = card.querySelector(".pick b")
+          points.textContent = visibleScore(c.score)
+          points.hidden = !points.textContent
           card.querySelector(".reason").textContent = reasonFor(
             c.reason,
             myTurn(),
@@ -1242,7 +1249,7 @@
         const report = assess(item.before, item.move, item.reply, mine)
         if (item === entry) alternative = report.alternative
         const points = item.reply
-          ? scoreText(displayScore(item.reply.score, myTurn()))
+          ? visibleScore(item.reply.score)
           : mine
             ? "詰み"
             : "詰まされました"
@@ -1260,7 +1267,11 @@
           row.append(badge(report.label))
         }
         row.append(heading)
-        if (report.change) row.append(span("着手前後　" + report.change))
+        if (
+          report.change &&
+          !hideMateForecast(item.before?.candidates[0]?.score) &&
+          !hideMateForecast(item.reply?.score)
+        ) row.append(span("着手前後　" + report.change))
         row.append(span(reasonFor(item.reason, mine)))
         if (item.reply) {
           const response = document.createElement("small")
