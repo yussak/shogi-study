@@ -271,6 +271,10 @@
       justify-content: flex-start;
       flex-wrap: wrap;
     }
+    #branchTitle {
+      display: block;
+      margin-bottom: 8px;
+    }
     #history {
       margin: 5px 0 10px;
       max-height: 5em;
@@ -390,6 +394,32 @@
     .reason {
       font-size: 14px;
     }
+    #whyButton {
+      width: 100%;
+      margin-bottom: 8px;
+      color: #174e44;
+      min-height: 44px;
+    }
+    #whyPanel {
+      background: #edf4ef;
+      padding: 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      font-size: 15px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+    #whyPanel b { display: block; color: #174e44; font-size: 15px; }
+    #whyPanel b:not(:first-child) { margin-top: 10px; }
+    #whyPanel p { margin: 4px 0 12px; }
+    #whyPanel .whyLine { margin: 6px 0 14px; background: white; border-radius: 6px; padding: 8px; }
+    #whyPanel details { margin-top: 12px; border-top: 1px solid #bdcfc6; }
+    #whyPanel table { width: 100%; table-layout: fixed; font-size: 14px; border-collapse: collapse; margin-bottom: 10px; }
+    #whyPanel th, #whyPanel td { padding: 5px 2px; text-align: left; border-bottom: 1px solid #d2ded7; }
+    #aiReply {
+      margin-bottom: 8px;
+    }
+    #aiReply,
     #analyze {
       width: 100%;
       min-height: 46px;
@@ -806,7 +836,7 @@
           </div>
         </div>
         <div id="branch" hidden>
-          <b id="branchTitle"></b>
+          <b id="branchTitle" aria-live="polite"></b>
           <div id="history"></div>
           <div class="row">
             <button id="undo">↶ 一手戻る</button
@@ -847,6 +877,10 @@
             <b id="turn"></b>
           </div>
         </div>
+        <button id="whyButton" hidden aria-controls="whyPanel" aria-expanded="false">形勢の理由を見る</button>
+        <div id="whyPanel" hidden aria-live="polite"></div>
+        <button id="aiReply" hidden>AIに指してもらう</button>
+        <div id="replyError" role="alert"></div>
         <div id="list" aria-live="polite">読み込み中…</div>
         <details id="review" hidden></details>
       </section>
@@ -889,7 +923,7 @@
     </div>
   </dialog>
   <script type="module">
-    import { assess, displayScore, outlook, scoreText } from "/feedback.js"
+    import { assess, displayScore, isMatedScore, outlook, scoreText } from "/feedback.js"
     const $ = (id) => document.getElementById(id)
     const example =
       "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ８四歩(83)\n3 ２六歩(27)\n4 中断"
@@ -996,11 +1030,31 @@
           : ""
       highlight()
     }
+    function moveLabel(move, label) {
+      return move.includes("*") && !label.endsWith("打") ? label + "打" : label
+    }
+    function renderBranch(n, moves, labels) {
+      $("branch").hidden = !moves.length
+      if (!moves.length) return
+      const dojo = mode === "dojo"
+      $("history").hidden = dojo
+      if (dojo) {
+        const last = moveLabel(moves.at(-1), labels.at(-1))
+          .replace(/^☗/, "▲")
+          .replace(/^☖/, "△")
+        $("branchTitle").textContent = (n + moves.length) + " " + last
+        return
+      }
+      const start = n ? n + "手目" : "開始局面"
+      $("branchTitle").textContent = "検討中　" + start + "から " + moves.length + "手"
+      $("history").textContent = labels.join("　")
+      $("history").scrollTop = $("history").scrollHeight
+    }
     function play(move) {
       if (!legal.includes(move)) return
       if ($("surface").getBoundingClientRect().top < 0)
         $("surface").scrollIntoView({ block: "start" })
-      go(ply, [...variation, move])
+      go(ply, [...variation, move], { afterMove: true })
     }
     $("undo").onclick = () => go(ply, variation.slice(0, -1))
     $("reset").onclick = () => go(ply)
@@ -1107,11 +1161,18 @@
     }
 
     let latest, reviewState
+    function hideMateForecast(score) {
+      return mode === "dojo" && score?.type === "mate"
+    }
+    function visibleScore(score) {
+      return hideMateForecast(score) ? "" : scoreText(displayScore(score, myTurn()))
+    }
     function renderBalance() {
       const score = latest?.candidates[0]?.score
       const mate = latest?.terminal === "mate"
-      $("balance").classList.toggle("pending", !score && !mate)
-      if (!score && !mate) return
+      const show = mate || (score && !hideMateForecast(score))
+      $("balance").classList.toggle("pending", !show)
+      if (!show) return
       const nearTurn = myTurn()
       const view = mate
         ? {
@@ -1131,14 +1192,166 @@
         .querySelectorAll(".choice")
         .forEach((card, index) => {
           const c = latest.candidates[index]
-          card.querySelector(".pick b").textContent = scoreText(
-            displayScore(c.score, myTurn()),
-          )
-          card.querySelector(".reason").textContent = reasonFor(
-            c.reason,
-            myTurn(),
-          )
+          const points = card.querySelector(".pick b")
+          points.textContent = visibleScore(c.score)
+          points.hidden = !points.textContent
+          const reason = card.querySelector(".reason")
+          if (reason) reason.textContent = reasonFor(c.reason, myTurn())
         })
+    }
+
+    const whyButton = $("whyButton")
+    const whyPanel = $("whyPanel")
+
+    async function investigate(n, moves, token, root) {
+      const facts = await api(kif, n, token, {
+        variation: moves,
+        outlookMoves: root.candidates.map(c => c.move),
+        outlookLine: root.candidates[0].pv.slice(0, 16),
+      })
+      if (token !== version) return
+      if (!facts.checked) {
+        const threat = await analysis(n, moves, token, true)
+        if (token !== version) return
+        facts.threat = threat.candidates[0]
+      }
+      for (const plan of facts.plans) {
+        const after = await analysis(n, [...moves, plan.move], token)
+        if (token !== version) return
+        plan.reply = after.candidates[0]
+        plan.terminal = after.terminal
+      }
+      return facts
+    }
+
+    function showEvidence({ black, white, plans, threat, checked, events }) {
+      whyPanel.replaceChildren()
+      function add(parent, tag, text) {
+        const node = document.createElement(tag)
+        node.textContent = text
+        parent.append(node)
+        return node
+      }
+      const mine = myTurn()
+      const [self, them] = reverse ? [white, black] : [black, white]
+      const owner = side => (side === "white") === reverse ? "自分" : "相手"
+      const mover = mine ? "自分" : "相手"
+      const opponent = mine ? "相手" : "自分"
+      const [best, other] = plans
+      const first = latest.candidates[0]
+      const score = displayScore(first.score, mine)
+      const favored = score.value > 0 ? "自分" : "相手"
+      const defending = score.value > 0 ? "相手" : "自分"
+      const king = score.value > 0 ? them : self
+      const rival = score.value > 0 ? self : them
+      const ahead = Math.abs(score.value) > 100
+      let fact = ""
+      if (ahead && king.escapes < rival.escapes)
+        fact = defending + "の玉の逃げ道は" + king.escapes + "マス、" +
+          favored + "の玉は" + rival.escapes + "マスです。"
+      else if (ahead && king.attackers.length > rival.attackers.length)
+        fact = defending + "の玉の周囲に" + favored + "の駒が" +
+          king.attackers.length + "枚利いています。"
+      else if (ahead && rival.material > king.material)
+        fact = favored + "が歩" + (rival.material - king.material) + "枚分の駒得です。"
+
+      const reading = events.slice(0, 6).filter(e => e.check || e.capture)
+      const event = ahead ? reading.find(e => owner(e.side) === favored && e.check)
+        || reading.find(e => owner(e.side) === favored) || reading[0] : reading[0]
+      let line = ""
+      if (event) {
+        const captured = event.capture === "と" ? "と金" : event.capture
+        line = "第1候補の読み筋では、" + owner(event.side) + "が" + event.move +
+          (event.check ? "で王手をかけます。" : "で" + captured + "を取ります。")
+      }
+      add(whyPanel, "p", fact + line || reasonFor(first.reason, mine))
+
+      const comparison = document.createElement("details")
+      whyPanel.append(comparison)
+      add(comparison, "summary", "読み筋と着手後の比較")
+      add(comparison, "b", "第1候補の読み筋")
+      add(comparison, "div", first.notation.join(" ")).className = "whyLine"
+      if (threat) {
+        add(comparison, "b", "仮に" + opponent + "が先に指せたら")
+        add(comparison, "p", opponent + "の狙いは" + moveLabel(threat.move, threat.notation[0]) + "です。")
+        add(comparison, "div", threat.notation.join(" ")).className = "whyLine"
+      } else if (checked) {
+        add(comparison, "p", mover + "の玉に王手がかかっているため、手番を渡す仮定は省きました。")
+      }
+
+      for (const plan of plans) {
+        const { reply, notation, kind, effect, rank } = plan
+        const score = reply?.score.type === "cp"
+          ? scoreText(displayScore(reply.score, !mine)) : ""
+        const title = [rank ? "第" + rank + "候補" : "参考手", notation, kind, score]
+        add(comparison, "b", title.filter(Boolean).join("　"))
+        if (effect) add(comparison, "p", reasonFor(effect, mine) + "手です。")
+        add(comparison, "div", [notation, ...(reply?.notation || [])].join(" ")).className = "whyLine"
+      }
+      if (best.reply?.score.type === "cp" && other?.reply?.score.type === "cp" &&
+          best.reply.depth === other.reply.depth) {
+        const diff = displayScore(best.reply.score, !mine).value -
+          displayScore(other.reply.score, !mine).value
+        const better = diff > 0 ? best : other
+        const worse = diff > 0 ? other : best
+        add(comparison, "p", diff === 0 ? "この二手の評価は同じです。" :
+          "追加の読みでは、" + worse.notation + "より" + better.notation +
+          "の方が自分にとって" + Math.abs(diff) + "点有利です。")
+      }
+      add(comparison, "small", "着手後に再解析したため、候補一覧と評価が異なる場合があります。")
+
+      const details = document.createElement("details")
+      whyPanel.append(details)
+      add(details, "summary", "駒の働きと玉の安全度")
+      const table = document.createElement("table")
+      details.append(table)
+      for (const [label, key] of [
+        ["", ""], ["駒の合計", "material"], ["持ち駒", "hand"],
+        ["玉の逃げ道", "escapes"], ["玉に隣接する金銀", "guards"],
+        ["玉周辺に利く敵駒", "attackers"], ["利きのあるマス", "reach"],
+        ["敵の利きにある駒", "targets"],
+      ]) {
+        const row = table.insertRow()
+        add(row, "th", label)
+        for (const side of [self, them]) {
+          const value = side[key]
+          add(row, key ? "td" : "th", !key ? (side === self ? "自分" : "相手") :
+            Array.isArray(value) ? value.join("・") || "なし" : value)
+        }
+      }
+      add(details, "small", "駒の合計は持ち駒を含み、歩1・香3・桂4・銀5・金6・角8・飛10で換算。成駒は元の駒で数えます。形勢の点数とは別の目安です。")
+    }
+
+    function setupEvidence(n, moves, token, root) {
+      if (mode !== "dojo" || root.candidates[0]?.score.type !== "cp") return
+      whyButton.hidden = false
+      let pending
+      whyButton.onclick = async () => {
+        const opening = whyPanel.hidden
+        whyPanel.hidden = !opening
+        whyButton.setAttribute("aria-expanded", String(opening))
+        whyButton.textContent = opening ? "形勢の理由を閉じる" : "形勢の理由を見る"
+        if (!opening) return
+        whyPanel.textContent = "相手の狙いと応手を解析中…"
+        try {
+          pending ??= root.evidence || investigate(n, moves, token, root)
+          const result = await pending
+          if (token !== version) return
+          root.evidence = result
+          if (!whyPanel.hidden) showEvidence(result)
+        } catch {
+          pending = undefined
+          if (token !== version || whyPanel.hidden) return
+          whyPanel.textContent = "追加解析に失敗しました。"
+          const retry = document.createElement("button")
+          retry.textContent = "再試行"
+          retry.onclick = () => {
+            whyPanel.hidden = true
+            whyButton.click()
+          }
+          whyPanel.append(retry)
+        }
+      }
     }
 
     function badge(label) {
@@ -1151,8 +1364,11 @@
 
     // A path includes the main-line index and all moves in this variation.
     let analyses = new Map()
+    function analysisKey(n, moves, otherTurn = false) {
+      return [n, ...moves, otherTurn].join("/")
+    }
     async function analysis(n, moves, token, otherTurn = false) {
-      const key = [n, ...moves, otherTurn].join("/")
+      const key = analysisKey(n, moves, otherTurn)
       if (analyses.has(key)) return analyses.get(key)
       const data = await api(kif, n, token, { variation: moves, otherTurn })
       if (token !== version) return
@@ -1209,7 +1425,7 @@
         const report = assess(item.before, item.move, item.reply, mine)
         if (item === entry) alternative = report.alternative
         const points = item.reply
-          ? scoreText(displayScore(item.reply.score, myTurn()))
+          ? visibleScore(item.reply.score)
           : mine
             ? "詰み"
             : "詰まされました"
@@ -1227,7 +1443,11 @@
           row.append(badge(report.label))
         }
         row.append(heading)
-        if (report.change) row.append(span("着手前後　" + report.change))
+        if (
+          report.change &&
+          !hideMateForecast(item.before?.candidates[0]?.score) &&
+          !hideMateForecast(item.reply?.score)
+        ) row.append(span("着手前後　" + report.change))
         row.append(span(reasonFor(item.reason, mine)))
         if (item.reply) {
           const response = document.createElement("small")
@@ -1243,7 +1463,7 @@
       } else if (alternative) {
         const button = document.createElement("button")
         button.textContent = "一手戻って検討（第1候補 " + alternative.notation[0] + "）"
-        button.onclick = () => go(parent[0], parent.slice(1), alternative.move)
+        button.onclick = () => go(parent[0], parent.slice(1), { expandMove: alternative.move })
         panel.append(button)
       }
       if (
@@ -1290,15 +1510,48 @@
       $("notes").hidden = false
     }
 
-    async function go(n, moves = [], expandMove) {
+    const reply = $("aiReply")
+    function setReplyPending(pending) {
+      reply.disabled = pending
+      reply.textContent = pending ? "応手を解析中…" : "AIに指してもらう"
+      $("list").inert = pending
+      $("surface").inert = pending
+    }
+    async function requestReply(n, moves, token) {
+      if (token !== version || reply.disabled) return
+      $("replyError").textContent = ""
+      setReplyPending(true)
+      try {
+        const data = await analysis(n, moves, token)
+        if (token !== version) return
+        const move = data.candidates[0]?.move
+        if (!move || move.startsWith("!") || !legal.includes(move)) {
+          analyses.delete(analysisKey(n, moves))
+          throw Error("合法な応手が見つかりませんでした。")
+        }
+        play(move)
+      } catch (e) {
+        if (token !== version) return
+        setReplyPending(false)
+        $("replyError").textContent = e.message + " もう一度お試しください。"
+      }
+    }
+    async function go(n, moves = [], { expandMove, afterMove = false } = {}) {
       const token = ++version
       source = ""
       legal = []
       reviewState = undefined
       latest = undefined
+      whyButton.hidden = whyPanel.hidden = true
+      whyButton.setAttribute("aria-expanded", "false")
+      whyButton.textContent = "形勢の理由を見る"
+      whyPanel.replaceChildren()
       $("balance").classList.add("pending")
       $("review").hidden = true
       $("notes").hidden = true
+      reply.hidden = true
+      $("replyError").textContent = ""
+      $("list").inert = false
       $("list").textContent = "読み込み中…"
       $("surface").inert = true
       $("record").inert = true
@@ -1308,7 +1561,7 @@
           positionOnly: true,
         })
         if (token !== version) return
-        renderNotes(position.notes)
+        if (mode === "game") renderNotes(position.notes)
         current = position.sfen
         legal = position.legal
         variation = moves
@@ -1316,15 +1569,7 @@
         $("surface").inert = false
         $("record").inert = false
         $("record").hidden = moves.length > 0
-        $("branch").hidden = !moves.length
-        $("branchTitle").textContent =
-          "検討中　" +
-          (n ? n + "手目" : "開始局面") +
-          "から " +
-          moves.length +
-          "手"
-        $("history").textContent = position.labels.join("　")
-        $("history").scrollTop = $("history").scrollHeight
+        renderBranch(n, moves, position.labels)
         $("ply").value = n
         $("prev").disabled = $("first").disabled = n === 0
         $("next").disabled = $("last").disabled = n === frames.length - 1
@@ -1336,30 +1581,46 @@
           return
         }
         const button = document.createElement("button")
+        if (
+          mode === "dojo" &&
+          current.split(" ")[1] === "w" &&
+          legal.some((move) => !move.startsWith("!"))
+        ) {
+          setReplyPending(false)
+          reply.hidden = false
+          reply.onclick = () => requestReply(n, moves, token)
+        }
         button.id = "analyze"
         button.className = "primary"
         button.textContent = "候補手を見る"
         button.onclick = () => showCandidates(n, moves, position, token, expandMove)
         $("list").replaceChildren(button)
+        if (afterMove && !reply.hidden) void requestReply(n, moves, token)
       } catch (e) {
         if (token !== version) return
         $("record").inert = false
         const retry = document.createElement("button")
         retry.textContent = "再読み込み"
-        retry.onclick = () => go(n, moves, expandMove)
+        retry.onclick = () => go(n, moves, { expandMove, afterMove })
         $("list").replaceChildren(e.message + " ", retry)
       }
     }
     async function showCandidates(n, moves, position, token, expandMove) {
+      reply.disabled = true
+      $("replyError").textContent = ""
       $("list").textContent = "解析中…"
       try {
         const data = await analysis(n, moves, token)
         if (token !== version) return
         latest = data
-        $("trends").textContent = data.trends.join(" ")
-        $("trends").hidden = !data.trends.length
+        if (mode === "game") {
+          $("trends").textContent = data.trends.join(" ")
+          $("trends").hidden = !data.trends.length
+        }
         renderBalance()
-        void reviewMove(n, moves, position, data, token)
+        setupEvidence(n, moves, token, data)
+        const lineOnly = mode === "dojo" && isMatedScore(data.candidates[0]?.score)
+        if (!lineOnly) void reviewMove(n, moves, position, data, token)
         if (data.terminal) {
           $("list").textContent =
             data.terminal === "mate" ? "詰みです。" : "合法手がありません。"
@@ -1371,19 +1632,14 @@
           btn.className = "pick"
           btn.dataset.move = c.move
           const row = document.createElement("div"),
-            title = span(
-              c.notation[0] +
-                (c.move[1] === "*" && !c.notation[0].endsWith("打")
-                  ? "打"
-                  : ""),
-            ),
+            title = span(moveLabel(c.move, c.notation[0])),
             rank = document.createElement("em"),
             points = document.createElement("b")
           title.className = "move"
           rank.textContent = "0" + c.rank
           title.prepend(rank)
           row.append(title)
-          if (c.purpose) {
+          if (!lineOnly && c.purpose) {
             const purpose = span(c.purpose)
             purpose.className = "purpose"
             row.append(purpose)
@@ -1399,8 +1655,6 @@
           action.textContent = "指す"
           action.setAttribute("aria-label", c.notation[0] + "を指す")
           action.onclick = () => play(c.move)
-          const reason = span("")
-          reason.className = "reason"
           const detail = document.createElement("div")
           detail.className = "choice-detail"
           detail.id = "detail-" + c.rank
@@ -1409,13 +1663,18 @@
           const label = document.createElement("b")
           label.textContent = "読み筋"
           pv.append(label, ...c.notation.map(span))
-          detail.append(reason, pv)
+          if (!lineOnly) {
+            const reason = span("")
+            reason.className = "reason"
+            detail.append(reason)
+          }
+          detail.append(pv)
           btn.setAttribute("aria-controls", detail.id)
           function setExpanded(open) {
             detail.hidden = !open
             btn.setAttribute("aria-expanded", String(open))
           }
-          setExpanded(c.move === expandMove)
+          setExpanded(lineOnly || c.move === expandMove)
           card.onclick = (event) => {
             if (!action.contains(event.target)) setExpanded(detail.hidden)
           }
@@ -1431,6 +1690,8 @@
           retry.onclick = () => showCandidates(n, moves, position, token, expandMove)
           $("list").replaceChildren(e.message + " ", retry)
         }
+      } finally {
+        if (token === version) reply.disabled = false
       }
     }
     let mode = "game"
@@ -1498,6 +1759,7 @@
     $("flip").onclick = () => {
       if (!current) return
       reverse = !reverse
+      if (latest?.evidence && !whyPanel.hidden) showEvidence(latest.evidence)
       renderBalance()
       renderCandidateScores()
       renderReview()

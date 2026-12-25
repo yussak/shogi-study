@@ -1,5 +1,5 @@
 import { test, expect } from "vitest"
-import { opposite, grade, outlook, assess } from "./feedback.js"
+import { opposite, grade, outlook, assess, isMatedScore } from "./feedback.js"
 const cp = (value) => ({ type: "cp", value })
 const mate = (value) => ({ type: "mate", value })
 const best = { move: "7g7f", score: cp(-850), depth: 8 }
@@ -56,4 +56,12 @@ test("相手の悪手は自分の評価が上がる", () => {
   expect(
     assess(position, "6g6f", { score: mate(3), depth: 8 }, false).change,
   ).toBe("-200 → 3手で詰み")
+})
+
+test("手番側の負の詰み評価と、詰ませる側や通常の劣勢を区別する", () => {
+  expect(isMatedScore(mate(-2))).toBe(true)
+  expect(isMatedScore(mate("-"))).toBe(true)
+  expect(isMatedScore(mate(3))).toBe(false)
+  expect(isMatedScore(cp(-3000))).toBe(false)
+  expect(isMatedScore(undefined)).toBe(false)
 })

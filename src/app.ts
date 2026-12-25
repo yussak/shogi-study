@@ -1,3 +1,4 @@
+import { lineEvidence, outlookFacts } from "./outlook.ts"
 import { Position } from "tsshogi"
 import { positionNotes, trends } from "./positionNotes.ts"
 import { hint } from "./hints.ts"
@@ -42,6 +43,8 @@ app.post("/api/kif", async (c) => {
       kif: unknown
       ply?: number
       variation?: unknown
+      outlookMoves?: unknown
+      outlookLine?: unknown
       positionOnly?: boolean
       otherTurn?: boolean
     }>()
@@ -77,6 +80,22 @@ app.post("/api/kif", async (c) => {
       { error: "この手は指せません。検討手順を確認してください。" },
       400,
     )
+  }
+  if (input.outlookMoves !== undefined) {
+    const moves = input.outlookMoves
+    if (!Array.isArray(moves) || moves.length > 3 || !moves.every(m => typeof m === "string"))
+      return c.json({ error: "候補手が正しくありません。" }, 400)
+    const line = input.outlookLine
+    if (!Array.isArray(line) || !line.length || line[0] !== moves[0] ||
+        line.length > 16 || !line.every(m => typeof m === "string" && m.length <= 5))
+      return c.json({ error: "読み筋が正しくありません。" }, 400)
+    let events
+    try {
+      events = lineEvidence(branch.position, line)
+    } catch {
+      return c.json({ error: "読み筋を再現できません。" }, 400)
+    }
+    return c.json({ ...outlookFacts(branch.position, moves), events })
   }
   if (input.positionOnly === true) {
     const legal = studyMoves(branch.position)
