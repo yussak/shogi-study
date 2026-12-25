@@ -761,20 +761,6 @@
       background: #155146;
       color: white;
     }
-    .choice-detail h2 {
-      color: #196456;
-      font: bold 13px system-ui;
-      margin: 10px 0 4px;
-    }
-    .plan, .comparison {
-      font-size: 14px;
-      line-height: 1.6;
-    }
-    .comparison {
-      padding: 8px 12px;
-      border-left: 3px solid #538677;
-      background: #edf4ee;
-    }
     @media (max-width: 820px) {
       header strong { display: none; }
       #modes button { padding: 7px 9px; font-size: 13px; }
@@ -1148,7 +1134,6 @@
           card.querySelector(".pick b").textContent = scoreText(
             displayScore(c.score, myTurn()),
           )
-          card.querySelector(".plan").textContent = reasonFor(c.plan, myTurn())
           card.querySelector(".reason").textContent = reasonFor(
             c.reason,
             myTurn(),
@@ -1424,33 +1409,7 @@
           const label = document.createElement("b")
           label.textContent = "読み筋"
           pv.append(label, ...c.notation.map(span))
-          const aim = document.createElement("h2")
-          aim.textContent = "この一手の狙い"
-          const goal = document.createElement("h2")
-          goal.textContent = "読み筋で目指すこと"
-          const plan = span("")
-          plan.className = "plan"
-          detail.append(aim, reason, goal, plan, pv)
-          const [best, second] = data.candidates
-          const rival = c === best ? second : best
-          if (rival && c.score.type === "cp" && rival.score.type === "cp") {
-            const gap = Math.abs(c.score.value - rival.score.value)
-            const comparison = document.createElement("div")
-            comparison.className = "comparison"
-            const describe = (item) => item.notation[0] + (item.purpose ? "（" + item.purpose + "）" : "")
-            const higher = c === best ? c : rival
-            const lower = c === best ? rival : c
-            const sameMove = lower.pv[2] === higher.move
-            const trade = sameMove && lower.notation[1] &&
-              lower.pv[1].slice(2, 4) === lower.move.slice(2, 4)
-            comparison.textContent = gap
-              ? describe(higher) + "を優先。手番側の評価は" + describe(lower) + "より" + gap + "点高くなります。"
-              : describe(c) + "と" + describe(rival) + "は同評価です。"
-            if (trade && gap)
-              comparison.textContent += " " + lower.notation[0] + "を先に指すと、" +
-                lower.notation[1] + "と取られてから" + lower.notation[2] + "に進む順です。"
-            detail.append(comparison)
-          }
+          detail.append(reason, pv)
           btn.setAttribute("aria-controls", detail.id)
           function setExpanded(open) {
             detail.hidden = !open

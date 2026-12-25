@@ -377,7 +377,7 @@ test("棋譜の読み込み、移動、着手では探索せず、ボタンを�
   expect(searches).toEqual([0])
 })
 
-test("終盤道場は先手視点で、対局とは別の局面と読み筋を表示する", async ({ page }) => {
+test("終盤道場は先手視点で、対局と別々に検討位置を保持する", async ({ page }) => {
   await page.goto("/")
   await page.click("#prev")
   await expect(page.locator("#ply")).toHaveValue("2")
@@ -388,8 +388,6 @@ test("終盤道場は先手視点で、対局とは別の局面と読み筋を�
   await page.locator(".pick").first().click()
   const card = page.locator(".choice").first()
   await expect(card.locator(".reason")).toContainText("龍")
-  await expect(card.locator(".plan")).toContainText("飛")
-  await expect(card.locator(".comparison")).toContainText("２八馬")
   await card.locator(".play").click()
   await expect(page.locator("#turn")).toHaveText("相手の番")
   await page.click("#game")
