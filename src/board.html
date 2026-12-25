@@ -744,12 +744,45 @@
         font-size: 16px;
       }
     }
+    #modes {
+      display: flex;
+      background: #e4e9e1;
+      padding: 3px;
+      border-radius: 10px;
+    }
+    #modes button {
+      padding: 6px 14px;
+      border: 0;
+      font-weight: 600;
+      background: transparent;
+      white-space: nowrap;
+    }
+    #modes [aria-pressed="true"] {
+      background: #155146;
+      color: white;
+    }
+    @media (max-width: 820px) {
+      header strong { display: none; }
+      #modes button { padding: 7px 9px; font-size: 13px; }
+    }
+    @media (max-width: 420px) {
+      header button span { display: none; }
+      #modes button { padding-inline: 6px; }
+    }
+    @media (max-width: 350px) {
+      header { padding-inline: 0; }
+      #modes button, header button, #flip { font-size: 12px; }
+    }
   </style>
   <main>
     <header>
       <strong><span class="logo">歩</span>将棋研究室</strong>
+      <div id="modes" role="group" aria-label="学習モード">
+        <button id="dojo" aria-pressed="false">終盤道場</button>
+        <button id="game" aria-pressed="true">対局</button>
+      </div>
       <div class="row">
-        <button id="flip"><span>↻ </span>盤面を反転</button>
+        <button id="flip" hidden><span>↻ </span>盤面を反転</button>
         <button class="primary" id="open">
           <span>＋ </span>棋譜を貼り付け
         </button>
@@ -1117,7 +1150,7 @@
     }
 
     // A path includes the main-line index and all moves in this variation.
-    const analyses = new Map()
+    let analyses = new Map()
     async function analysis(n, moves, token, otherTurn = false) {
       const key = [n, ...moves, otherTurn].join("/")
       if (analyses.has(key)) return analyses.get(key)
@@ -1128,7 +1161,7 @@
       return data
     }
     // Compare replies at the same depth. Their scores belong to the opponent.
-    const trials = new Map()
+    let trials = new Map()
     async function reviewMove(n, moves, position, data, token) {
       const reply = data.candidates[0]
       if (!position.lastReason || (!reply && data.terminal !== "mate")) return
@@ -1400,7 +1433,10 @@
         }
       }
     }
-    async function load(raw) {
+    let mode = "game"
+    const sessions = new Map()
+    async function load(raw, next = mode, resume = false) {
+      $("dojo").disabled = $("game").disabled = true
       $("endgame").disabled = $("load").disabled = $("demo").disabled = true
       $("err").textContent = ""
       try {
@@ -1416,12 +1452,18 @@
           )
           .join("\n")
         const game = await api(text)
-        trials.clear()
-        analyses.clear()
+        if (mode !== next && frames.length)
+          sessions.set(mode, { kif, ply, variation, reverse, trials, analyses })
+        mode = next
+        const saved = resume && sessions.get(mode)
+        $("dojo").setAttribute("aria-pressed", String(mode === "dojo"))
+        $("game").setAttribute("aria-pressed", String(mode === "game"))
+        trials = saved ? saved.trials : new Map()
+        analyses = saved ? saved.analyses : new Map()
         kif = text
         frames = game.frames
-        const n = game.result && game.result !== "中断" ? 0 : frames.length - 1
-        reverse = frames[n].sfen.split(" ")[1] === "w"
+        const n = saved ? saved.ply : game.result && game.result !== "中断" ? 0 : frames.length - 1
+        reverse = saved ? saved.reverse : mode === "game" && frames[n].sfen.split(" ")[1] === "w"
         $("ply").replaceChildren(
           ...frames.map(
             (f, i) => new Option((i ? i + "手目　" : "") + f.label, i),
@@ -1429,11 +1471,12 @@
         )
         $("modal").close()
         $("input").value = ""
-        go(n)
+        await go(n, saved ? saved.variation : [])
       } catch (e) {
         $("err").textContent = e.message
         if (!frames.length) $("modal").showModal()
       } finally {
+        $("dojo").disabled = $("game").disabled = false
         $("endgame").disabled = $("load").disabled = $("demo").disabled = false
       }
     }
@@ -1444,8 +1487,14 @@
     }
     $("close").onclick = () => $("modal").close()
     $("load").onclick = () => load($("input").value)
-    $("demo").onclick = () => load(example)
-    $("endgame").onclick = () => load(endgame)
+    $("demo").onclick = () => load(example, "game")
+    $("endgame").onclick = () => load(endgame, "dojo")
+    for (const id of ["dojo", "game"]) {
+      $(id).onclick = () => {
+        if (mode !== id)
+          load(sessions.get(id)?.kif ?? (id === "dojo" ? endgame : example), id, true)
+      }
+    }
     $("flip").onclick = () => {
       if (!current) return
       reverse = !reverse
@@ -1459,6 +1508,7 @@
     $("last").onclick = () => go(frames.length - 1)
     $("next").onclick = () => go(ply + 1)
     $("prev").onclick = () => go(ply - 1)
-    load(example)
+    const dojo = location.search === "?mode=dojo"
+    load(dojo ? endgame : example, dojo ? "dojo" : "game")
   </script>
 </html>
