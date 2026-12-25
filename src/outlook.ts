@@ -61,13 +61,13 @@ export function outlookFacts(p: Position, ranked: string[]) {
     const ours = shelter(next, side)
     const theirs = shelter(next, opponent)
     const cleared = own.attackers.get(m.to.usi)
-    const defense = cleared ? cleared + "を取って玉周りの攻め駒を減らす"
-      : ours.escapes > own.escapes ? "玉の逃げ道が" + own.escapes + "マスから" + ours.escapes + "マスに増える"
-      : ours.pressure < own.pressure ? "自玉周辺への利きを減らす"
-      : ours.guards > own.guards ? "玉の隣の金銀を増やす" : ""
+    const defense = cleared ? cleared + "を取って自分の玉周りの攻め駒を減らす"
+      : ours.escapes > own.escapes ? "自分の玉の逃げ道が" + own.escapes + "マスから" + ours.escapes + "マスに増える"
+      : ours.pressure < own.pressure ? "自分の玉周辺への利きを減らす"
+      : ours.guards > own.guards ? "自分の玉の隣の金銀を増やす" : ""
     const attack = next.checked ? "王手をかける"
-      : theirs.escapes < enemy.escapes ? "相手玉の逃げ道を狭める"
-      : theirs.pressure > enemy.pressure ? "相手玉周辺への利きを増やす" : ""
+      : theirs.escapes < enemy.escapes ? "相手の玉の逃げ道を狭める"
+      : theirs.pressure > enemy.pressure ? "相手の玉周辺への利きを増やす" : ""
     const kind = defense && !next.checked ? "受け" : attack ? "攻め" : "別案"
     const effect = kind === "受け" ? defense : attack ||
       (m.capturedPieceType ? label(m.to) + "の" + name(m.capturedPieceType) + "を取る" : "")
