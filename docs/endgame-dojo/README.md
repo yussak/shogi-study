@@ -38,7 +38,7 @@
 
 [UC-02　自分の考えた手を試す](UC-02.md)
 
-[UC-03　AIに応手を指してもらう](UC-03.md)
+[UC-03　AIに応手を指してもらう](UC-03.md) · [機能要件](ai-reply/requirements.md)
 
 [UC-04　相手の手を自分で試す](UC-04.md)
 
