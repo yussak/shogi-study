@@ -1346,7 +1346,7 @@
           positionOnly: true,
         })
         if (token !== version) return
-        renderNotes(position.notes)
+        if (mode === "game") renderNotes(position.notes)
         current = position.sfen
         legal = position.legal
         variation = moves
@@ -1405,8 +1405,10 @@
         const data = await analysis(n, moves, token)
         if (token !== version) return
         latest = data
-        $("trends").textContent = data.trends.join(" ")
-        $("trends").hidden = !data.trends.length
+        if (mode === "game") {
+          $("trends").textContent = data.trends.join(" ")
+          $("trends").hidden = !data.trends.length
+        }
         renderBalance()
         void reviewMove(n, moves, position, data, token)
         if (data.terminal) {

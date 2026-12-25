@@ -283,7 +283,7 @@ test("盤面解説は反転で変わらず、局面移動で更新される", as
   await expect(page.locator("#point")).toBeHidden()
 })
 
-test("終盤の例題で問いを読み、着手後に手動で評価を確認する", async ({
+test("終盤道場では盤面の問いや駒の増減を出さず、着手後に手動で評価を確認する", async ({
   page,
 }) => {
   await page.goto("/")
@@ -295,7 +295,8 @@ test("終盤の例題で問いを読み、着手後に手動で評価を確認�
   ])
   await page.locator("#open").click()
   await page.locator("#endgame").click()
-  await expect(page.locator("#question")).toContainText("王手")
+  await expect(page.locator("#dojo")).toHaveAttribute("aria-pressed", "true")
+  await expect(page.locator("#notes")).toBeHidden()
   await expect(page.locator(".choice")).toHaveCount(0)
   for (const id of ["balance", "trends", "review"])
     await expect(page.locator("#" + id)).toBeHidden()
@@ -305,6 +306,7 @@ test("終盤の例題で問いを読み、着手後に手動で評価を確認�
   await expect(page.locator("#review")).toBeHidden()
   await page.click("#analyze")
   await expect(page.locator("#review")).toBeVisible()
+  await expect(page.locator("#notes")).toBeHidden()
   await expect(page.locator("#list")).toBeVisible()
 })
 
@@ -387,10 +389,13 @@ test("終盤道場は先手視点で、対局と別々に検討位置を保持�
   await page.click("#analyze")
   await page.locator(".pick").first().click()
   const card = page.locator(".choice").first()
+  await expect(page.locator("#notes")).toBeHidden()
   await expect(card.locator(".reason")).toContainText("龍")
+  await expect(card.locator(".pv")).toBeVisible()
   await card.locator(".play").click()
   await expect(page.locator("#turn")).toHaveText("相手の番")
   await page.click("#game")
+  await expect(page.locator("#notes")).toBeVisible()
   await expect(page.locator("#ply")).toHaveValue("2")
   await expect(page.locator("#flip")).toBeHidden()
   await page.click("#dojo")
@@ -415,6 +420,7 @@ test("終盤道場で候補表示の前後とも後手の第1候補だけを指�
   await page.click("#aiReply")
   await expect(page.locator("#branchTitle")).toContainText("から 2手")
   await expect(page.locator("#history")).toContainText("９八銀")
+  await expect(page.locator("#notes")).toBeHidden()
   await expect(page.locator("#turn")).toHaveText("自分の番")
   await expect(page.locator("#aiReply")).toBeHidden()
   await expect(page.locator(".pick")).toHaveCount(0)
@@ -427,6 +433,7 @@ test("終盤道場で候補表示の前後とも後手の第1候補だけを指�
   await expect(page.locator("#turn")).toHaveText("相手の番")
   await page.click("#aiReply")
   await expect(page.locator("#history")).toContainText("９八銀")
+  await expect(page.locator("#notes")).toBeHidden()
   await expect(page.locator("#turn")).toHaveText("自分の番")
 })
 
