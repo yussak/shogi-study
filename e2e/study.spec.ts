@@ -302,6 +302,9 @@ test("終盤道場では盤面の問いや駒の増減を出さず、着手後�
     await expect(page.locator("#" + id)).toBeHidden()
   await page.getByRole("button", { name: "５五馬", exact: true }).click()
   await page.getByRole("button", { name: "２八龍", exact: true }).click()
+  await expect(page.locator("#branchTitle")).toContainText("から 2手")
+  await page.click("#undo")
+  await expect(page.locator("#turn")).toHaveText("相手の番")
   await expect(page.locator("#history")).toContainText("２八馬")
   await expect(page.locator("#review")).toBeHidden()
   await page.click("#analyze")
@@ -393,6 +396,8 @@ test("終盤道場は先手視点で、対局と別々に検討位置を保持�
   await expect(card.locator(".reason")).toContainText("龍")
   await expect(card.locator(".pv")).toBeVisible()
   await card.locator(".play").click()
+  await expect(page.locator("#branchTitle")).toContainText("から 2手")
+  await page.click("#undo")
   await expect(page.locator("#turn")).toHaveText("相手の番")
   await page.click("#game")
   await expect(page.locator("#notes")).toBeVisible()
@@ -412,12 +417,10 @@ async function startDojoReply(page: Page) {
   await expect(page.locator("#aiReply")).toBeHidden()
   await page.click('[data-square="5e"]')
   await page.click('[data-square="4d"]')
-  await expect(page.locator("#aiReply")).toBeVisible()
 }
 
-test("終盤道場で候補表示の前後とも後手の第1候補だけを指す", async ({ page }) => {
+test("先手着手で自動応手し、一手戻ると手動でAIに任せられる", async ({ page }) => {
   await startDojoReply(page)
-  await page.click("#aiReply")
   await expect(page.locator("#branchTitle")).toContainText("から 2手")
   await expect(page.locator("#history")).toContainText("９八銀")
   await expect(page.locator("#notes")).toBeHidden()
@@ -438,18 +441,18 @@ test("終盤道場で候補表示の前後とも後手の第1候補だけを指�
 })
 
 test("AI応手の失敗後に再試行でき、一手戻った後の応答は捨てる", async ({ page }) => {
-  await startDojoReply(page)
   let attempts = 0
   let resume!: () => void
   const pending = new Promise<void>((resolve) => { resume = resolve })
   await page.route("**/api/kif", async (route) => {
-    if (route.request().postDataJSON().positionOnly) return route.continue()
+    const input = route.request().postDataJSON()
+    if (input.positionOnly || input.ply === undefined) return route.continue()
     if (++attempts === 1)
       return route.fulfill({ status: 500, json: { error: "解析失敗" } })
     await pending
     await route.fulfill({ json: { candidates: [{ move: "S*9h" }] } })
   })
-  await page.click("#aiReply")
+  await startDojoReply(page)
   await expect(page.locator("#replyError")).toContainText("解析失敗")
   await expect(page.locator("#turn")).toHaveText("相手の番")
   await page.click("#aiReply")
@@ -463,4 +466,19 @@ test("AI応手の失敗後に再試行でき、一手戻った後の応答は捨
   await expect(page.locator("#turn")).toHaveText("自分の番")
   await expect(page.locator("#replyError")).toBeEmpty()
   await expect(page.locator("#branch")).toBeHidden()
+})
+
+test("一手戻って後手を自分で選んでも、次の先手着手で自動応手が再開する", async ({ page }) => {
+  await startDojoReply(page)
+  await expect(page.locator("#history")).toContainText("９八銀")
+  await page.click("#undo")
+  await expect(page.locator("#aiReply")).toBeEnabled()
+  await page.click("#analyze")
+  await page.locator('.choice:has([data-move="8g8h+"]) .play').click()
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await page.click('[data-square="4d"]')
+  await page.click('[data-square="8h"]')
+  await expect(page.locator("#branchTitle")).toContainText("から 4手")
+  await expect(page.locator("#history")).toContainText("８八歩成")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
 })
