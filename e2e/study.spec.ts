@@ -397,3 +397,63 @@ test("終盤道場は先手視点で、対局と別々に検討位置を保持�
   await expect(page.locator("#history")).toContainText("２八馬")
   await expect(page.locator("#turn")).toHaveText("相手の番")
 })
+
+async function startDojoReply(page: Page) {
+  await page.goto("/")
+  await expect(page.locator("#ply")).toHaveValue("3")
+  await expect(page.locator("#aiReply")).toBeHidden()
+  await page.click("#dojo")
+  await expect(page.locator("#near b")).toContainText("先手")
+  await expect(page.locator("#aiReply")).toBeHidden()
+  await page.click('[data-square="5e"]')
+  await page.click('[data-square="4d"]')
+  await expect(page.locator("#aiReply")).toBeVisible()
+}
+
+test("終盤道場で候補表示の前後とも後手の第1候補だけを指す", async ({ page }) => {
+  await startDojoReply(page)
+  await page.click("#aiReply")
+  await expect(page.locator("#branchTitle")).toContainText("から 2手")
+  await expect(page.locator("#history")).toContainText("９八銀")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await expect(page.locator("#aiReply")).toBeHidden()
+  await expect(page.locator(".pick")).toHaveCount(0)
+  await expect(page.locator("#review")).toBeHidden()
+  await expect(page.locator("#balance")).toBeHidden()
+  await page.click("#undo")
+  await expect(page.locator("#branchTitle")).toContainText("から 1手")
+  await page.click("#analyze")
+  await expect(page.locator(".pick").first()).toHaveAttribute("data-move", "S*9h")
+  await expect(page.locator("#turn")).toHaveText("相手の番")
+  await page.click("#aiReply")
+  await expect(page.locator("#history")).toContainText("９八銀")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+})
+
+test("AI応手の失敗後に再試行でき、一手戻った後の応答は捨てる", async ({ page }) => {
+  await startDojoReply(page)
+  let attempts = 0
+  let resume!: () => void
+  const pending = new Promise<void>((resolve) => { resume = resolve })
+  await page.route("**/api/kif", async (route) => {
+    if (route.request().postDataJSON().positionOnly) return route.continue()
+    if (++attempts === 1)
+      return route.fulfill({ status: 500, json: { error: "解析失敗" } })
+    await pending
+    await route.fulfill({ json: { candidates: [{ move: "S*9h" }] } })
+  })
+  await page.click("#aiReply")
+  await expect(page.locator("#replyError")).toContainText("解析失敗")
+  await expect(page.locator("#turn")).toHaveText("相手の番")
+  await page.click("#aiReply")
+  await expect(page.locator("#aiReply")).toBeDisabled()
+  await expect.poll(() => attempts).toBe(2)
+  await page.click("#undo")
+  await expect(page.locator("#branch")).toBeHidden()
+  const response = page.waitForResponse("**/api/kif")
+  resume()
+  await (await response).finished()
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await expect(page.locator("#replyError")).toBeEmpty()
+  await expect(page.locator("#branch")).toBeHidden()
+})
