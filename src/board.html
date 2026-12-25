@@ -1244,57 +1244,49 @@
       const defending = score.value > 0 ? "相手" : "自分"
       const king = score.value > 0 ? them : self
       const rival = score.value > 0 ? self : them
-      add(whyPanel, "b", outlook(score).label)
-      const facts = []
-      if (Math.abs(score.value) > 100) {
-        if (king.escapes < rival.escapes)
-          facts.push(defending + "の玉の逃げ道は" + king.escapes + "マス、" +
-            favored + "の玉は" + rival.escapes + "マスです。")
-        if (king.attackers.length > rival.attackers.length)
-          facts.push(defending + "の玉の周囲には" + favored + "の" +
-            king.attackers.join("・") + "が利いています。")
-        if (rival.material > king.material)
-          facts.push("盤上と持ち駒の合計で" + favored + "が歩" +
-            (rival.material - king.material) + "枚分上回っています。")
-      }
-      if (facts.length) add(whyPanel, "p", facts.join(""))
-      const reading = events.slice(0, 6).filter(e => e.capture || e.check).slice(0, 3)
-      const sentences = reading.map(e => {
-        const who = owner(e.side)
-        const captured = e.capture === "と" ? "と金" : e.capture
-        const action = captured ? captured + (e.check ? "を取り、王手をかけます。" : "を取ります。")
-          : "王手をかけます。"
-        return who + "は" + e.move + "で" + action
-      })
-      const attack = reading.find(e => e.check &&
-        owner(e.side) === favored)
-      if (attack && Math.abs(score.value) > 100 && king.escapes < rival.escapes) {
-        add(whyPanel, "p", "第1候補の読み筋でも、" + favored + "は" + attack.move +
-          "で逃げ道の少ない" + defending + "の玉に王手をかけます。")
-      } else {
-        add(whyPanel, "p", sentences.length ? "第1候補の読み筋では、" + sentences.join("") :
-          "第1候補は" + best.notation + "です。" + reasonFor(first.reason, mine))
-      }
-      add(whyPanel, "div", first.notation.join(" ")).className = "whyLine"
-      add(whyPanel, "small", "盤面と読み筋で確認できる判断材料です。各要素の配点は不明です。")
+      const ahead = Math.abs(score.value) > 100
+      let fact = ""
+      if (ahead && king.escapes < rival.escapes)
+        fact = defending + "の玉の逃げ道は" + king.escapes + "マス、" +
+          favored + "の玉は" + rival.escapes + "マスです。"
+      else if (ahead && king.attackers.length > rival.attackers.length)
+        fact = defending + "の玉の周囲に" + favored + "の駒が" +
+          king.attackers.length + "枚利いています。"
+      else if (ahead && rival.material > king.material)
+        fact = favored + "が歩" + (rival.material - king.material) + "枚分の駒得です。"
 
+      const reading = events.slice(0, 6).filter(e => e.check || e.capture)
+      const event = ahead ? reading.find(e => owner(e.side) === favored && e.check)
+        || reading.find(e => owner(e.side) === favored) || reading[0] : reading[0]
+      let line = ""
+      if (event) {
+        const captured = event.capture === "と" ? "と金" : event.capture
+        line = "第1候補の読み筋では、" + owner(event.side) + "が" + event.move +
+          (event.check ? "で王手をかけます。" : "で" + captured + "を取ります。")
+      }
+      add(whyPanel, "p", fact + line || reasonFor(first.reason, mine))
+
+      const comparison = document.createElement("details")
+      whyPanel.append(comparison)
+      add(comparison, "summary", "読み筋と着手後の比較")
+      add(comparison, "b", "第1候補の読み筋")
+      add(comparison, "div", first.notation.join(" ")).className = "whyLine"
       if (threat) {
-        add(whyPanel, "b", "仮に" + opponent + "が先に指せたら")
-        add(whyPanel, "p", opponent + "の狙いは" + moveLabel(threat.move, threat.notation[0]) + "です。")
-        add(whyPanel, "div", threat.notation.join(" ")).className = "whyLine"
+        add(comparison, "b", "仮に" + opponent + "が先に指せたら")
+        add(comparison, "p", opponent + "の狙いは" + moveLabel(threat.move, threat.notation[0]) + "です。")
+        add(comparison, "div", threat.notation.join(" ")).className = "whyLine"
       } else if (checked) {
-        add(whyPanel, "p", mover + "の玉に王手がかかっているため、手番を渡す仮定は省きました。")
+        add(comparison, "p", mover + "の玉に王手がかかっているため、手番を渡す仮定は省きました。")
       }
 
-      add(whyPanel, "b", "着手後の比較")
       for (const plan of plans) {
         const { reply, notation, kind, effect, rank } = plan
         const score = reply?.score.type === "cp"
           ? scoreText(displayScore(reply.score, !mine)) : ""
         const title = [rank ? "第" + rank + "候補" : "参考手", notation, kind, score]
-        add(whyPanel, "b", title.filter(Boolean).join("　"))
-        if (effect) add(whyPanel, "p", reasonFor(effect, mine) + "手です。")
-        add(whyPanel, "div", [notation, ...(reply?.notation || [])].join(" ")).className = "whyLine"
+        add(comparison, "b", title.filter(Boolean).join("　"))
+        if (effect) add(comparison, "p", reasonFor(effect, mine) + "手です。")
+        add(comparison, "div", [notation, ...(reply?.notation || [])].join(" ")).className = "whyLine"
       }
       if (best.reply?.score.type === "cp" && other?.reply?.score.type === "cp" &&
           best.reply.depth === other.reply.depth) {
@@ -1302,11 +1294,11 @@
           displayScore(other.reply.score, !mine).value
         const better = diff > 0 ? best : other
         const worse = diff > 0 ? other : best
-        add(whyPanel, "p", diff === 0 ? "この二手の評価は同じです。" :
+        add(comparison, "p", diff === 0 ? "この二手の評価は同じです。" :
           "追加の読みでは、" + worse.notation + "より" + better.notation +
           "の方が自分にとって" + Math.abs(diff) + "点有利です。")
       }
-      add(whyPanel, "small", "各手を指した局面から読み直したため、候補一覧の評価と異なる場合があります。")
+      add(comparison, "small", "着手後に再解析したため、候補一覧と評価が異なる場合があります。")
 
       const details = document.createElement("details")
       whyPanel.append(details)
