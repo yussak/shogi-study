@@ -390,6 +390,10 @@
     .reason {
       font-size: 14px;
     }
+    #aiReply {
+      margin-bottom: 8px;
+    }
+    #aiReply,
     #analyze {
       width: 100%;
       min-height: 46px;
@@ -847,6 +851,8 @@
             <b id="turn"></b>
           </div>
         </div>
+        <button id="aiReply" hidden>AIに指してもらう</button>
+        <div id="replyError" role="alert"></div>
         <div id="list" aria-live="polite">読み込み中…</div>
         <details id="review" hidden></details>
       </section>
@@ -1151,8 +1157,11 @@
 
     // A path includes the main-line index and all moves in this variation.
     let analyses = new Map()
+    function analysisKey(n, moves, otherTurn = false) {
+      return [n, ...moves, otherTurn].join("/")
+    }
     async function analysis(n, moves, token, otherTurn = false) {
-      const key = [n, ...moves, otherTurn].join("/")
+      const key = analysisKey(n, moves, otherTurn)
       if (analyses.has(key)) return analyses.get(key)
       const data = await api(kif, n, token, { variation: moves, otherTurn })
       if (token !== version) return
@@ -1290,6 +1299,32 @@
       $("notes").hidden = false
     }
 
+    const reply = $("aiReply")
+    function setReplyPending(pending) {
+      reply.disabled = pending
+      reply.textContent = pending ? "応手を解析中…" : "AIに指してもらう"
+      $("list").inert = pending
+      $("surface").inert = pending
+    }
+    async function requestReply(n, moves, token) {
+      if (token !== version || reply.disabled) return
+      $("replyError").textContent = ""
+      setReplyPending(true)
+      try {
+        const data = await analysis(n, moves, token)
+        if (token !== version) return
+        const move = data.candidates[0]?.move
+        if (!move || move.startsWith("!") || !legal.includes(move)) {
+          analyses.delete(analysisKey(n, moves))
+          throw Error("合法な応手が見つかりませんでした。")
+        }
+        play(move)
+      } catch (e) {
+        if (token !== version) return
+        setReplyPending(false)
+        $("replyError").textContent = e.message + " もう一度お試しください。"
+      }
+    }
     async function go(n, moves = [], expandMove) {
       const token = ++version
       source = ""
@@ -1299,6 +1334,9 @@
       $("balance").classList.add("pending")
       $("review").hidden = true
       $("notes").hidden = true
+      reply.hidden = true
+      $("replyError").textContent = ""
+      $("list").inert = false
       $("list").textContent = "読み込み中…"
       $("surface").inert = true
       $("record").inert = true
@@ -1336,6 +1374,15 @@
           return
         }
         const button = document.createElement("button")
+        if (
+          mode === "dojo" &&
+          current.split(" ")[1] === "w" &&
+          legal.some((move) => !move.startsWith("!"))
+        ) {
+          setReplyPending(false)
+          reply.hidden = false
+          reply.onclick = () => requestReply(n, moves, token)
+        }
         button.id = "analyze"
         button.className = "primary"
         button.textContent = "候補手を見る"
@@ -1351,6 +1398,8 @@
       }
     }
     async function showCandidates(n, moves, position, token, expandMove) {
+      reply.disabled = true
+      $("replyError").textContent = ""
       $("list").textContent = "解析中…"
       try {
         const data = await analysis(n, moves, token)
@@ -1431,6 +1480,8 @@
           retry.onclick = () => showCandidates(n, moves, position, token, expandMove)
           $("list").replaceChildren(e.message + " ", retry)
         }
+      } finally {
+        if (token === version) reply.disabled = false
       }
     }
     let mode = "game"
