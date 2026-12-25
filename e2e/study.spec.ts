@@ -447,6 +447,22 @@ test("先手着手で自動応手し、一手戻ると手動でAIに任せられ
   await expect(page.locator("#turn")).toHaveText("自分の番")
 })
 
+test("詰みを回避できない手番では候補の読み筋だけを開く", async ({ page }) => {
+  await startDojoReply(page)
+  await expect(page.locator("#branchTitle")).toHaveText("2 △９八銀打")
+  await page.click("#analyze")
+  await expect(page.locator(".pv").first()).toBeVisible()
+  await expect(page.locator(".pv").first()).toContainText(/９八金.*９八龍/)
+  await expect(page.locator(".purpose, .reason")).toHaveCount(0)
+  await expect(page.locator("#review")).toBeHidden()
+  await expect(page.locator(".play").first()).toBeEnabled()
+  await page.click("#undo")
+  await expect(page.locator("#branchTitle")).toHaveText("1 ▲４四馬")
+  await page.click("#analyze")
+  await page.locator(".pick").first().click()
+  await expect(page.locator(".reason").first()).toBeVisible()
+})
+
 test("AI応手の失敗後に再試行でき、一手戻った後の応答は捨てる", async ({ page }) => {
   let attempts = 0
   let resume!: () => void
