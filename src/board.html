@@ -1006,7 +1006,7 @@
       if (!legal.includes(move)) return
       if ($("surface").getBoundingClientRect().top < 0)
         $("surface").scrollIntoView({ block: "start" })
-      go(ply, [...variation, move])
+      go(ply, [...variation, move], { afterMove: true })
     }
     $("undo").onclick = () => go(ply, variation.slice(0, -1))
     $("reset").onclick = () => go(ply)
@@ -1252,7 +1252,7 @@
       } else if (alternative) {
         const button = document.createElement("button")
         button.textContent = "一手戻って検討（第1候補 " + alternative.notation[0] + "）"
-        button.onclick = () => go(parent[0], parent.slice(1), alternative.move)
+        button.onclick = () => go(parent[0], parent.slice(1), { expandMove: alternative.move })
         panel.append(button)
       }
       if (
@@ -1325,7 +1325,7 @@
         $("replyError").textContent = e.message + " もう一度お試しください。"
       }
     }
-    async function go(n, moves = [], expandMove) {
+    async function go(n, moves = [], { expandMove, afterMove = false } = {}) {
       const token = ++version
       source = ""
       legal = []
@@ -1388,12 +1388,13 @@
         button.textContent = "候補手を見る"
         button.onclick = () => showCandidates(n, moves, position, token, expandMove)
         $("list").replaceChildren(button)
+        if (afterMove && !reply.hidden) void requestReply(n, moves, token)
       } catch (e) {
         if (token !== version) return
         $("record").inert = false
         const retry = document.createElement("button")
         retry.textContent = "再読み込み"
-        retry.onclick = () => go(n, moves, expandMove)
+        retry.onclick = () => go(n, moves, { expandMove, afterMove })
         $("list").replaceChildren(e.message + " ", retry)
       }
     }
