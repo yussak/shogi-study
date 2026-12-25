@@ -271,6 +271,10 @@
       justify-content: flex-start;
       flex-wrap: wrap;
     }
+    #branchTitle {
+      display: block;
+      margin-bottom: 8px;
+    }
     #history {
       margin: 5px 0 10px;
       max-height: 5em;
@@ -810,7 +814,7 @@
           </div>
         </div>
         <div id="branch" hidden>
-          <b id="branchTitle"></b>
+          <b id="branchTitle" aria-live="polite"></b>
           <div id="history"></div>
           <div class="row">
             <button id="undo">↶ 一手戻る</button
@@ -1001,6 +1005,26 @@
           ? from
           : ""
       highlight()
+    }
+    function moveLabel(move, label) {
+      return move.includes("*") && !label.endsWith("打") ? label + "打" : label
+    }
+    function renderBranch(n, moves, labels) {
+      $("branch").hidden = !moves.length
+      if (!moves.length) return
+      const dojo = mode === "dojo"
+      $("history").hidden = dojo
+      if (dojo) {
+        const last = moveLabel(moves.at(-1), labels.at(-1))
+          .replace(/^☗/, "▲")
+          .replace(/^☖/, "△")
+        $("branchTitle").textContent = (n + moves.length) + " " + last
+        return
+      }
+      const start = n ? n + "手目" : "開始局面"
+      $("branchTitle").textContent = "検討中　" + start + "から " + moves.length + "手"
+      $("history").textContent = labels.join("　")
+      $("history").scrollTop = $("history").scrollHeight
     }
     function play(move) {
       if (!legal.includes(move)) return
@@ -1354,15 +1378,7 @@
         $("surface").inert = false
         $("record").inert = false
         $("record").hidden = moves.length > 0
-        $("branch").hidden = !moves.length
-        $("branchTitle").textContent =
-          "検討中　" +
-          (n ? n + "手目" : "開始局面") +
-          "から " +
-          moves.length +
-          "手"
-        $("history").textContent = position.labels.join("　")
-        $("history").scrollTop = $("history").scrollHeight
+        renderBranch(n, moves, position.labels)
         $("ply").value = n
         $("prev").disabled = $("first").disabled = n === 0
         $("next").disabled = $("last").disabled = n === frames.length - 1
@@ -1423,12 +1439,7 @@
           btn.className = "pick"
           btn.dataset.move = c.move
           const row = document.createElement("div"),
-            title = span(
-              c.notation[0] +
-                (c.move[1] === "*" && !c.notation[0].endsWith("打")
-                  ? "打"
-                  : ""),
-            ),
+            title = span(moveLabel(c.move, c.notation[0])),
             rank = document.createElement("em"),
             points = document.createElement("b")
           title.className = "move"
