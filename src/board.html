@@ -899,7 +899,7 @@
     </div>
   </dialog>
   <script type="module">
-    import { assess, displayScore, outlook, scoreText } from "/feedback.js"
+    import { assess, displayScore, isMatedScore, outlook, scoreText } from "/feedback.js"
     const $ = (id) => document.getElementById(id)
     const example =
       "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ８四歩(83)\n3 ２六歩(27)\n4 中断"
@@ -1171,10 +1171,8 @@
           const points = card.querySelector(".pick b")
           points.textContent = visibleScore(c.score)
           points.hidden = !points.textContent
-          card.querySelector(".reason").textContent = reasonFor(
-            c.reason,
-            myTurn(),
-          )
+          const reason = card.querySelector(".reason")
+          if (reason) reason.textContent = reasonFor(c.reason, myTurn())
         })
     }
 
@@ -1438,7 +1436,8 @@
           $("trends").hidden = !data.trends.length
         }
         renderBalance()
-        void reviewMove(n, moves, position, data, token)
+        const lineOnly = mode === "dojo" && isMatedScore(data.candidates[0]?.score)
+        if (!lineOnly) void reviewMove(n, moves, position, data, token)
         if (data.terminal) {
           $("list").textContent =
             data.terminal === "mate" ? "詰みです。" : "合法手がありません。"
@@ -1457,7 +1456,7 @@
           rank.textContent = "0" + c.rank
           title.prepend(rank)
           row.append(title)
-          if (c.purpose) {
+          if (!lineOnly && c.purpose) {
             const purpose = span(c.purpose)
             purpose.className = "purpose"
             row.append(purpose)
@@ -1473,8 +1472,6 @@
           action.textContent = "指す"
           action.setAttribute("aria-label", c.notation[0] + "を指す")
           action.onclick = () => play(c.move)
-          const reason = span("")
-          reason.className = "reason"
           const detail = document.createElement("div")
           detail.className = "choice-detail"
           detail.id = "detail-" + c.rank
@@ -1483,13 +1480,18 @@
           const label = document.createElement("b")
           label.textContent = "読み筋"
           pv.append(label, ...c.notation.map(span))
-          detail.append(reason, pv)
+          if (!lineOnly) {
+            const reason = span("")
+            reason.className = "reason"
+            detail.append(reason)
+          }
+          detail.append(pv)
           btn.setAttribute("aria-controls", detail.id)
           function setExpanded(open) {
             detail.hidden = !open
             btn.setAttribute("aria-expanded", String(open))
           }
-          setExpanded(c.move === expandMove)
+          setExpanded(lineOnly || c.move === expandMove)
           card.onclick = (event) => {
             if (!action.contains(event.target)) setExpanded(detail.hidden)
           }
