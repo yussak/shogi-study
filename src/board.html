@@ -821,25 +821,55 @@
       header { padding-inline: 0; }
       #modes button, header button, #flip { font-size: 12px; }
     }
-    #scan {
+    #scan, #piecePicker {
       width: min(96vw, 476px);
       max-height: 94dvh;
       padding: 16px;
       font-size: 14px;
       overscroll-behavior: contain;
     }
-    #scan strong {display:block; font-size:19px; letter-spacing:0}
-    #scan button:not(.cell, [data-piece]), #scanSide {padding:7px; min-height:40px}
+    #scan strong, #piecePicker strong {display:block; font-size:19px; letter-spacing:0}
+    #scan p {margin:10px 0}
+    #scan button:not(.cell, [data-piece]), #piecePicker button:not(.cell), #scanSide {padding:7px; min-height:40px}
     #scan {background:#f6f5ef; padding:12px}
+    #scan .fileButton {flex:none; padding:8px 10px}
     @media (max-width:360px) {
       #scan .row {gap:4px; font-size:13px}
       #scan strong {font-size:16px}
+      #scan .fileButton {padding-inline:6px}
     }
-    #scanError {color:#a43925; margin-top:6px}
+    #scanNote:empty, #scanStatus:empty {display:none}
+    .fileButton {
+      flex:1; position:relative; overflow:hidden; text-align:center;
+      border-radius:8px; background:#155146; color:white; padding:10px;
+    }
+    .fileButton:focus-within {outline:3px solid #839eab}
+    #scanFile {position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+    #scanStatus, #scanError {color:#a43925; margin-top:6px}
+    #kingHints > div {background:#eef4fa; padding:8px; border-radius:8px; margin:6px 0}
+    #kingHints b {display:block; font-size:13px; color:#214965}
+    #scan #kingHints button {display:inline-flex; align-items:center; gap:4px; margin:5px 4px 0 0; padding:3px 6px}
+    #kingHints canvas {width:34px}
+    #scan #scanBoard .kingCandidate {box-shadow:inset 0 0 0 3px #19609a}
+    #scanNote {color:#8f4b0b; font-size:13px}
+    #original canvas {display:block; width:100%}
+    #scanBoard .uncertain::after {
+      content:""; position:absolute; top:1px; right:1px;
+      width:6px; height:6px; border-radius:50%; background:#dd6200;
+    }
     #editTools {display:flex;gap:5px;margin:8px 0}
     #scan #editTools button {flex:auto;padding-inline:3px;font-size:13px}
+    #handPicker {width:min(96vw,440px);padding:14px}
+    #handPicker strong {display:block;font-size:18px}
+    .handCounts {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin:5px 0 12px}
+    .handCounts select {display:block;width:100%;padding:5px 0;font-size:16px;text-align:center}
     #startScan {flex:1}
     #scanActions {margin-top:10px}
+    .pieceChoices {display:grid; grid-template-columns:repeat(7,1fr); margin:6px 0 12px; background:#edca92; container-type:inline-size}
+    .pieceChoices .cell {font-size:7cqw}
+    #piecePicker [aria-pressed=true] {box-shadow:inset 0 0 0 2px #a34527}
+    #groupLabel {display:block; margin-bottom:10px}
+    #sample {width:52px}
     @media(max-width:480px){
       header:has(#scanOpen:not([hidden])) #open {font-size:0}
       header:has(#scanOpen:not([hidden])) #open::after {content:"棋譜"; font-size:13px}
@@ -948,8 +978,13 @@
   <dialog id="scan" closedby="any" aria-labelledby="scanHeading">
     <div class="row">
       <strong id="scanHeading">盤面編集</strong>
+      <label class="fileButton">スクショを選ぶ<input type="file" id="scanFile" accept="image/png,image/jpeg,image/webp"></label>
     </div>
+    <div id="scanStatus" role="status"></div>
     <div id="scanForm">
+      <details id="originalDetails"><summary>元画像を確認</summary><div id="original"></div></details>
+      <div id="kingHints" aria-live="polite"></div>
+      <p id="scanNote" aria-live="polite"></p>
       <div id="whiteHand" class="hand handEditor"><b>△後手</b></div>
       <div id="scanFiles" class="board-files"></div>
       <div class="board-grid">
@@ -958,6 +993,7 @@
       </div>
       <div id="blackHand" class="hand handEditor"><b>▲先手</b></div>
       <div id="editTools">
+        <button id="editHands" hidden>持ち駒</button>
         <button id="resetBoard">初期配置に戻る</button>
       </div>
       <div id="scanError" role="alert"></div>
@@ -966,6 +1002,18 @@
         <button class="primary" id="startScan">この局面で検討</button>
       </div>
     </div>
+  </dialog>
+  <dialog id="handPicker" aria-labelledby="handHeading">
+    <div class="row"><strong id="handHeading">持ち駒</strong><button id="doneHands" class="primary">完了</button></div>
+    <b>先手（自分）</b><div id="blackCounts" class="handCounts"></div>
+    <b>後手（相手）</b><div id="whiteCounts" class="handCounts"></div>
+  </dialog>
+  <dialog id="piecePicker" aria-labelledby="squareName">
+    <div class="row"><strong id="squareName"></strong><canvas width="88" height="96" id="sample"></canvas></div>
+    <b>先手（自分）</b><div id="blackChoices" class="pieceChoices"></div>
+    <b>後手（相手）</b><div id="whiteChoices" class="pieceChoices"></div>
+    <label id="groupLabel"><input type="checkbox" id="groupEdit"><span id="matchNames"></span></label>
+    <div class="row"><button id="emptySquare">空欄にする</button><button id="cancelSquare">キャンセル</button></div>
   </dialog>
   <dialog id="modal">
     <div class="row">
