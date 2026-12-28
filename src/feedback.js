@@ -11,6 +11,10 @@ function losing(score) {
   return String(score.value).startsWith("-")
 }
 
+export function isMatedScore(score) {
+  return score?.type === "mate" && losing(score)
+}
+
 export function scoreText(score) {
   if (score.type === "cp") return signed(score.value)
   const distance =

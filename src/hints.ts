@@ -80,7 +80,6 @@ export function explainMove(sfen: string, usi: string, reply?: string) {
   }
   p.doMove(m)
   const facts = []
-  if (checked) facts.push("自分の玉への王手を解消します。")
   if (m.capturedPieceType)
     facts.push(
       label(m.to) +
@@ -130,8 +129,7 @@ export function explainMove(sfen: string, usi: string, reply?: string) {
     )
 
   let purpose = ""
-  if (checked) purpose = "王手を防ぐ"
-  else if (p.checked) purpose = m.promote ? "成って王手" : "王手"
+  if (p.checked) purpose = m.promote ? "成って王手" : "王手"
   else if (m.capturedPieceType) purpose = name(m.capturedPieceType) + "を取る"
   else if (m.promote) purpose = name(p.board.at(m.to)!.type) + "を作る"
   else if (target) {
