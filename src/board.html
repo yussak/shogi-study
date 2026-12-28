@@ -132,29 +132,29 @@
       border-radius: 4px;
     }
     .hand,
-    #grid {
+    .board-grid {
       display: grid;
       grid-template-columns: 1fr 18px;
       align-items: center;
     }
-    #files,
-    #ranks {
+    .board-files,
+    .board-ranks {
       display: grid;
       text-align: center;
       font: 13px serif;
       color: #68726a;
     }
-    #files {
+    .board-files {
       min-height: 1lh;
       grid-template-columns: repeat(9, 1fr);
       margin: 2px 18px 4px 0;
     }
-    #ranks {
+    .board-ranks {
       height: 100%;
       align-items: center;
       grid-template-rows: repeat(9, 1fr);
     }
-    #board {
+    .squares {
       display: grid;
       grid-template-columns: repeat(9, 1fr);
       container-type: inline-size;
@@ -231,6 +231,7 @@
       height: 85%;
     }
     #far .tray [data-piece] span,
+    #whiteHand .tray [data-piece] span,
     .cell.away span {
       transform: rotate(180deg);
     }
@@ -820,6 +821,29 @@
       header { padding-inline: 0; }
       #modes button, header button, #flip { font-size: 12px; }
     }
+    #scan {
+      width: min(96vw, 476px);
+      max-height: 94dvh;
+      padding: 16px;
+      font-size: 14px;
+      overscroll-behavior: contain;
+    }
+    #scan strong {display:block; font-size:19px; letter-spacing:0}
+    #scan button:not(.cell, [data-piece]), #scanSide {padding:7px; min-height:40px}
+    #scan {background:#f6f5ef; padding:12px}
+    @media (max-width:360px) {
+      #scan .row {gap:4px; font-size:13px}
+      #scan strong {font-size:16px}
+    }
+    #scanError {color:#a43925; margin-top:6px}
+    #editTools {display:flex;gap:5px;margin:8px 0}
+    #scan #editTools button {flex:auto;padding-inline:3px;font-size:13px}
+    #startScan {flex:1}
+    #scanActions {margin-top:10px}
+    @media(max-width:480px){
+      header:has(#scanOpen:not([hidden])) #open {font-size:0}
+      header:has(#scanOpen:not([hidden])) #open::after {content:"棋譜"; font-size:13px}
+    }
   </style>
   <main>
     <header>
@@ -829,6 +853,7 @@
         <button id="dojo" aria-pressed="false">終盤道場</button>
       </div>
       <div class="row">
+        <button id="scanOpen" hidden>盤面編集</button>
         <button id="flip" hidden><span>↻ </span>盤面を反転</button>
         <button class="primary" id="open">
           <span>＋ </span>棋譜を貼り付け
@@ -842,10 +867,10 @@
             <b style="visibility: hidden">▲先手</b>
             <div class="tray"></div>
           </div>
-          <div id="files"></div>
-          <div id="grid">
-            <div id="board"></div>
-            <div id="ranks"></div>
+          <div id="files" class="board-files"></div>
+          <div id="grid" class="board-grid">
+            <div id="board" class="squares"></div>
+            <div id="ranks" class="board-ranks"></div>
           </div>
           <div class="hand" id="near">
             <b style="visibility: hidden">△後手</b>
@@ -920,6 +945,28 @@
       </div>
     </form>
   </dialog>
+  <dialog id="scan" closedby="any" aria-labelledby="scanHeading">
+    <div class="row">
+      <strong id="scanHeading">盤面編集</strong>
+    </div>
+    <div id="scanForm">
+      <div id="whiteHand" class="hand handEditor"><b>△後手</b></div>
+      <div id="scanFiles" class="board-files"></div>
+      <div class="board-grid">
+        <div id="scanBoard" class="squares" aria-label="編集盤"></div>
+        <div id="scanRanks" class="board-ranks"></div>
+      </div>
+      <div id="blackHand" class="hand handEditor"><b>▲先手</b></div>
+      <div id="editTools">
+        <button id="resetBoard">初期配置に戻る</button>
+      </div>
+      <div id="scanError" role="alert"></div>
+      <div class="row" id="scanActions">
+        <label>手番 <select id="scanSide"><option>先手</option><option>後手</option></select></label>
+        <button class="primary" id="startScan">この局面で検討</button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="modal">
     <div class="row">
       <strong>棋譜の読み込み</strong
@@ -941,6 +988,7 @@
     </div>
   </dialog>
   <script type="module">
+    import { setupEditor } from "./editor.js"
     import { assess, displayScore, isMatedScore, outlook, scoreText } from "/feedback.js"
     const $ = (id) => document.getElementById(id)
     const example =
@@ -1084,6 +1132,17 @@
     }
     $("undo").onclick = () => go(ply, variation.slice(0, -1))
     $("reset").onclick = () => go(ply)
+    function makeCell(piece, flipped = false) {
+      const cell = document.createElement("button")
+      cell.className = "cell"
+      if (piece && piece !== ".") {
+        cell.dataset.piece = piece.toUpperCase()
+        cell.append(span(names[cell.dataset.piece]))
+        cell.classList.toggle("away", (piece === piece.toLowerCase()) !== flipped)
+        cell.classList.toggle("promoted", piece.startsWith("+"))
+      }
+      return cell
+    }
     function draw() {
       const [diagram, side, hand] = current.split(" ")
       $("turn").textContent = myTurn() ? "自分の番" : "相手の番"
@@ -1131,20 +1190,10 @@
         .replace(/[1-9]/g, (n) => ".".repeat(+n))
         .match(/\+?./g)
         .map((piece, i) => {
-          const cell = document.createElement("button")
-          cell.className = "cell"
+          const cell = makeCell(piece, reverse)
           cell.dataset.square =
             String(9 - (i % 9)) + "abcdefghi"[Math.floor(i / 9)]
           if (cell.dataset.square === from) cell.classList.add("last-from")
-          if (piece !== ".") {
-            cell.dataset.piece = piece.toUpperCase()
-            cell.append(span(names[cell.dataset.piece]))
-            cell.classList.toggle(
-              "away",
-              (piece === piece.toLowerCase()) !== reverse,
-            )
-            cell.classList.toggle("promoted", piece.startsWith("+"))
-          }
           const other =
             piece !== "." && (piece === piece.toLowerCase()) !== (side === "w")
           cell.dataset.from = (other ? "!" : "") + cell.dataset.square
@@ -1746,6 +1795,7 @@
         if (mode !== next && frames.length)
           sessions.set(mode, { kif, ply, variation, reverse, trials, analyses })
         mode = next
+        $("scanOpen").hidden = mode !== "dojo"
         const saved = resume && sessions.get(mode)
         $("dojo").setAttribute("aria-pressed", String(mode === "dojo"))
         $("game").setAttribute("aria-pressed", String(mode === "game"))
@@ -1763,6 +1813,7 @@
         $("modal").close()
         $("input").value = ""
         await go(n, saved ? saved.variation : [])
+        return true
       } catch (e) {
         $("err").textContent = e.message
         if (!frames.length) $("modal").showModal()
@@ -1771,6 +1822,7 @@
         $("endgame").disabled = $("load").disabled = $("demo").disabled = false
       }
     }
+    setupEditor(names, makeCell, text => load(text, "dojo"))
     $("open").onclick = () => {
       $("err").textContent = ""
       $("modal").showModal()

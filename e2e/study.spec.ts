@@ -29,7 +29,7 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width)
-    for (const tray of await page.locator(".tray").all()) {
+    for (const tray of await page.locator("#surface .tray").all()) {
       const box = await tray.boundingBox()
       expect(box?.x).toBe(board?.x)
       expect(box?.width).toBe(board?.width)
@@ -336,6 +336,7 @@ test("どちらの側も連続で動かし、反転しても手番と履歴が�
   await expect(page.locator("#trends")).toBeVisible()
   await cell("8d").click()
   await cell("8e").click()
+  await expect(cell("8d")).toHaveCSS("background-color", "rgb(255, 159, 67)")
   await expect(turn).toHaveText("相手の番")
   await flipForTest(page)
   await cell("8e").click()
@@ -422,6 +423,7 @@ async function startDojoReply(page: Page) {
 test("先手着手で自動応手し、一手戻ると手動でAIに任せられる", async ({ page }) => {
   await startDojoReply(page)
   await expect(page.locator("#branchTitle")).toHaveText("2 △９八銀打")
+  await expect(page.locator("#board .last-from")).toHaveCount(0)
   await expect(page.locator("#history")).toBeHidden()
   await expect(page.locator("#notes")).toBeHidden()
   await expect(page.locator("#turn")).toHaveText("自分の番")
@@ -651,4 +653,19 @@ test("終盤道場で相手番まで戻しても形勢の理由と点差は自�
   expect(scores).toHaveLength(2)
   const delta = Math.abs(scores[0] - scores[1])
   await expect(panel).toContainText(delta ? "自分にとって" + delta + "点有利" : "この二手の評価は同じ")
+})
+
+test("後手のAIが盤上の駒を動かしたら移動元だけがオレンジになる", async ({ page }) => {
+  await page.goto("/?mode=dojo")
+  await page.route("**/api/kif", async route => {
+    if (route.request().postDataJSON().positionOnly) return route.continue()
+    await route.fulfill({ json: { candidates: [{ move: "8g8h+" }] } })
+  })
+  await page.click('[data-square="5e"]')
+  await page.click('[data-square="4d"]')
+  const origin = page.locator("#board .last-from")
+  await expect(origin).toHaveAttribute("data-square", "8g")
+  await expect(origin).toHaveCSS("background-color", "rgb(255, 159, 67)")
+  await page.click("#undo")
+  await expect(origin).toHaveAttribute("data-square", "5e")
 })
