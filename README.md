@@ -109,7 +109,7 @@ docker build --secret id=ca,src=/etc/ssl/certs/ca-certificates.crt -t shogi-hint
 
 | 役割 | 使用技術 |
 | --- | --- |
-| 盤面・操作画面 | HTML、CSS、JavaScript |
+| 盤面・操作画面 | HTML、CSS、TypeScript、Vite |
 | サーバー | Node.js 26、TypeScript、Hono |
 | 棋譜・合法手の管理 | tsshogi |
 | 局面解析 | やねうら王（WebAssembly）、水匠Petite |
@@ -130,6 +130,8 @@ flowchart LR
 [サーバー](src/app.ts)は[やねうら王を子プロセスで実行](src/engine.ts)し、候補手・評価値・読み筋を取得します。[解説](src/hints.ts)は駒取り、王手、駒の利きの変化などをルールで判定して生成します。外部LLMは使いません。解説は盤上で確認できる特徴に絞っており、数手先の狙いまでは説明できない場合があります。
 
 ## 開発・テスト
+
+画面は `src/client/`、APIの共通型は `src/contracts.ts` にあります。`npm start` と `npm test` は実行前に Vite で画面を `dist/` にビルドします。フロントの変更は `npm run build` 後にブラウザを再読み込みすると反映されます。`npm run check` はサーバーとブラウザの両方を型チェックします。
 
 ```sh
 npm run check

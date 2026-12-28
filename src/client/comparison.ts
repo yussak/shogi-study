@@ -1,7 +1,21 @@
-import { displayScore, scoreText } from "./feedback.js"
+import { $, message } from "./dom.ts"
+import type { Candidate, Comparison, AnalysisResult } from "../contracts.ts"
+import { displayScore, scoreText } from "./feedback.ts"
 
-const $ = (id) => document.getElementById(id)
-function element(tag, text) {
+type Choice = { title: string; reply?: Pick<Candidate, "depth" | "score"> }
+type ComparisonOptions = {
+  base: Candidate
+  candidates: Candidate[]
+  legal: string[]
+  mine: boolean
+  analyze: (move: string) => Promise<AnalysisResult>
+  describe: (lines: string[][]) => Promise<Comparison>
+  positionName: (square: string) => string
+  names: Record<string, string>
+  promote: (piece: string, done: (plus: string) => void) => void
+}
+
+function element(tag: string, text: string) {
   const node = document.createElement(tag)
   node.textContent = text
   return node
@@ -9,19 +23,20 @@ function element(tag, text) {
 
 // A child score belongs to the replying side. Compare choices for the
 // mover, but keep the visible numbers in the viewer's perspective.
-export function verdict(rows, mine) {
-  if (!rows.every((r) => r.reply?.score.type === "cp")) return ""
-  if (!rows.every((r) => r.reply.depth === rows[0].reply.depth))
+export function verdict(rows: Choice[], mine: boolean) {
+  if (!rows.length) return ""
+  const scored: { title: string; depth: number; value: number }[] = []
+  for (const { title, reply } of rows) {
+    if (reply?.score.type !== "cp") return ""
+    scored.push({ title, depth: reply.depth, value: reply.score.value })
+  }
+  if (!scored.every((r) => r.depth === scored[0].depth))
     return "探索の深さが異なるため、点差は比較できません。"
-  const ranked = [...rows].sort(
-    (a, b) => a.reply.score.value - b.reply.score.value,
-  )
-  const gap = ranked.at(-1).reply.score.value - ranked[0].reply.score.value
+  const ranked = scored.sort((a, b) => a.value - b.value)
+  const gap = ranked.at(-1)!.value - ranked[0].value
   if (gap <= 50) return "評価はほぼ同じです（最大差" + gap + "点）。"
   const best = ranked[0]
-  const close = ranked.filter(
-    (r) => r.reply.score.value - best.reply.score.value <= 50,
-  )
+  const close = ranked.filter((r) => r.value - best.value <= 50)
   return (
     (mine ? "自分" : "相手") +
     "の有力手　" +
@@ -29,7 +44,11 @@ export function verdict(rows, mine) {
   )
 }
 
-function showResults(facts, analyses, mine) {
+function showResults(
+  facts: Comparison,
+  analyses: AnalysisResult[],
+  mine: boolean,
+) {
   const panel = $("compareResults")
   const rows = facts.rows.map((row, i) => ({
     ...row,
@@ -90,7 +109,7 @@ export function openComparison({
   positionName,
   names,
   promote,
-}) {
+}: ComparisonOptions) {
   const dialog = $("compareDialog")
   const board = $("compareBoard")
   const run = $("compareRun")
@@ -98,16 +117,16 @@ export function openComparison({
   const options = $("compareOptions")
   const results = $("compareResults")
   const selected = new Set([base.move])
-  const origin = (move) => move.slice(0, 2)
-  const target = (move) => move.slice(2, 4)
+  const origin = (move: string) => move.slice(0, 2)
+  const target = (move: string) => move.slice(2, 4)
   const moves = legal.filter((m) => !m.startsWith("!"))
-  const clone = $("surface").cloneNode(true)
-  clone.querySelector("#far").classList.add("compareFar")
+  const clone = $("surface").cloneNode(true) as HTMLElement
+  clone.querySelector("#far")!.classList.add("compareFar")
   for (const el of clone.querySelectorAll("[id]")) el.removeAttribute("id")
   board.replaceChildren(...clone.children)
   const buttons = Array.from(board.querySelectorAll("button"))
   let source = origin(base.move)
-  function label(move) {
+  function label(move: string) {
     const candidate = candidates.find((c) => c.move === move)
     if (candidate)
       return (
@@ -127,11 +146,11 @@ export function openComparison({
     return (
       base.notation[0].slice(0, 1) +
       positionName(target(move)) +
-      names[from.dataset.piece] +
+      names[from!.dataset.piece!] +
       suffix
     )
   }
-  function toggle(move) {
+  function toggle(move: string) {
     if (selected.has(move)) selected.delete(move)
     else if (selected.size < 3) selected.add(move)
     else {
@@ -152,7 +171,7 @@ export function openComparison({
     for (const b of buttons) {
       const sq = b.dataset.square
       b.classList.toggle("chosen", b.dataset.from === source)
-      b.classList.toggle("valid", !!source && targets.has(sq))
+      b.classList.toggle("valid", !!source && targets.has(sq ?? ""))
       b.classList.toggle("reference", !!reference && sq === target(reference))
       b.classList.toggle(
         "alternative",
@@ -183,9 +202,9 @@ export function openComparison({
           ? legal.filter((m) => m.startsWith(source + square))
           : []
       if (possible.length === 2) {
-        const piece = buttons.find((b) => b.dataset.from === source).dataset
+        const piece = buttons.find((b) => b.dataset.from === source)!.dataset
           .piece
-        promote(piece, (plus) => {
+        promote(piece!, (plus) => {
           const chosen = source + square + plus
           toggle(chosen)
         })
@@ -193,7 +212,9 @@ export function openComparison({
         toggle(possible[0])
       } else {
         source =
-          source !== from && moves.some((m) => m.startsWith(from)) ? from : ""
+          from && source !== from && moves.some((m) => m.startsWith(from))
+            ? from
+            : ""
         render()
       }
     }
@@ -219,7 +240,7 @@ export function openComparison({
     options.inert = true
     run.disabled = true
     try {
-      const data = []
+      const data: AnalysisResult[] = []
       for (const move of choices) {
         run.textContent =
           "解析中… " + (data.length + 1) + " / " + choices.length
@@ -241,7 +262,7 @@ export function openComparison({
     } catch (error) {
       if (!active()) return
       pick()
-      status.textContent = error.message + " もう一度お試しください。"
+      status.textContent = message(error) + " もう一度お試しください。"
     }
   }
   pick()

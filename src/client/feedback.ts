@@ -1,28 +1,30 @@
+import type { Candidate, Score } from "../contracts.ts"
 // Scores returned by USI belong to the side to move.
-export function opposite({ type, value }) {
+export function opposite({ type, value }: Score): Score {
+  if (type === "cp") return { type, value: -value }
   return { type, value: value === "+" ? "-" : value === "-" ? "+" : -value }
 }
 
-export function signed(n) {
+export function signed(n: number) {
   return (n > 0 ? "+" : "") + n
 }
 
-function losing(score) {
+function losing(score: Score) {
   return String(score.value).startsWith("-")
 }
 
-export function isMatedScore(score) {
+export function isMatedScore(score?: Score) {
   return score?.type === "mate" && losing(score)
 }
 
-export function scoreText(score) {
+export function scoreText(score: Score) {
   if (score.type === "cp") return signed(score.value)
   const distance =
     typeof score.value === "number" ? Math.abs(score.value) + "手で" : ""
   return distance + (losing(score) ? "詰まされる" : "詰み")
 }
 
-export function outlook(score) {
+export function outlook(score: Score) {
   if (score.type === "mate")
     return { label: scoreText(score), width: losing(score) ? 0 : 100 }
   const n = score.value
@@ -47,7 +49,7 @@ export function outlook(score) {
 }
 
 // Both scores must use the mover's perspective.
-export function grade(best, played, first = false) {
+export function grade(best: Score, played: Score, first = false) {
   if (first) return "最善手"
   if (played.type === "mate" && !losing(played)) return "詰み筋"
   if (best.type === "mate" && losing(best)) return "相手に詰み筋"
@@ -61,12 +63,22 @@ export function grade(best, played, first = false) {
   return "大悪手"
 }
 
-export function displayScore(score, mine) {
+export function displayScore(
+  score: Extract<Score, { type: "cp" }>,
+  mine: boolean,
+): Extract<Score, { type: "cp" }>
+export function displayScore(score: Score, mine: boolean): Score
+export function displayScore(score: Score, mine: boolean) {
   return mine ? score : opposite(score)
 }
 
 // Evaluate the move as played. Only the displayed numbers depend on board orientation.
-export function assess(before, move, reply, mine = true) {
+export function assess<T extends Pick<Candidate, "move" | "depth" | "score">>(
+  before: { candidates: T[] } | undefined,
+  move: string,
+  reply: Pick<Candidate, "depth" | "score"> | undefined,
+  mine = true,
+) {
   const best = before?.candidates[0]
   if (!reply) return { label: "詰み", change: "" }
   if (!best) return { label: "判定保留", change: "" }
@@ -81,9 +93,11 @@ export function assess(before, move, reply, mine = true) {
     scoreText(from) +
     " → " +
     scoreText(to) +
-    (comparable ? "（変化 " + signed(to.value - from.value) + "）" : "")
+    (comparable && to.type === "cp" && from.type === "cp"
+      ? "（変化 " + signed(to.value - from.value) + "）"
+      : "")
   // Prefer comparing moves from the same root search when available.
-  const candidate = before.candidates.find((c) => c.move === move)
+  const candidate = before?.candidates.find((c) => c.move === move)
   const label = candidate
     ? grade(best.score, candidate.score, best.move === move)
     : comparable || best.score.type === "mate" || after.type === "mate"
@@ -94,4 +108,14 @@ export function assess(before, move, reply, mine = true) {
     change,
     alternative: best.move !== move && label !== "詰み筋" ? best : undefined,
   }
+}
+
+export function moveLabel(move: string, label: string) {
+  return move.includes("*") && !label.endsWith("打") ? label + "打" : label
+}
+// The engine's hint templates use pronouns relative to the mover.
+export function reasonFor(text: string, mine: boolean) {
+  return mine
+    ? text
+    : text.replace(/自分|相手/g, (word) => (word === "自分" ? "相手" : "自分"))
 }
