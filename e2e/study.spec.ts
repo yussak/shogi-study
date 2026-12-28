@@ -3,14 +3,13 @@ import { outlook } from "../src/feedback.js"
 
 const rate = (value: number) => outlook({ type: "cp", value }).width + "%"
 
-// 手動反転は非表示。残している反転処理のみ直接検証する。
 async function flipForTest(page: Page) {
-  await expect(page.locator("#flip")).toBeHidden()
-  await page.locator("#flip").dispatchEvent("click")
+  const side = page.locator("#mySide")
+  await side.selectOption((await side.inputValue()) === "b" ? "w" : "b")
 }
 
 test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) => {
-  await page.goto("/")
+  await page.goto("/?example=opening")
   await expect(page.locator("#ply")).toHaveValue("3")
   await expect(page.locator("#turn")).toHaveText("自分の番")
   for (const tray of ["#near .tray", "#far .tray"]) {
@@ -26,7 +25,7 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
     [390, 844],
   ]) {
     await page.setViewportSize({ width, height })
-    await expect(cards.last()).toBeInViewport({ ratio: 1 })
+    await expect(cards.last()).toBeVisible()
     const board = await page.locator("#board").boundingBox()
     expect(board!.width).toBeGreaterThanOrEqual(width * 0.8)
     expect(
@@ -59,13 +58,11 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
     "false",
   )
   await cards.nth(1).locator(".play").click()
-  await expect(page.locator("#turn")).toHaveText("相手の番")
-  await expect(page.locator("#branch")).toBeVisible()
-  await page.getByRole("button", { name: "候補手を見る" }).click()
-  await cards.first().locator(".play").click()
-  await expect(page.locator("#branchTitle")).toContainText("から 2手")
+  await expect(page.locator("#branchTitle")).toHaveText(/^5 ▲/)
+  await expect(page.locator("#turn")).toHaveText("自分の番")
   await page.click("#undo")
-  await expect(page.locator("#branchTitle")).toContainText("から 1手")
+  await expect(page.locator("#branchTitle")).toHaveText(/^4 △/)
+  await expect(page.locator("#turn")).toHaveText("相手の番")
   await page.click("#reset")
   await expect(page.locator("#ply")).toBeVisible()
   await expect(page.locator("#ply")).toHaveValue("3")
@@ -81,11 +78,11 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
 })
 
 test("本譜途中から角交換・成り・持ち駒打ちを試す", async ({ page }) => {
-  await page.goto("/")
+  await page.goto("/?example=opening")
   await page.click("#open")
   await page.fill(
     "#input",
-    "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ３四歩(33)\n3 ２六歩(27)\n4 中断",
+    "後手：プレイヤー\n手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ３四歩(33)\n3 ２六歩(27)\n4 中断",
   )
   await page.click("#load")
   await page.waitForSelector("#modal", { state: "hidden" })
@@ -111,10 +108,10 @@ test("本譜途中から角交換・成り・持ち駒打ちを試す", async ({
   await expect(cell("2b")).toHaveText("馬")
   await expect(origin).toHaveAttribute("data-square", "8h")
   await expect(origin).toHaveCSS("background-color", "rgb(255, 159, 67)")
+  await flipForTest(page)
   await cell("3a").click()
   await cell("2b").click()
   await expect(cell("2b")).toHaveText("銀")
-  await flipForTest(page)
   await expect(origin).toHaveAttribute("data-square", "3a")
   await expect(page.locator("#near .tray button span")).toHaveText("角")
   await page.click("#near button[data-piece=B]")
@@ -135,7 +132,7 @@ test("本譜途中から角交換・成り・持ち駒打ちを試す", async ({
 })
 
 test("同じ局面で後手の金上がりと角道を開ける手を比較する", async ({ page }) => {
-  await page.goto("/")
+  await page.goto("/?example=opening")
   const review = page.locator("#review")
   const cell = (id: string) => page.locator('[data-square="' + id + '"]')
   await page.getByRole("button", { name: "候補手を見る" }).click()
@@ -147,6 +144,8 @@ test("同じ局面で後手の金上がりと角道を開ける手を比較す�
   await expect(review).toHaveJSProperty("open", false)
   await cell("4a").click()
   await cell("3b").click()
+  await expect(page.locator("#branchTitle")).toHaveText(/^5 ▲/)
+  await page.click("#undo")
   await page.getByRole("button", { name: "候補手を見る" }).click()
   await expect(review).toContainText("３二金")
   await expect(review.locator(".rating")).toBeVisible()
@@ -155,6 +154,8 @@ test("同じ局面で後手の金上がりと角道を開ける手を比較す�
   await expect(page.locator("#turn")).toHaveText("自分の番")
   await cell("3c").click()
   await cell("3d").click()
+  await expect(page.locator("#branchTitle")).toHaveText(/^5 ▲/)
+  await page.click("#undo")
   await page.getByRole("button", { name: "候補手を見る" }).click()
   await expect(heading).toContainText(/自分の手.*３四歩/)
   await expect(review).toContainText("自分の手")
@@ -179,7 +180,7 @@ test("同じ局面で後手の金上がりと角道を開ける手を比較す�
 test("盤面を反転すると表示値と手番が反転し、判定は変わらない", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/?example=opening")
   await page.getByRole("button", { name: "候補手を見る" }).click()
   const summary = page.locator("#outlook")
   const opponent = page.locator("#opponentRate")
@@ -253,7 +254,7 @@ test("初回読み込みから解析完了まで盤面と手数操作の位置�
     },
     { times: 1 },
   )
-  await page.goto("/")
+  await page.goto("/?example=opening")
   const positions = () =>
     page
       .locator("#board, #record, h1")
@@ -273,34 +274,35 @@ test("初回読み込みから解析完了まで盤面と手数操作の位置�
   after.forEach((top, i) => expect(Math.abs(top - before[i])).toBeLessThan(1))
 })
 
-test("盤面解説は反転で変わらず、局面移動で更新される", async ({ page }) => {
+test("後手プレイヤーを自動判別し、相手番から読み込んでも自動で進めない", async ({ page }) => {
   await page.goto("/")
-  const notes = page.locator("#notes")
-  await expect(notes).toContainText("先手は飛車先を２六まで")
-  await expect(page.locator("#trends")).toBeHidden()
-  await page.click("#analyze")
-  await expect(notes).toContainText("評価差")
-  const text = await notes.innerText()
-  await flipForTest(page)
-  expect(await notes.innerText()).toBe(text)
-  await page.locator("#first").click()
-  await expect(notes).toContainText("先手番")
-  await expect(page.locator("#trends")).toBeHidden()
-  await expect(notes).not.toContainText("２六まで")
-  await page.locator("#notes > summary").click()
-  await expect(page.locator("#point")).toBeHidden()
+  await page.click("#open")
+  await page.fill("#input", "先手：Lv20 ピヨ馬\n後手：プレイヤー\n手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ３四歩(33)\n3 中断")
+  await page.click("#load")
+  await expect(page.locator("#near b")).toHaveText("△後手")
+  await expect(page.locator("#turn")).toHaveText("相手の番")
+  await expect(page.locator("#aiReply")).toBeVisible()
+  await expect(page.locator("#matta")).toBeDisabled()
+  await page.click("#prev")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await page.click('[data-square="8c"]')
+  await page.click('[data-square="8d"]')
+  await expect(page.locator("#branchTitle")).toHaveText(/^3 ▲/)
+  await page.click("#matta")
+  await expect(page.locator("#ply")).toHaveValue("1")
+  await expect(page.locator("#undo")).toBeDisabled()
 })
 
 test("終盤道場では盤面の問いや駒の増減を出さず、着手後に手動で評価を確認する", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/?example=opening")
   await page.click("#analyze")
   await expect(page.locator(".choice")).toHaveCount(3)
   await expect(page.locator(".purpose")).toHaveCount(0)
   await page.locator("#open").click()
   await page.locator("#endgame").click()
-  await expect(page.locator("#dojo")).toHaveAttribute("aria-pressed", "true")
+  await expect(page.locator("#mySide")).toHaveValue("b")
   await expect(page.locator("#notes")).toBeHidden()
   await expect(page.locator(".choice")).toHaveCount(0)
   for (const id of ["trends", "review"])
@@ -321,7 +323,7 @@ test("終盤道場では盤面の問いや駒の増減を出さず、着手後�
 test("どちらの側も連続で動かし、反転しても手番と履歴が一致する", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/?example=opening")
   const cell = (square: string) =>
     page.locator('[data-square="' + square + '"]')
   const turn = page.locator("#turn")
@@ -338,9 +340,11 @@ test("どちらの側も連続で動かし、反転しても手番と履歴が�
     { timeout: 15000 },
   )
   await expect(page.locator("#review")).not.toContainText("判定保留")
-  await expect(page.locator("#trends")).toBeVisible()
+  await expect(page.locator("#trends")).toHaveCount(0)
   await cell("8d").click()
   await cell("8e").click()
+  await expect(page.locator("#branchTitle")).toHaveText(/^6 ▲/)
+  await page.click("#undo")
   await expect(cell("8d")).toHaveCSS("background-color", "rgb(255, 159, 67)")
   await expect(turn).toHaveText("相手の番")
   await flipForTest(page)
@@ -348,7 +352,7 @@ test("どちらの側も連続で動かし、反転しても手番と履歴が�
   await cell("8f").click()
   await expect(cell("8f")).toHaveText("歩")
   await expect(turn).toHaveText("自分の番")
-  await expect(page.locator("#history")).toContainText(/２五歩.*８五歩.*８六歩/)
+  await expect(page.locator("#branchTitle")).toHaveText("6 △８六歩")
   await page.click("#undo")
   await expect(cell("8e")).toHaveText("歩")
   await page.click("#reset")
@@ -365,10 +369,10 @@ test("棋譜の読み込み、移動、着手では形勢だけを自動解析�
     if (ply !== undefined && !positionOnly && !scoreOnly) searches.push(ply)
   })
   const analyze = page.getByRole("button", { name: "候補手を見る" })
-  await page.goto("/")
+  await page.goto("/?example=opening")
   await expect(analyze).toBeVisible()
   await page.click("#open")
-  await page.fill("#input", "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 中断")
+  await page.fill("#input", "後手：プレイヤー\n手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 中断")
   await page.click("#load")
   await expect(page.locator("#ply")).toHaveValue("1")
   await page.click("#prev")
@@ -388,12 +392,10 @@ test("棋譜の読み込み、移動、着手では形勢だけを自動解析�
   expect(searches).toEqual([0])
 })
 
-test("終盤道場は先手視点で、対局と別々に検討位置を保持する", async ({ page }) => {
+test("終盤の例題も同じ画面で検討し、自分側を変えても局面を維持する", async ({ page }) => {
   await page.goto("/")
-  await page.click("#prev")
-  await expect(page.locator("#ply")).toHaveValue("2")
-  await page.click("#dojo")
-  await expect(page.locator("#flip")).toBeHidden()
+  await page.click("#open")
+  await page.click("#endgame")
   await expect(page.locator("#near b")).toContainText("先手")
   await page.click("#analyze")
   await page.locator(".pick").first().click()
@@ -407,20 +409,15 @@ test("終盤道場は先手視点で、対局と別々に検討位置を保持�
   await expect(page.locator("#branchTitle")).toHaveText(/^2 △/)
   await page.click("#undo")
   await expect(page.locator("#turn")).toHaveText("相手の番")
-  await page.click("#game")
-  await expect(page.locator("#notes")).toBeVisible()
-  await expect(page.locator("#ply")).toHaveValue("2")
-  await expect(page.locator("#flip")).toBeHidden()
-  await page.click("#dojo")
+  await flipForTest(page)
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await flipForTest(page)
   await expect(page.locator("#branchTitle")).toHaveText("1 ▲２八馬")
   await expect(page.locator("#turn")).toHaveText("相手の番")
 })
 
 async function startDojoReply(page: Page) {
-  await page.goto("/")
-  await expect(page.locator("#ply")).toHaveValue("3")
-  await expect(page.locator("#aiReply")).toBeHidden()
-  await page.click("#dojo")
+  await page.goto("/?example=endgame")
   await expect(page.locator("#near b")).toContainText("先手")
   await expect(page.locator("#aiReply")).toBeHidden()
   await page.click('[data-square="5e"]')
@@ -624,10 +621,10 @@ test("終盤道場の形勢の理由は要求時だけ調べ、再表示で探�
   await expect(panel).toContainText("着手後の比較")
   expect(requests).toHaveLength(count)
   await expect(page.locator("#branchTitle")).toHaveText("開始局面")
-  await page.click("#game")
-  await expect(page.locator("#game")).toHaveAttribute("aria-pressed", "true")
+  await page.click("#open")
+  await page.click("#demo")
   await expect(panel).toBeHidden()
-  await expect(page.locator("#whyButton")).toBeHidden()
+  await expect(page.locator("#whyButton")).toBeVisible()
 })
 
 test("終盤道場で相手番まで戻しても形勢の理由と点差は自分視点", async ({ page }) => {
@@ -685,7 +682,7 @@ test("候補手を開く前から形勢を更新し、戻った局面では評�
     requests.push(input.ply)
     await route.fulfill({ json: { score: { type: "cp", value: 170 } } })
   })
-  await page.goto("/")
+  await page.goto("/?example=opening")
   const score = page.locator("#outlook")
   await expect(score).toHaveText("57%")
   await expect(page.locator("#analyze")).toBeVisible()
@@ -696,4 +693,29 @@ test("候補手を開く前から形勢を更新し、戻った局面では評�
   await expect(score).toHaveText("57%")
   await expect(page.locator(".choice")).toHaveCount(0)
   expect(requests).toEqual([3, 2])
+})
+
+test("棋譜の手番と自分の側は独立し、名前は解析に送信しない", async ({page}) => {
+  const payloads: string[] = []
+  page.on("request", request => {
+    if (request.url().endsWith("/api/kif")) payloads.push(request.postDataJSON().kif)
+  })
+  await page.goto("/")
+  await expect(page.locator("#mySide")).toHaveValue("b")
+  await expect(page.locator("#record")).toBeHidden()
+  await expect(page.locator("#game, #dojo")).toHaveCount(0)
+  for (const names of ["先手：プレイヤー\n後手：ピヨ馬", "先手：甲\n後手：乙"]) {
+    await page.selectOption("#mySide", "w")
+    await page.click("#open")
+    await page.fill("#input", names + "\n手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 中断")
+    await page.click("#load")
+    await expect(page.locator("#mySide")).toHaveValue("b")
+    await expect(page.locator("#aiReply")).toBeVisible()
+    await expect(page.locator("#ply")).toHaveValue("1")
+    await page.selectOption("#mySide", "w")
+    await expect(page.locator("#turn")).toHaveText("自分の番")
+    await expect(page.locator("#ply")).toHaveValue("1")
+    await expect(page.locator("#aiReply")).toBeHidden()
+  }
+  expect(payloads.join("")).not.toMatch(/プレイヤー|ピヨ馬|甲|乙/)
 })

@@ -86,7 +86,7 @@ test("６一飛打と７一・８一を元の盤を変えず比較し、選び�
 })
 
 test("後手の候補を比較、失敗から再試行しても着手しない", async ({ page }) => {
-  await page.goto("/")
+  await page.goto("/?example=opening")
   await page.click("#analyze")
   await page.locator(".pick").first().click()
   await page.locator(".compareOpen").first().click()
@@ -104,5 +104,5 @@ test("後手の候補を比較、失敗から再試行しても着手しない",
   })
   await page.keyboard.press("Escape")
   await expect(page.locator("#compareDialog")).toBeHidden()
-  await expect(page.locator("#branch")).toBeHidden()
+  await expect(page.locator("#undo")).toBeDisabled()
 })
