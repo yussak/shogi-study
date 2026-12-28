@@ -56,7 +56,16 @@ test("serves the board at the root", async () => {
   const response = await app.request("/")
   expect(response.status).toBe(200)
   expect(response.headers.get("content-type")).toContain("text/html")
-  expect(await response.text()).toContain('id="board"')
+  const html = await response.text()
+  expect(html).toContain('id="board"')
+  for (const [extension, mime] of [["js", "javascript"], ["css", "text/css"]]) {
+    const asset = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)]
+      .map(match => match[1]).find(path => path.endsWith("." + extension))
+    expect(asset).toBeDefined()
+    const file = await app.request(asset!)
+    expect(file.status).toBe(200)
+    expect(file.headers.get("content-type")).toContain(mime)
+  }
 })
 
 const interrupted = [

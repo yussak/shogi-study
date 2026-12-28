@@ -1,6 +1,11 @@
 import { test, expect } from "vitest"
-import { verdict } from "./comparison.js"
-const row = (title, value, depth = 8, type = "cp") => ({
+import { verdict } from "./client/comparison.ts"
+const row = (
+  title: string,
+  value: number,
+  depth = 8,
+  type: "cp" | "mate" = "cp",
+) => ({
   title,
   reply: { depth, score: { type, value } },
 })

@@ -1,7 +1,13 @@
 import { test, expect } from "vitest"
-import { opposite, grade, outlook, assess, isMatedScore } from "./feedback.js"
-const cp = (value) => ({ type: "cp", value })
-const mate = (value) => ({ type: "mate", value })
+import {
+  opposite,
+  grade,
+  outlook,
+  assess,
+  isMatedScore,
+} from "./client/feedback.ts"
+const cp = (value: number) => ({ type: "cp", value }) as const
+const mate = (value: number | "+" | "-") => ({ type: "mate", value }) as const
 const best = { move: "7g7f", score: cp(-850), depth: 8 }
 const before = {
   candidates: [best, { move: "2g2f", score: cp(-890), depth: 8 }],

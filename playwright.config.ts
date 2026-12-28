@@ -9,7 +9,7 @@ export default defineConfig({
     viewport: { width: 390, height: 844 },
   },
   webServer: {
-    command: "node src/server.ts",
+    command: "npm start",
     env: { PORT: "3123", HOST: "127.0.0.1" },
     url: "http://127.0.0.1:3123",
   },

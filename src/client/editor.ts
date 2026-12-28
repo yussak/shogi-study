@@ -1,4 +1,9 @@
-const pieces = {
+import { $, message } from "./dom.ts"
+type Board = { cells: { code: string }[]; lastFrom?: number }
+type Names = Record<string, string>
+type Hands = Record<string, number>
+
+const pieces: Names = {
   P: "歩兵",
   L: "香車",
   N: "桂馬",
@@ -17,13 +22,13 @@ const pieces = {
 
 const ranks = "一二三四五六七八九"
 const files = "９８７６５４３２１"
-const limits = { R: 2, B: 2, G: 4, S: 4, N: 4, L: 4, P: 18, K: 2 }
+const limits: Hands = { R: 2, B: 2, G: 4, S: 4, N: 4, L: 4, P: 18, K: 2 }
 const handTypes = Object.keys(limits).filter((t) => t !== "K")
-const white = (code) => code !== "" && code === code.toLowerCase()
-const owner = (code) => (white(code) ? "後手" : "先手")
-const coord = (i) => files[i % 9] + ranks[Math.floor(i / 9)]
+const white = (code: string) => code !== "" && code === code.toLowerCase()
+const owner = (code: string) => (white(code) ? "後手" : "先手")
+const coord = (i: number) => files[i % 9] + ranks[Math.floor(i / 9)]
 
-function mustPromote(i, code) {
+function mustPromote(i: number, code: string) {
   const row = Math.floor(i / 9)
   const rank = white(code) ? 8 - row : row
   return (
@@ -31,11 +36,11 @@ function mustPromote(i, code) {
   )
 }
 
-function placedCode(i, code) {
+function placedCode(i: number, code: string) {
   return mustPromote(i, code) ? "+" + code : code
 }
 
-export function toKif(board, hands, names) {
+export function toKif(board: string[], hands: Hands, names: Names) {
   const counts = { ...limits }
   for (const king of ["K", "k"]) {
     const positions = board.flatMap((code, i) =>
@@ -46,7 +51,7 @@ export function toKif(board, hands, names) {
   const pawns = new Set()
   board.forEach((code, i) => {
     if (!code) return
-    counts[code.at(-1).toUpperCase()]--
+    counts[code.at(-1)!.toUpperCase()]--
     if (mustPromote(i, code))
       throw Error(
         coord(i) + "の駒は行き場がありません。成りと向きを確認してください。",
@@ -57,7 +62,7 @@ export function toKif(board, hands, names) {
       throw Error(owner(code) + "の" + files[i % 9] + "筋が二歩です。")
     pawns.add(key)
   })
-  function hand(w) {
+  function hand(w: boolean) {
     const list = []
     for (const t of handTypes) {
       const n = hands[w ? t.toLowerCase() : t] || 0
@@ -109,10 +114,13 @@ export function toKif(board, hands, names) {
   ].join("\n")
 }
 
-export function setupEditor(names, makeCell, start) {
-  const $ = (id) => document.getElementById(id)
+export function setupEditor(
+  names: Names,
+  makeCell: (piece: string) => HTMLButtonElement,
+  start: (kif: string) => Promise<boolean | undefined>,
+) {
   const dialog = $("scan")
-  let result, moving
+  let result: Board, moving: number | string | undefined
   for (const [id, labels] of [
     ["scanFiles", files],
     ["scanRanks", ranks],
@@ -123,15 +131,15 @@ export function setupEditor(names, makeCell, start) {
       $(id).append(label)
     }
   }
-  let hands
+  let hands: Hands
   for (const w of [false, true]) {
     const row = document.createElement("div")
     row.className = "tray"
     $(w ? "whiteHand" : "blackHand").append(row)
   }
   function drawHands() {
-    const near = $("blackHand").querySelector(".tray")
-    const far = $("whiteHand").querySelector(".tray")
+    const near = $("blackHand").querySelector(".tray")!
+    const far = $("whiteHand").querySelector(".tray")!
     near.replaceChildren()
     far.replaceChildren()
     for (const [code, amount] of Object.entries(hands)) {
@@ -143,7 +151,7 @@ export function setupEditor(names, makeCell, start) {
       button.append(face)
       if (amount > 1) {
         const count = document.createElement("small")
-        count.textContent = amount
+        count.textContent = String(amount)
         button.append(count)
       }
       button.setAttribute(
@@ -157,7 +165,7 @@ export function setupEditor(names, makeCell, start) {
         moving = code
         const chosen = (white(code) ? far : near).querySelector(
           '[data-piece="' + button.dataset.piece + '"]',
-        )
+        )!
         chosen.classList.add("chosen")
         chosen.setAttribute("aria-pressed", "true")
       }
@@ -165,13 +173,13 @@ export function setupEditor(names, makeCell, start) {
     }
   }
   $("resetBoard").onclick = startManual
-  function gridButton(i) {
-    return $("scanBoard").children[i]
+  function gridButton(i: number) {
+    return $("scanBoard").children[i] as HTMLButtonElement
   }
-  function setPiece(i, code) {
-    result.cells[i] = { index: i, code: placedCode(i, code) }
+  function setPiece(i: number, code: string) {
+    result.cells[i] = { code: placedCode(i, code) }
   }
-  function tapSquare(i) {
+  function tapSquare(i: number) {
     const cells = result.cells
     const target = cells[i].code
     if (moving === undefined) {
@@ -197,7 +205,7 @@ export function setupEditor(names, makeCell, start) {
     } else {
       const code = cells[moving].code
       if (target && white(target) !== white(code)) {
-        const type = target.at(-1).toUpperCase()
+        const type = target.at(-1)!.toUpperCase()
         if (type === "K") {
           $("scanError").textContent = "玉は駒台に移せません。"
           return
@@ -233,9 +241,9 @@ export function setupEditor(names, makeCell, start) {
     $("scanError").textContent = ""
   }
   // Older browsers lack native dialog light dismissal.
-  if (!("closedBy" in dialog)) {
+  if (!Reflect.has(dialog, "closedBy")) {
     let startedOutside = false
-    function outside(event) {
+    function outside(event: MouseEvent) {
       if (event.target !== dialog) return false
       const { left, right, top, bottom } = dialog.getBoundingClientRect()
       const { clientX: x, clientY: y } = event
@@ -259,10 +267,7 @@ export function setupEditor(names, makeCell, start) {
   dialog.oncancel = (event) => {
     if ($("scanForm").inert) event.preventDefault()
   }
-  dialog.onclose = () => {
-    result = null
-  }
-  function show(next) {
+  function show(next: Board) {
     result = next
     hands = {}
     for (const type of handTypes) {
@@ -305,7 +310,7 @@ export function setupEditor(names, makeCell, start) {
         $("scanError").textContent =
           "検討を開始できません。後手玉への王手や通信状態を確認してください。"
     } catch (error) {
-      $("scanError").textContent = error.message
+      $("scanError").textContent = message(error)
     } finally {
       $("scanForm").inert = false
       button.disabled = false

@@ -32,7 +32,9 @@ flowchart TB
 
 | 処理 | 実装 |
 | --- | --- |
-| 画面・操作 | [board.html](../src/board.html) に HTML、CSS、JavaScript をまとめている。[feedback.js](../src/feedback.js) が評価値の視点変換と着手判定を担う。 |
+| 画面・操作 | [main.ts](../src/client/main.ts) が局面移動と解析を制御し、[board.ts](../src/client/board.ts) が盤面を描画する。編集・比較・評価・形勢の理由は [client](../src/client/) 内の別モジュールに分けている。 |
+| 通信と型 | [api.ts](../src/client/api.ts) が棋譜と解析のリクエストを送り、サーバーと [contracts.ts](../src/contracts.ts) の型を共有する。 |
+| 配信 | Vite が [index.html](../src/client/index.html) と TypeScript、CSS を `dist/` にビルドし、Hono が配信する。 |
 | HTTP | [server.ts](../src/server.ts) がサーバーを起動し、[app.ts](../src/app.ts) が画面の配信と解析リクエストの受付を行う。 |
 | 将棋のルール | [kif.ts](../src/kif.ts) が tsshogi で棋譜を読み、検討手順の合法性を確認する。 |
 | 探索と検証 | [engine.ts](../src/engine.ts) がやねうら王を起動する。[analysis.ts](../src/analysis.ts) が候補手を取り出し、tsshogi で読み筋を一手ずつ再生する。 |
@@ -131,8 +133,8 @@ sequenceDiagram
 
 1. `engine.ts` は手番側の合法手数と3の小さい方を MultiPV に指定し、深さ8で探索を要求する。
 2. `analysis.ts` は各順位の読み筋が同じ深さで揃うこと、初手が重複せず第1候補が最善手と一致することを検証する。各手を再生して日本語表記に変換し、初手と応手を `explainMove` に渡す。
-3. `feedback.js` は手番側の評価値を表示用に盤面下側の視点へ変換する。着手判定では指した側の視点に揃える。候補外の手で通常の点数を比較する場合は、着手前後の探索深さの一致を確認する。
-4. `board.html` の `reviewMove` は、着手直前の本譜手数・検討手順・手番変更の有無をキーに、今回の手と直近の異なる一手を保持する。一手前の解析取得だけが失敗しても、現在の解析結果は破棄しない。
+3. `feedback.ts` は手番側の評価値を表示用に盤面下側の視点へ変換する。着手判定では指した側の視点に揃える。候補外の手で通常の点数を比較する場合は、着手前後の探索深さの一致を確認する。
+4. `main.ts` の `reviewMove` は、着手直前の本譜手数・検討手順・手番変更の有無をキーに、今回の手と直近の異なる一手を保持する。一手前の解析取得だけが失敗しても、現在の解析結果は破棄しない。
 
 ## 5. 遅延とエラーへの対応
 

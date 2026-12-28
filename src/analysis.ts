@@ -1,3 +1,4 @@
+import type { Score } from "./contracts.ts"
 import { explainMove } from "./hints.ts"
 import { Position, formatMove } from "tsshogi"
 
@@ -22,10 +23,12 @@ export function parseInfo(line: string) {
   return {
     depth: Number(d[1]),
     rank: Number(rank),
-    score: {
-      type: score[1],
-      value: raw === "+" || raw === "-" ? raw : Number(raw),
-    },
+    score: (score[1] === "cp"
+      ? { type: "cp", value: Number(raw) }
+      : {
+          type: "mate",
+          value: raw === "+" || raw === "-" ? raw : Number(raw),
+        }) satisfies Score,
     pv: moves[1].trim().split(/\s+/),
   }
 }

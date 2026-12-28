@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
-import { outlook } from "../src/feedback.js"
+import { outlook } from "../src/client/feedback.ts"
 
 const rate = (value: number) => outlook({ type: "cp", value }).width + "%"
 
