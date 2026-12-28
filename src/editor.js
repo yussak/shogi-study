@@ -35,7 +35,7 @@ function placedCode(i, code) {
   return mustPromote(i, code) ? "+" + code : code
 }
 
-export function toKif(board, hands, side, names) {
+export function toKif(board, hands, names) {
   const counts = { ...limits }
   for (const king of ["K", "k"]) {
     const positions = board.flatMap((code, i) =>
@@ -104,7 +104,7 @@ export function toKif(board, hands, side, names) {
     ...rows,
     border,
     "先手の持駒：" + bottom,
-    side + "番",
+    "先手番",
     "手数----指手---------消費時間--",
   ].join("\n")
 }
@@ -269,7 +269,6 @@ export function setupEditor(names, makeCell, start) {
       hands[type] = hands[type.toLowerCase()] = 0
     }
     $("startScan").disabled = false
-    $("scanSide").value = "先手"
     paint()
   }
   function startManual() {
@@ -296,7 +295,6 @@ export function setupEditor(names, makeCell, start) {
       const kif = toKif(
         result.cells.map((c) => c.code),
         hands,
-        $("scanSide").value,
         names,
       )
       button.disabled = true
@@ -305,7 +303,7 @@ export function setupEditor(names, makeCell, start) {
         dialog.close()
       } else
         $("scanError").textContent =
-          "検討を開始できません。玉への王手、手番、通信状態を確認してください。"
+          "検討を開始できません。後手玉への王手や通信状態を確認してください。"
     } catch (error) {
       $("scanError").textContent = error.message
     } finally {

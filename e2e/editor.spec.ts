@@ -10,7 +10,7 @@ test("初期配置、キャンセルとモード切替", async ({ page }) => {
   await expect(page.locator('[data-square="5e"]')).toHaveText("馬")
 })
 
-test("手動配置は初期の40枚だけを使い、後手番では応手を待つ", async ({
+test("手動配置は初期の40枚だけを使い、必ず先手番で開始する", async ({
   page,
 }) => {
   await page.goto("/?mode=dojo")
@@ -19,10 +19,13 @@ test("手動配置は初期の40枚だけを使い、後手番では応手を待
   await cells.nth(40).click()
   await expect(cells.nth(40)).toBeEmpty()
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
-  await page.selectOption("#scanSide", "後手")
+  await expect(page.locator("#scan select")).toHaveCount(0)
+  await cells.nth(20).click()
+  await cells.nth(29).click()
   await page.click("#startScan")
-  await expect(page.locator("#turn")).toHaveText("相手の番")
-  await expect(page.locator("#aiReply")).toBeEnabled()
+  await expect(page.locator('[data-square="7d"]')).toHaveText("歩")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await expect(page.locator("#aiReply")).toBeHidden()
   await expect(page.locator("#matta")).toBeDisabled()
 })
 
@@ -132,12 +135,10 @@ test("両側の駒取り、成駒の取り戻し、駒台からの配置と初�
   await expect(cells.nth(20)).toHaveCSS("background-color", "rgb(255, 159, 67)")
   await expect(far).toHaveText("飛")
   await expect(cells.nth(70)).toHaveAttribute("aria-label", "２八後手歩兵")
-  await page.selectOption("#scanSide", "後手")
   await far.locator("button").click()
   await page.click("#resetBoard")
   await expect(far).toBeEmpty()
   await expect(near).toBeEmpty()
-  await expect(page.locator("#scanSide")).toHaveValue("先手")
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
   await expect(cells.nth(70)).toHaveAttribute("aria-label", "２八先手飛車")
   await expect(
@@ -301,14 +302,12 @@ test.describe("盤面編集の外側タップ", () => {
     await cells.nth(54).tap()
     await cells.nth(18).tap()
     await expect(page.locator("#blackHand .tray")).toHaveText("歩")
-    await page.selectOption("#scanSide", "後手")
     await page.touchscreen.tap(180, 45)
     await expect(dialog).toBeHidden()
     expect(await study.allTextContents()).toEqual(before)
     await page.tap("#scanOpen")
     await expect(cells.nth(54)).toHaveText("歩")
     await expect(page.locator("#blackHand .tray")).toBeEmpty()
-    await expect(page.locator("#scanSide")).toHaveValue("先手")
     await page.keyboard.press("Escape")
     await expect(dialog).toBeHidden()
   })

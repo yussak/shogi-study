@@ -830,7 +830,7 @@
       overscroll-behavior: contain;
     }
     #scan strong {display:block; font-size:19px; letter-spacing:0}
-    #scan button:not(.cell, [data-piece]), #scanSide {padding:7px; min-height:40px}
+    #scan button:not(.cell, [data-piece]) {padding:7px; min-height:40px}
     #scan {background:#f6f5ef; padding:12px}
     @media (max-width:360px) {
       #scan .row {gap:4px; font-size:13px}
@@ -995,7 +995,6 @@
       </div>
       <div id="scanError" role="alert"></div>
       <div class="row" id="scanActions">
-        <label>手番 <select id="scanSide"><option>先手</option><option>後手</option></select></label>
         <button class="primary" id="startScan">この局面で検討</button>
       </div>
     </div>
