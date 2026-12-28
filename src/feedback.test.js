@@ -65,3 +65,13 @@ test("手番側の負の詰み評価と、詰ませる側や通常の劣勢を�
   expect(isMatedScore(cp(-3000))).toBe(false)
   expect(isMatedScore(undefined)).toBe(false)
 })
+
+test("推定勝率は視点を反転しても合計100％で、詰みだけが両端になる", () => {
+  expect(outlook(cp(0)).width).toBe(50)
+  expect(outlook(cp(600)).width).toBe(73)
+  expect(outlook(cp(-600)).width).toBe(27)
+  expect(outlook(cp(9999)).width).toBe(99)
+  expect(outlook(cp(-9999)).width).toBe(1)
+  expect(outlook(mate("+")).width).toBe(100)
+  expect(outlook(mate("-")).width).toBe(0)
+})

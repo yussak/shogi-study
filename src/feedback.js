@@ -41,11 +41,9 @@ export function outlook(score) {
           : n > 0
             ? "大きく優勢"
             : "大きく劣勢"
-  // Bounded visual scale only. This is not a win probability.
-  return {
-    label,
-    width: 50 + (46 * n) / (Math.abs(n) + 500),
-  }
+  // Logistic estimate. Reserve 0% and 100% for mate.
+  const lower = Math.max(1, Math.round(100 / (1 + Math.exp(magnitude / 600))))
+  return { label, width: n < 0 ? lower : 100 - lower }
 }
 
 // Both scores must use the mover's perspective.
