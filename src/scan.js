@@ -129,31 +129,60 @@ export function setupScan(names, makeCell, start) {
   for (const w of [false, true]) {
     const row = document.createElement("div")
     row.className = "tray"
+    $(w ? "whiteHand" : "blackHand").append(row)
     for (const t of handTypes) {
       const label = document.createElement("label")
-      label.dataset.piece = t
-      const face = document.createElement("span")
-      face.textContent = names[t]
-      const count = document.createElement("small")
-      label.append(face, count)
+      label.textContent = names[t]
+      const code = w ? t.toLowerCase() : t
       const input = document.createElement("select")
-      input.setAttribute(
-        "aria-label",
-        (w ? "後手" : "先手") + "の持ち駒 " + names[t],
-      )
+      input.setAttribute("aria-label", owner(code) + "の持ち駒 " + names[t])
       for (let n = 0; n <= limits[t]; n++)
         input.add(new Option(String(n), String(n)))
-      input.onchange = () => {
-        count.textContent = input.value
-        count.hidden = input.value === "0"
-        face.style.opacity = count.hidden ? ".42" : "1"
-      }
-      hands.set(w ? t.toLowerCase() : t, input)
+      hands.set(code, input)
       label.append(input)
-      row.append(label)
+      $(w ? "whiteCounts" : "blackCounts").append(label)
     }
-    $(w ? "whiteHand" : "blackHand").append(row)
   }
+  function drawHands() {
+    const near = $("blackHand").querySelector(".tray")
+    const far = $("whiteHand").querySelector(".tray")
+    near.replaceChildren()
+    far.replaceChildren()
+    for (const [code, input] of hands) {
+      if (!Number(input.value)) continue
+      const button = document.createElement("button")
+      button.dataset.piece = code.toUpperCase()
+      const face = document.createElement("span")
+      face.textContent = names[button.dataset.piece]
+      button.append(face)
+      if (Number(input.value) > 1) {
+        const count = document.createElement("small")
+        count.textContent = input.value
+        button.append(count)
+      }
+      button.setAttribute(
+        "aria-label",
+        owner(code) + "の持ち駒の" + face.textContent + input.value + "枚",
+      )
+      button.onclick = () => {
+        const cancel = moving === code
+        paint()
+        if (cancel) return
+        moving = code
+        const chosen = (white(code) ? far : near).querySelector(
+          '[data-piece="' + button.dataset.piece + '"]',
+        )
+        chosen.classList.add("chosen")
+        chosen.setAttribute("aria-pressed", "true")
+      }
+      ;(white(code) ? far : near).append(button)
+    }
+  }
+  $("editHands").onclick = () => $("handPicker").showModal()
+  $("doneHands").onclick = () => $("handPicker").close()
+  $("handPicker").onclose = () => paint()
+  $("resetBoard").onclick = startManual
+  $("editSquare").onclick = () => edit(moving)
   function showKings() {
     const box = $("kingHints")
     box.replaceChildren()
@@ -213,29 +242,55 @@ export function setupScan(names, makeCell, start) {
         crop.height,
       )
   }
-  function tapManual(i) {
+  function setPiece(i, code) {
+    // Moving a piece is not a correction to the glyph in the original image.
+    result.cells[i] = { index: i, code }
+  }
+  function tapSquare(i) {
     const cells = result.cells
+    const target = cells[i].code
     if (moving === undefined) {
-      if (!cells[i].code) return edit(i)
+      if (!target) return edit(i)
       moving = i
       gridButton(i).classList.add("chosen")
       gridButton(i).setAttribute("aria-pressed", "true")
+      $("editSquare").disabled = false
       return
     }
-    const from = moving
-    if (from === i) {
-      paint()
-      return edit(i)
+    if (moving === i) return paint()
+    if (typeof moving === "string") {
+      if (target) return
+      const hand = hands.get(moving)
+      hand.value = String(Number(hand.value) - 1)
+      setPiece(i, moving)
+    } else {
+      const code = cells[moving].code
+      if (target && white(target) !== white(code)) {
+        const type = target.at(-1).toUpperCase()
+        if (type === "K") {
+          $("scanError").textContent = "玉は駒台に移せません。"
+          return
+        }
+        const hand = hands.get(white(code) ? type.toLowerCase() : type)
+        if (Number(hand.value) >= limits[type]) {
+          $("scanError").textContent = names[type] + "の持ち駒が上限です。"
+          return
+        }
+        hand.value = String(Number(hand.value) + 1)
+        setPiece(moving, "")
+      } else {
+        setPiece(moving, target)
+      }
+      setPiece(i, code)
     }
-    const code = cells[from].code
-    cells[from].code = cells[i].code
-    cells[i].code = code
     paint()
     gridButton(i).focus({ preventScroll: true })
   }
 
   function paint() {
     moving = undefined
+    $("editSquare").disabled = true
+    drawHands()
     const grid = $("scanBoard")
     grid.replaceChildren()
     let count = 0
@@ -248,7 +303,7 @@ export function setupScan(names, makeCell, start) {
           (code ? owner(code) + pieces[code.toUpperCase()] : "空欄") +
           (unsure ? " 要確認" : ""),
       )
-      button.onclick = () => (result.source ? edit(i) : tapManual(i))
+      button.onclick = () => tapSquare(i)
       grid.append(button)
       if (unsure) count++
     })
@@ -334,13 +389,13 @@ export function setupScan(names, makeCell, start) {
     result = next
     $("startScan").disabled = false
     $("scanStatus").textContent = ""
+    $("scanFile").value = ""
     $("original").replaceChildren()
     $("originalDetails").open = false
     $("originalDetails").hidden = !next.source
     if (next.source) $("original").append(next.source)
     for (const input of hands.values()) {
       input.value = "0"
-      input.onchange()
     }
     $("scanSide").value = "先手"
     paint()
@@ -400,7 +455,10 @@ export function setupScan(names, makeCell, start) {
         names,
       )
       button.disabled = true
-      $("cancelScan").disabled = $("scanFile").disabled = true
+      $("scanForm").inert =
+        $("cancelScan").disabled =
+        $("scanFile").disabled =
+          true
       if (await start(kif)) {
         rememberCorrections(result.cells)
         dialog.close()
@@ -412,7 +470,10 @@ export function setupScan(names, makeCell, start) {
       if (error.message.includes("の玉") && $("kingHints").childElementCount)
         $("kingHints").scrollIntoView({ block: "center" })
     } finally {
-      $("cancelScan").disabled = $("scanFile").disabled = false
+      $("scanForm").inert =
+        $("cancelScan").disabled =
+        $("scanFile").disabled =
+          false
       button.disabled = false
     }
   }

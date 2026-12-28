@@ -830,7 +830,7 @@
     }
     #scan strong, #piecePicker strong {display:block; font-size:19px; letter-spacing:0}
     #scan p {margin:10px 0}
-    #scan button:not(.cell), #piecePicker button:not(.cell), #scanSide {padding:7px; min-height:40px}
+    #scan button:not(.cell, [data-piece]), #piecePicker button:not(.cell), #scanSide {padding:7px; min-height:40px}
     #scan {background:#f6f5ef; padding:12px}
     #scan .fileButton {flex:none; padding:8px 10px}
     @media (max-width:360px) {
@@ -857,10 +857,12 @@
       content:""; position:absolute; top:1px; right:1px;
       width:6px; height:6px; border-radius:50%; background:#dd6200;
     }
-    .handEditor .tray {gap:2px}
-    .handEditor .tray [data-piece] {flex:1; max-width:42px}
-    .handEditor label:has(select:focus-visible) {outline:2px solid #155146}
-    .handEditor select {position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer}
+    #editTools {display:flex;gap:5px;margin:8px 0}
+    #scan #editTools button {flex:auto;padding-inline:3px;font-size:13px}
+    #handPicker {width:min(96vw,440px);padding:14px}
+    #handPicker strong {display:block;font-size:18px}
+    .handCounts {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin:5px 0 12px}
+    .handCounts select {display:block;width:100%;padding:5px 0;font-size:16px;text-align:center}
     #startScan {flex:1}
     #scanActions {margin-top:10px}
     .pieceChoices {display:grid; grid-template-columns:repeat(7,1fr); margin:6px 0 12px; background:#edca92; container-type:inline-size}
@@ -991,12 +993,22 @@
         <div id="scanRanks" class="board-ranks"></div>
       </div>
       <div id="blackHand" class="hand handEditor"><b>▲先手</b></div>
+      <div id="editTools">
+        <button id="editSquare" disabled>駒の編集</button>
+        <button id="editHands">持ち駒</button>
+        <button id="resetBoard">初期配置に戻る</button>
+      </div>
       <div id="scanError" role="alert"></div>
       <div class="row" id="scanActions">
         <label>手番 <select id="scanSide"><option>先手</option><option>後手</option></select></label>
         <button class="primary" id="startScan">この局面で検討</button>
       </div>
     </div>
+  </dialog>
+  <dialog id="handPicker" aria-labelledby="handHeading">
+    <div class="row"><strong id="handHeading">持ち駒</strong><button id="doneHands" class="primary">完了</button></div>
+    <b>先手（自分）</b><div id="blackCounts" class="handCounts"></div>
+    <b>後手（相手）</b><div id="whiteCounts" class="handCounts"></div>
   </dialog>
   <dialog id="piecePicker" aria-labelledby="squareName">
     <div class="row"><strong id="squareName"></strong><canvas width="88" height="96" id="sample"></canvas></div>
