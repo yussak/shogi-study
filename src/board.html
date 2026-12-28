@@ -450,7 +450,9 @@
       margin-bottom: 16px;
       font-variant-numeric: tabular-nums;
     }
-    #balance.pending,
+    #balance.failed .bar, #balance.pending .bar { background: #ddd; }
+    #balance.failed #fill, #balance.pending #fill { visibility: hidden; }
+    #balance.pending b::before { content: "—"; }
     #turn:empty {
       visibility: hidden;
     }
@@ -931,7 +933,7 @@
           </aside>
 
           <div class="row">
-            <h1>候補手</h1>
+            <h1>形勢</h1>
             <b id="turn" aria-live="polite"></b>
           </div>
         </div>
@@ -1265,7 +1267,7 @@
           )
     }
 
-    let latest, reviewState
+    let latest, reviewState, balanceTimer
     function hideMateForecast(score) {
       return mode === "dojo" && score?.type === "mate"
     }
@@ -1273,11 +1275,19 @@
       return hideMateForecast(score) ? "" : scoreText(displayScore(score, myTurn()))
     }
     function renderBalance() {
-      const score = latest?.candidates[0]?.score
+      const score = latest?.score ?? latest?.candidates?.[0]?.score
       const mate = latest?.terminal === "mate"
-      const show = mate || (score && !hideMateForecast(score))
+      const show = mate || score
+      $("balance").classList.remove("failed")
       $("balance").classList.toggle("pending", !show)
-      if (!show) return
+      if (!show) {
+        $("outlook").textContent = $("opponentRate").textContent = ""
+        $("balance").removeAttribute("aria-label")
+        $("balance").removeAttribute("title")
+        $("nearRate").setAttribute("aria-current", String(myTurn()))
+        $("farRate").setAttribute("aria-current", String(!myTurn()))
+        return
+      }
       const nearTurn = myTurn()
       const view = mate
         ? {
@@ -1292,7 +1302,7 @@
       $("fill").style.width = near
       $("nearRate").setAttribute("aria-current", String(!mate && nearTurn))
       $("farRate").setAttribute("aria-current", String(!mate && !nearTurn))
-      const label = "推定勝率 自分 " + near + "、相手 " + far + "（" + view.label + "）"
+      const label = "推定勝率 自分 " + near + "、相手 " + far + (hideMateForecast(score) ? "" : "（" + view.label + "）")
       $("balance").setAttribute("aria-label", label)
       $("balance").title = label
     }
@@ -1434,9 +1444,10 @@
       add(details, "small", "駒の合計は持ち駒を含み、歩1・香3・桂4・銀5・金6・角8・飛10で換算。成駒は元の駒で数えます。形勢の点数とは別の目安です。")
     }
 
-    function setupEvidence(n, moves, token, root) {
-      if (mode !== "dojo" || root.candidates[0]?.score.type !== "cp") return
+    function setupEvidence(n, moves, token, fullAnalysis) {
+      if (mode !== "dojo") return
       whyButton.hidden = false
+      whyButton.disabled = true
       let pending
       whyButton.onclick = async () => {
         const opening = whyPanel.hidden
@@ -1446,6 +1457,8 @@
         if (!opening) return
         whyPanel.textContent = "相手の狙いと応手を解析中…"
         try {
+          const root = await fullAnalysis()
+          if (token !== version || whyButton.disabled) return
           pending ??= root.evidence || investigate(n, moves, token, root)
           const result = await pending
           if (token !== version) return
@@ -1479,11 +1492,21 @@
     function analysisKey(n, moves, otherTurn = false) {
       return [n, ...moves, otherTurn].join("/")
     }
+    // The engine accepts one search at a time. Drop queued work after navigation.
+    let engineReady = Promise.resolve()
+    function searchPosition(n, token, options) {
+      const request = engineReady.then(() => {
+        if (token === version) return api(kif, n, token, options)
+      })
+      engineReady = request.then(() => {}, () => {})
+      return request
+    }
     async function analysis(n, moves, token, otherTurn = false) {
       const key = analysisKey(n, moves, otherTurn)
       if (analyses.has(key)) return analyses.get(key)
-      const data = await api(kif, n, token, { variation: moves, otherTurn })
+      const data = await searchPosition(n, token, { variation: moves, otherTurn })
       if (token !== version) return
+      analyses.delete("score/" + key)
       analyses.set(key, data)
       if (analyses.size > 100) analyses.delete(analyses.keys().next().value)
       return data
@@ -1635,6 +1658,7 @@
     async function requestReply(n, moves, token) {
       if (token !== version || reply.disabled) return
       $("replyError").textContent = ""
+      clearTimeout(balanceTimer)
       setReplyPending(true)
       try {
         const data = await analysis(n, moves, token)
@@ -1652,6 +1676,7 @@
       }
     }
     async function go(n, moves = [], { expandMove, afterMove = false } = {}) {
+      clearTimeout(balanceTimer)
       const token = ++version
       source = ""
       legal = []
@@ -1661,7 +1686,7 @@
       whyButton.setAttribute("aria-expanded", "false")
       whyButton.textContent = "形勢の理由を見る"
       whyPanel.replaceChildren()
-      $("balance").classList.add("pending")
+      renderBalance()
       $("review").hidden = true
       $("notes").hidden = true
       reply.hidden = true
@@ -1679,6 +1704,7 @@
         if (token !== version) return
         if (mode === "game") renderNotes(position.notes)
         current = position.sfen
+        renderBalance()
         legal = position.legal
         variation = moves
         ply = n
@@ -1709,7 +1735,49 @@
         button.id = "analyze"
         button.className = "primary"
         button.textContent = "候補手を見る"
-        button.onclick = () => showCandidates(n, moves, position, token, expandMove)
+        // A quick score must never replace a full search or populate the move list.
+        let full
+        function updateBalance(data) {
+          latest = data
+          renderBalance()
+          const score = data.score ?? data.candidates?.[0]?.score
+          whyButton.disabled = score?.type !== "cp"
+          if (whyButton.disabled) whyPanel.hidden = true
+        }
+        function fullAnalysis() {
+          clearTimeout(balanceTimer)
+          full ??= analysis(n, moves, token).then(data => {
+            if (token === version) updateBalance(data)
+            return data
+          }).catch(error => {
+            full = undefined
+            throw error
+          })
+          return full
+        }
+        setupEvidence(n, moves, token, fullAnalysis)
+        const key = analysisKey(n, moves)
+        const scoreKey = "score/" + key
+        const cached = analyses.get(key) ?? analyses.get(scoreKey)
+        if (cached) updateBalance(cached)
+        else if (!(afterMove && !reply.hidden)) {
+          balanceTimer = setTimeout(async () => {
+            try {
+              const result = await searchPosition(n, token, { variation: moves, scoreOnly: true })
+              if (token !== version || full) return
+              analyses.set(scoreKey, result)
+              if (analyses.size > 100) analyses.delete(analyses.keys().next().value)
+              updateBalance(result)
+            } catch {
+              if (token === version && !full) {
+                $("balance").classList.remove("pending")
+                $("outlook").textContent = "取得失敗"
+                $("balance").classList.add("failed")
+              }
+            }
+          }, 300)
+        }
+        button.onclick = () => showCandidates(n, moves, position, token, expandMove, fullAnalysis)
         $("list").replaceChildren(button)
         if (afterMove && !reply.hidden) void requestReply(n, moves, token)
       } catch (e) {
@@ -1721,20 +1789,17 @@
         $("list").replaceChildren(e.message + " ", retry)
       }
     }
-    async function showCandidates(n, moves, position, token, expandMove) {
+    async function showCandidates(n, moves, position, token, expandMove, fullAnalysis) {
       reply.disabled = true
       $("replyError").textContent = ""
       $("list").textContent = "解析中…"
       try {
-        const data = await analysis(n, moves, token)
+        const data = await fullAnalysis()
         if (token !== version) return
-        latest = data
         if (mode === "game") {
           $("trends").textContent = data.trends.join(" ")
           $("trends").hidden = !data.trends.length
         }
-        renderBalance()
-        setupEvidence(n, moves, token, data)
         const lineOnly = mode === "dojo" && isMatedScore(data.candidates[0]?.score)
         if (!lineOnly) void reviewMove(n, moves, position, data, token)
         if (data.terminal) {
@@ -1818,7 +1883,7 @@
         if (token === version) {
           const retry = document.createElement("button")
           retry.textContent = "候補手を見る"
-          retry.onclick = () => showCandidates(n, moves, position, token, expandMove)
+          retry.onclick = () => showCandidates(n, moves, position, token, expandMove, fullAnalysis)
           $("list").replaceChildren(e.message + " ", retry)
         }
       } finally {

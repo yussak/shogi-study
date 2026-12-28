@@ -30,7 +30,7 @@ test("６一飛打と７一・８一を元の盤を変えず比較し、選び�
   // Pin only the candidate list. The actual replies are searched by the engine.
   await page.route("**/api/kif", async (route) => {
     const req = route.request().postDataJSON()
-    if (req.compareLines || req.positionOnly) return route.continue()
+    if (req.compareLines || req.scoreOnly || req.positionOnly) return route.continue()
     searches.push(req.variation)
     if (req.variation.length) return route.continue()
     const candidates = [

@@ -299,7 +299,7 @@ test("終盤道場では盤面の問いや駒の増減を出さず、着手後�
   await expect(page.locator("#dojo")).toHaveAttribute("aria-pressed", "true")
   await expect(page.locator("#notes")).toBeHidden()
   await expect(page.locator(".choice")).toHaveCount(0)
-  for (const id of ["balance", "trends", "review"])
+  for (const id of ["trends", "review"])
     await expect(page.locator("#" + id)).toBeHidden()
   await page.getByRole("button", { name: "５五馬", exact: true }).click()
   await page.getByRole("button", { name: "２八龍", exact: true }).click()
@@ -353,12 +353,12 @@ test("どちらの側も連続で動かし、反転しても手番と履歴が�
   await expect(page.locator("#ply")).toHaveValue("3")
 })
 
-test("棋譜の読み込み、移動、着手では探索せず、ボタンを押した局面だけ表示する", async ({ page }) => {
+test("棋譜の読み込み、移動、着手では形勢だけを自動解析し、候補手は手動で表示する", async ({ page }) => {
   const searches: number[] = []
   page.on("request", (request) => {
     if (!request.url().endsWith("/api/kif")) return
-    const { ply, positionOnly } = request.postDataJSON()
-    if (ply !== undefined && !positionOnly) searches.push(ply)
+    const { ply, positionOnly, scoreOnly } = request.postDataJSON()
+    if (ply !== undefined && !positionOnly && !scoreOnly) searches.push(ply)
   })
   const analyze = page.getByRole("button", { name: "候補手を見る" })
   await page.goto("/")
@@ -376,7 +376,7 @@ test("棋譜の読み込み、移動、着手では探索せず、ボタンを�
   await expect(page.locator(".choice")).toHaveCount(3)
   await page.locator(".play").first().click()
   await expect(analyze).toBeVisible()
-  await expect(page.locator("#balance")).toBeHidden()
+  await expect(page.locator("#balance")).toBeVisible()
   await expect(page.locator("#review")).toBeHidden()
   await page.click("#undo")
   await expect(analyze).toBeVisible()
@@ -433,13 +433,13 @@ test("先手着手で自動応手し、一手戻ると手動でAIに任せられ
   await expect(page.locator("#aiReply")).toBeHidden()
   await expect(page.locator(".pick")).toHaveCount(0)
   await expect(page.locator("#review")).toBeHidden()
-  await expect(page.locator("#balance")).toBeHidden()
+  await expect(page.locator("#balance")).toBeVisible()
   await page.click("#undo")
   await expect(page.locator("#branchTitle")).toHaveText("1 ▲４四馬")
   await page.click("#analyze")
   await expect(page.locator(".pick").first()).toHaveAttribute("data-move", "S*9h")
   await expect(page.locator("#turn")).toHaveText("相手の番")
-  await expect(page.locator("#balance")).toBeHidden()
+  await expect(page.locator("#balance")).toBeVisible()
   await expect(page.locator(".pick b").first()).toBeHidden()
   await page.locator(".pick").first().click()
   await expect(page.locator(".pv").first()).toContainText("９八銀")
@@ -476,7 +476,7 @@ test("自動応手中は手番欄だけに進行を表示し、候補手ボタ�
   let resume!: () => void
   const pending = new Promise<void>(resolve => { resume = resolve })
   await page.route("**/api/kif", async route => {
-    if (route.request().postDataJSON().positionOnly) return route.continue()
+    if (route.request().postDataJSON().scoreOnly || route.request().postDataJSON().positionOnly) return route.continue()
     await pending
     await route.fulfill({ json: { candidates: [{ move: "S*9h" }] } })
   })
@@ -541,7 +541,7 @@ test(`AI応手の失敗後に再試行でき、${button}後の応答は捨てる
   const pending = new Promise<void>((resolve) => { resume = resolve })
   await page.route("**/api/kif", async (route) => {
     const input = route.request().postDataJSON()
-    if (input.positionOnly || input.ply === undefined) return route.continue()
+    if (input.scoreOnly || input.positionOnly || input.ply === undefined) return route.continue()
     if (++attempts === 1)
       return route.fulfill({ status: 500, json: { error: "解析失敗" } })
     await pending
@@ -595,9 +595,9 @@ test("終盤道場の形勢の理由は要求時だけ調べ、再表示で探�
     if (request.url().endsWith("/api/kif")) requests.push(request.postDataJSON())
   })
   await page.goto("/?mode=dojo")
-  await expect(page.locator("#whyButton")).toBeHidden()
-  await page.click("#analyze")
-  await expect(page.locator("#whyButton")).toBeVisible()
+  await expect(page.locator("#whyButton")).toBeEnabled({timeout: 15000})
+  await expect(page.locator("#outlook")).toHaveText(/^\d+%$/)
+  await expect(page.locator(".choice")).toHaveCount(0)
   expect(requests.some(x => x.outlookMoves || x.otherTurn)).toBe(false)
   await page.click("#whyButton")
   const panel = page.locator("#whyPanel")
@@ -662,7 +662,7 @@ test("終盤道場で相手番まで戻しても形勢の理由と点差は自�
 test("後手のAIが盤上の駒を動かしたら移動元だけがオレンジになる", async ({ page }) => {
   await page.goto("/?mode=dojo")
   await page.route("**/api/kif", async route => {
-    if (route.request().postDataJSON().positionOnly) return route.continue()
+    if (route.request().postDataJSON().scoreOnly || route.request().postDataJSON().positionOnly) return route.continue()
     await route.fulfill({ json: { candidates: [{ move: "8g8h+" }] } })
   })
   await page.click('[data-square="5e"]')
@@ -672,4 +672,25 @@ test("後手のAIが盤上の駒を動かしたら移動元だけがオレンジ
   await expect(origin).toHaveCSS("background-color", "rgb(255, 159, 67)")
   await page.click("#undo")
   await expect(origin).toHaveAttribute("data-square", "5e")
+})
+
+test("候補手を開く前から形勢を更新し、戻った局面では評価値を再利用する", async ({ page }) => {
+  const requests: number[] = []
+  await page.route("**/api/kif", async route => {
+    const input = route.request().postDataJSON()
+    if (!input.scoreOnly) return route.continue()
+    requests.push(input.ply)
+    await route.fulfill({ json: { score: { type: "cp", value: 170 } } })
+  })
+  await page.goto("/")
+  const score = page.locator("#outlook")
+  await expect(score).toHaveText("57%")
+  await expect(page.locator("#analyze")).toBeVisible()
+  await expect(page.locator(".choice")).toHaveCount(0)
+  await page.click("#prev")
+  await expect(score).toHaveText("43%")
+  await page.click("#next")
+  await expect(score).toHaveText("57%")
+  await expect(page.locator(".choice")).toHaveCount(0)
+  expect(requests).toEqual([3, 2])
 })

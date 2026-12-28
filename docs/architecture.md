@@ -58,6 +58,12 @@ sequenceDiagram
     A->>S: 指定局面の復元と合法手の列挙
     A-->>B: 局面、合法手、盤面解説、直前の手の解説
     B->>B: 盤面と持ち駒を表示
+    opt 未解析の局面で操作が300ミリ秒止まり、自動応手がない
+        B->>A: 現在の局面、scoreOnly=true
+        A->>Y: MultiPV 1で探索
+        A-->>B: 評価値または終局情報
+        B->>B: 形勢バーを更新
+    end
     B->>B: 「候補手を見る」を押す
     B->>A: 棋譜、手数、検討手順
     A->>S: 同じ局面を再構築
@@ -78,12 +84,13 @@ sequenceDiagram
 
 ### POST /api/kif
 
-`ply` の有無と `positionOnly` の値で処理を分ける。固定局面の動作確認には別の `GET /api/analysis` を使う。
+`ply` の有無と `positionOnly`、`scoreOnly` の値で処理を分ける。固定局面の動作確認には別の `GET /api/analysis` を使う。
 
 | 操作 | リクエストの主な項目 | レスポンスの主な項目 |
 | --- | --- | --- |
 | 棋譜を開く | `kif` | `frames`（各局面の `sfen`、表示用の `label`、指し手 `move`）と `result` |
 | 局面を表示 | `kif`、`ply`、`variation`、`positionOnly: true` | `sfen`、検討手順の `labels`、選べる手 `legal`、直前の手の説明 `lastReason`、盤面解説 `notes` |
+| 形勢の自動更新 | `kif`、`ply`、`variation`、`scoreOnly: true` | `score` または `terminal`。候補手や読み筋は返さない。 |
 | 手動解析・着手前の解析 | `kif`、`ply`、`variation`、`otherTurn` | 候補 `candidates`、傾向 `trends`。合法手がない場合は候補が空で、`terminal` が `mate` または `noMoves` になる |
 
 ### ブラウザが持つ状態

@@ -13,9 +13,10 @@ export async function analyze(
   start = sfen,
   moves: string[] = [],
   current = start,
+  scoreOnly = false,
 ) {
   const position = Position.newBySFEN(current)!
-  const limit = legalMoves(position, count).length
+  const limit = legalMoves(position, scoreOnly ? 1 : count).length
   if (limit === 0)
     return {
       sfen: current,

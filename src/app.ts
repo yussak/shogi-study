@@ -33,9 +33,9 @@ app.use(
   }),
 )
 let busy = false
-function run(start?: string, moves?: string[], current?: string) {
+function run(start?: string, moves?: string[], current?: string, scoreOnly = false) {
   busy = true
-  return analyze(start, moves, current).finally(() => {
+  return analyze(start, moves, current, scoreOnly).finally(() => {
     busy = false
   })
 }
@@ -56,6 +56,7 @@ app.post("/api/kif", async (c) => {
       outlookMoves?: unknown
       outlookLine?: unknown
       positionOnly?: boolean
+      scoreOnly?: boolean
       otherTurn?: boolean
     }>()
     .catch(() => null)
@@ -134,8 +135,9 @@ app.post("/api/kif", async (c) => {
     })
   }
   if (busy) return c.json(waitMessage, 429)
+  const scoreOnly = input.scoreOnly === true
   const data = branch.engineStart
-    ? await run(branch.engineStart, branch.engineMoves, branch.sfen)
+    ? await run(branch.engineStart, branch.engineMoves, branch.sfen, scoreOnly)
     : await run(
         game.frames[0].sfen,
         game.frames
@@ -143,7 +145,9 @@ app.post("/api/kif", async (c) => {
           .map((f) => f.move)
           .concat(branch.history),
         branch.sfen,
+        scoreOnly,
       )
+  if (scoreOnly) return c.json({ score: data.candidates[0]?.score, terminal: "terminal" in data ? data.terminal : undefined })
   return c.json({ ...data, trends: trends(branch.position, data.candidates) })
 })
 app.onError((error, c) => {
