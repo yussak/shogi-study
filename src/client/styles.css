@@ -791,8 +791,7 @@ textarea {
 #startScan {flex:1}
 #scanActions {margin-top:10px}
 @media(max-width:480px){
-  header:has(#scanOpen:not([hidden])) #open {font-size:0}
-  header:has(#scanOpen:not([hidden])) #open::after {content:"棋譜"; font-size:13px}
+  header #open span { display: none; }
 }
 .compareOpen {width:100%;color:#155146;font-weight:bold;padding:7px}
 #compareDialog {width:min(96vw,490px);max-height:95dvh;padding:12px;background:#f6f5ef;overscroll-behavior:contain}
