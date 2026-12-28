@@ -1314,7 +1314,9 @@
         .forEach((card, index) => {
           const c = latest.candidates[index]
           const points = card.querySelector(".pick b")
-          points.textContent = visibleScore(c.score)
+          points.textContent = c.score.type === "cp"
+            ? outlook(displayScore(c.score, myTurn())).width + "%"
+            : visibleScore(c.score)
           points.hidden = !points.textContent
           const reason = card.querySelector(".reason")
           if (reason) reason.textContent = reasonFor(c.reason, myTurn())

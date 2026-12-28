@@ -1,4 +1,7 @@
 import { test, expect, type Page } from "@playwright/test"
+import { outlook } from "../src/feedback.js"
+
+const rate = (value: number) => outlook({ type: "cp", value }).width + "%"
 
 // 手動反転は非表示。残している反転処理のみ直接検証する。
 async function flipForTest(page: Page) {
@@ -161,7 +164,7 @@ test("同じ局面で後手の金上がりと角道を開ける手を比較す�
   await expect(review.locator("div").last()).toContainText("３二金")
   const reply = await page.locator(".pick b").first().innerText()
   const points = await review.locator("div b").first().innerText()
-  expect(points.split("　").at(-1)).toBe(reply)
+  expect(reply).toBe(rate(Number(points.split("　").at(-1))))
   const grades = await review.locator(".rating").allTextContents()
   await flipForTest(page)
   await expect(heading).toContainText(/相手の手.*３四歩/)
@@ -201,10 +204,11 @@ test("盤面を反転すると表示値と手番が反転し、判定は変わ�
       .match(/[+-]?\d+/g)!
       .map(Number)
   const scores = async () =>
-    (await page.locator(".pick b").allTextContents()).map(Number)
+    page.locator(".pick b").allTextContents()
   const prior = await changes()
   const candidates = await scores()
-  expect(prior[1]).toBe(candidates[0])
+  expect(candidates[0]).toBe(before)
+  expect(candidates[0]).toBe(rate(prior[1]))
   await flipForTest(page)
   await expect(page.locator("#far b")).toHaveText("△後手")
   await expect(page.locator("#near b")).toHaveText("▲先手")
@@ -216,7 +220,7 @@ test("盤面を反転すると表示値と手番が反転し、判定は変わ�
   await expect(page.locator("#farRate")).toHaveAttribute("aria-current", "true")
   expect(await review.locator(".rating").innerText()).toBe(original)
   expect(await changes()).toEqual(prior.map((n) => -n || 0))
-  expect(await scores()).toEqual(candidates.map((n) => -n || 0))
+  expect(await scores()).toEqual(candidates.map((n) => 100 - parseInt(n) + "%"))
   await expect(page.locator(".choice .rating")).toHaveCount(0)
   await expect(page.locator("body")).not.toContainText(" cp")
   const best = await page.locator(".pick").first().getAttribute("data-move")
@@ -649,8 +653,7 @@ test("終盤道場で相手番まで戻しても形勢の理由と点差は自�
   await expect(panel.locator(".whyLine").first()).toBeHidden()
   await panel.getByText("読み筋と着手後の比較").click()
   await expect(panel.locator(".whyLine").first()).toBeVisible()
-  const signed = (n: number) => (n > 0 ? "+" : "") + n
-  await expect(page.locator(".pick b").first()).toHaveText(signed(selfScore))
+  await expect(page.locator(".pick b").first()).toHaveText(rate(selfScore))
   await expect(page.locator("#farRate")).toHaveAttribute("aria-current", "true")
   const scores = (await panel.locator("b").allTextContents())
     .flatMap(text => text.match(/[+-]?\d+$/) ?? []).map(Number)
