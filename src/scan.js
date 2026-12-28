@@ -297,6 +297,7 @@ export function setupScan(names, makeCell, start) {
       }
       setPiece(i, code)
     }
+    result.lastFrom = typeof moving === "number" ? moving : undefined
     paint()
     gridButton(i).focus({ preventScroll: true })
   }
@@ -309,6 +310,7 @@ export function setupScan(names, makeCell, start) {
     let count = 0
     result.cells.forEach(({ code, unsure }, i) => {
       const button = makeCell(code)
+      if (i === result.lastFrom) button.classList.add("last-from")
       button.classList.toggle("uncertain", Boolean(unsure))
       button.setAttribute(
         "aria-label",
