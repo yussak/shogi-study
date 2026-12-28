@@ -1,19 +1,10 @@
-import type {
-  Options,
-  Game,
-  Facts,
-  Comparison,
-} from "../../shared/types/contracts.ts"
+import type { Options } from "../../shared/types/contracts.ts"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
-import { compareLines } from "../domain/compare.ts"
-import { lineEvidence, outlookFacts } from "../domain/outlook.ts"
-import { readGame, studyPosition } from "../domain/kif.ts"
-import {
-  analyzePosition,
-  describePosition,
-  runAnalysis,
-} from "../services/study.ts"
+import { analyzePosition, runAnalysis } from "../services/analysis.ts"
+import { loadGame, describePosition } from "../services/game.ts"
+import { compareVariations } from "../services/comparison.ts"
+import { describeOutlook } from "../services/outlook.ts"
 
 export const api = new Hono()
 api.use(
@@ -36,44 +27,19 @@ api.post("/kif", async (c) => {
     .catch(() => null)
   if (typeof input?.kif !== "string")
     return c.json({ error: "KIF棋譜を貼り付けてください。" }, 400)
-  let game: Game
-  try {
-    game = readGame(input.kif)
-  } catch {
-    return c.json(
-      {
-        error:
-          "棋譜を読み込めません。盤面図と手順を含むKIF本譜を確認してください。",
-      },
-      400,
-    )
-  }
-  const ply = input.ply
-  if (ply === undefined) return c.json(game)
-  if (!Number.isInteger(ply) || !game.frames[ply])
-    return c.json({ error: "手数が範囲外です。" }, 400)
-  let branch
-  try {
-    branch = studyPosition(
-      game.frames[ply].sfen,
-      input.variation === undefined ? [] : input.variation,
-      ply,
-      input.otherTurn === true,
-    )
-  } catch {
-    return c.json(
-      { error: "この手は指せません。検討手順を確認してください。" },
-      400,
-    )
-  }
+  const study = loadGame(
+    input.kif,
+    input.ply,
+    input.variation,
+    input.otherTurn === true,
+  )
+  if ("error" in study) return c.json(study, 400)
+  if ("frames" in study) return c.json(study)
   if (input.compareLines !== undefined) {
-    try {
-      return c.json(
-        compareLines(branch.position, input.compareLines) satisfies Comparison,
-      )
-    } catch {
-      return c.json({ error: "比較する手順を再現できません。" }, 400)
-    }
+    const comparison = compareVariations(study, input.compareLines)
+    return comparison
+      ? c.json(comparison)
+      : c.json({ error: "比較する手順を再現できません。" }, 400)
   }
   if (input.outlookMoves !== undefined) {
     const moves = input.outlookMoves
@@ -92,24 +58,12 @@ api.post("/kif", async (c) => {
       !line.every((m) => typeof m === "string" && m.length <= 5)
     )
       return c.json({ error: "読み筋が正しくありません。" }, 400)
-    let events
-    try {
-      events = lineEvidence(branch.position, line)
-    } catch {
-      return c.json({ error: "読み筋を再現できません。" }, 400)
-    }
-    return c.json({
-      ...outlookFacts(branch.position, moves),
-      events,
-    } satisfies Facts)
+    const facts = describeOutlook(study, moves, line)
+    return facts
+      ? c.json(facts)
+      : c.json({ error: "読み筋を再現できません。" }, 400)
   }
-  if (input.positionOnly === true)
-    return c.json(describePosition(game, ply, branch))
-  const data = await analyzePosition(
-    game,
-    ply,
-    branch,
-    input.scoreOnly === true,
-  )
+  if (input.positionOnly === true) return c.json(describePosition(study))
+  const data = await analyzePosition(study, input.scoreOnly === true)
   return data ? c.json(data) : c.json(waitMessage, 429)
 })

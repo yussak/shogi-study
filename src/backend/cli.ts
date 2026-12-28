@@ -1,2 +1,2 @@
-import { analyze } from "./engine/engine.ts"
-console.log(JSON.stringify(await analyze(), null, 2))
+import { runAnalysis } from "./services/analysis.ts"
+console.log(JSON.stringify(await runAnalysis(), null, 2))

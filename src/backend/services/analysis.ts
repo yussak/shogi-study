@@ -1,16 +1,10 @@
 import type {
-  Game,
-  PositionResult,
   Evaluation,
   AnalysisResult,
 } from "../../shared/types/contracts.ts"
-import { Position } from "tsshogi"
-import { positionNotes, trends } from "../domain/positionNotes.ts"
-import { hint } from "../domain/hints.ts"
-import { studyMoves, type studyPosition } from "../domain/kif.ts"
-import { analyze } from "../engine/engine.ts"
-
-type Branch = ReturnType<typeof studyPosition>
+import { trends } from "../domain/positionNotes.ts"
+import { analyze } from "../infrastructure/engine/engine.ts"
+import type { Study } from "./game.ts"
 
 let busy = false
 export function runAnalysis(
@@ -26,34 +20,8 @@ export function runAnalysis(
   })
 }
 
-export function describePosition(
-  game: Game,
-  ply: number,
-  branch: Branch,
-): PositionResult {
-  const legal = studyMoves(branch.position)
-  const move = branch.history.at(-1) || game.frames[ply].move
-  const previous = branch.history.length
-    ? branch.previous
-    : game.frames[ply - 1]?.sfen
-  return {
-    sfen: branch.sfen,
-    labels: branch.labels,
-    lastReason: move && previous ? hint(previous, move) : null,
-    legal,
-    notes: positionNotes(
-      branch.position,
-      Position.newBySFEN(game.frames[0].sfen)!,
-      ply + branch.history.length,
-      legal.some((move) => !move.startsWith("!")),
-    ),
-  }
-}
-
 export async function analyzePosition(
-  game: Game,
-  ply: number,
-  branch: Branch,
+  { game, ply, branch }: Study,
   scoreOnly: boolean,
 ) {
   const data = branch.engineStart

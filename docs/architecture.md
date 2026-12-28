@@ -19,19 +19,25 @@ flowchart TB
         Engine["エンジンの起動・通信"]
         Analysis["探索結果の検証・読み筋の表記変換"]
         Hints["着手前後の変化から解説を生成"]
-        API --> Study["局面情報の組み立て・解析の排他制御"]
+        API --> Game["棋譜読み込み・局面復元"]
+        API --> Study["解析の排他制御・結果の組み立て"]
+        API --> Compare["手順比較・形勢解説"]
+        Compare --> Facts["手順の再現・盤上の変化の抽出"]
         Study --> Notes["盤面解説・候補の傾向"]
-        API --> KIF
+        Game --> KIF
+        Game --> Notes
         Study --> Engine
         Engine --> Analysis
         Analysis --> Hints
-        Study --> Hints
+        Game --> Hints
     end
     UI <-->|HTTP / JSON| API
     Engine <-->|USI・標準入出力| AI["子プロセス<br/>やねうら王 WASM + 水匠Petite"]
 ```
 
 フロントとバックエンドは一つのリポジトリと `package.json` で管理する。両者をつなぐのは HTTP と [共通の型定義](../src/shared/types/contracts.ts) で、互いの実装は直接 import しない。
+
+バックエンドでは `routes` が HTTP 入力を検証し、`services` を呼び出す。サービスは `domain` の将棋ロジックを使い、探索が必要な場合は `infrastructure/engine` に依頼する。CLI も同じ解析サービスを使う。
 
 | 処理 | 実装 |
 | --- | --- |
@@ -40,9 +46,11 @@ flowchart TB
 | 通信と型 | [api.ts](../src/frontend/services/api.ts) が棋譜と解析のリクエストを送り、サーバーと [contracts.ts](../src/shared/types/contracts.ts) の型を共有する。 |
 | 配信 | Vite が [index.html](../src/frontend/index.html) と TypeScript、CSS を `dist/` にビルドし、Hono が配信する。 |
 | HTTP | [server.ts](../src/backend/server.ts) がサーバーを起動し、[app.ts](../src/backend/app.ts) が画面を配信して [API ルート](../src/backend/routes/api.ts) を登録する。 |
-| 局面処理 | [study.ts](../src/backend/services/study.ts) が局面情報を組み立て、同時に走る探索を一つに制限する。 |
+| 棋譜と局面 | [game.ts](../src/backend/services/game.ts) が棋譜と検討手順から局面を復元し、合法手と盤面解説をまとめる。 |
+| 解析制御 | [analysis.ts](../src/backend/services/analysis.ts) が探索を同時に一つに制限し、評価値だけの応答と候補手を含む応答を組み立てる。 |
+| 手順比較と形勢解説 | [comparison.ts](../src/backend/services/comparison.ts) が手順を比較し、[outlook.ts](../src/backend/services/outlook.ts) が候補手と読み筋から形勢の根拠をまとめる。 |
 | 将棋のルール | [kif.ts](../src/backend/domain/kif.ts) が tsshogi で棋譜を読み、検討手順の合法性を確認する。 |
-| 探索と検証 | [engine.ts](../src/backend/engine/engine.ts) がやねうら王を起動する。[analysis.ts](../src/backend/engine/analysis.ts) が候補手を取り出し、tsshogi で読み筋を一手ずつ再生する。 |
+| 探索と検証 | [engine.ts](../src/backend/infrastructure/engine/engine.ts) がやねうら王を起動する。[analysis.ts](../src/backend/infrastructure/engine/analysis.ts) が候補手を取り出し、tsshogi で読み筋を一手ずつ再生する。 |
 | 盤面解説 | [positionNotes.ts](../src/backend/domain/positionNotes.ts) が手数や玉周辺の利きから進行度や問いを生成する。解析後は候補の共通点や評価差も集計する。 |
 | 指し手の解説 | [hints.ts](../src/backend/domain/hints.ts) が駒取り、王手、駒の利きの変化などを調べ、該当する説明文を返す。 |
 
@@ -137,7 +145,7 @@ sequenceDiagram
 ## 4. 探索結果の処理
 
 1. `engine.ts` は手番側の合法手数と3の小さい方を MultiPV に指定し、深さ8で探索を要求する。
-2. `analysis.ts` は各順位の読み筋が同じ深さで揃うこと、初手が重複せず第1候補が最善手と一致することを検証する。各手を再生して日本語表記に変換し、初手と応手を `explainMove` に渡す。
+2. `infrastructure/engine/analysis.ts` は各順位の読み筋が同じ深さで揃うこと、初手が重複せず第1候補が最善手と一致することを検証する。各手を再生して日本語表記に変換し、初手と応手を `explainMove` に渡す。
 3. `feedback.ts` は手番側の評価値を表示用に盤面下側の視点へ変換する。着手判定では指した側の視点に揃える。候補外の手で通常の点数を比較する場合は、着手前後の探索深さの一致を確認する。
 4. `main.ts` の `reviewMove` は、着手直前の本譜手数・検討手順・手番変更の有無をキーに、今回の手と直近の異なる一手を保持する。一手前の解析取得だけが失敗しても、現在の解析結果は破棄しない。
 
@@ -154,5 +162,5 @@ sequenceDiagram
 
 ## 関連テスト
 
-- [解析結果の検証](../src/backend/engine/analysis.test.ts) · [棋譜と検討手順](../src/backend/routes/study.test.ts) · [評価値と判定](../src/frontend/services/feedback.test.ts)
+- [解析結果の検証](../src/backend/infrastructure/engine/analysis.test.ts) · [棋譜と検討手順](../src/backend/routes/study.test.ts) · [評価値と判定](../src/frontend/services/feedback.test.ts)
 - [盤面解説](../src/backend/domain/positionNotes.test.ts) · [ブラウザでの操作と表示](../e2e/study.spec.ts) · [テストの実行方法](../README.md#開発テスト)
