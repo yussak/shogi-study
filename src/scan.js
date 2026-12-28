@@ -1,4 +1,9 @@
-import { matchingCells, recognize, pieces } from "./recognize.js"
+import {
+  rememberCorrections,
+  matchingCells,
+  recognize,
+  pieces,
+} from "./recognize.js"
 
 const ranks = "一二三四五六七八九"
 const files = "９８７６５４３２１"
@@ -11,8 +16,25 @@ const coord = (i) => files[i % 9] + ranks[Math.floor(i / 9)]
 export function toKif(board, hands, side, names) {
   const counts = { ...limits }
   for (const king of ["K", "k"]) {
-    if (board.filter((code) => code === king).length !== 1)
-      throw Error(owner(king) + "の玉を1枚置いてください。")
+    const positions = board.flatMap((code, i) =>
+      code === king ? [coord(i)] : [],
+    )
+    if (!positions.length)
+      throw Error(
+        owner(king) +
+          "の玉が0枚です。玉のマスをタップして「" +
+          owner(king) +
+          "」の「玉」を選んでください。",
+      )
+    if (positions.length > 1)
+      throw Error(
+        owner(king) +
+          "の玉が" +
+          positions.length +
+          "枚です（" +
+          positions.join("・") +
+          "）。余分な玉をタップして修正してください。",
+      )
   }
   const pawns = new Set()
   board.forEach((code, i) => {
@@ -111,6 +133,65 @@ export function setupScan(names, start) {
     }
     $(w ? "whiteHand" : "blackHand").append(row)
   }
+  function showKings() {
+    const box = $("kingHints")
+    box.replaceChildren()
+    if (!result.source) return
+    for (const king of ["K", "k"]) {
+      const found = result.cells.filter((c) => c.code === king)
+      if (found.length === 1 && !found[0].provisional) continue
+      const suggested = result.cells.filter(
+        (c) =>
+          !c.edited &&
+          c.suggest?.includes(king) &&
+          !["K", "k"].includes(c.code),
+      )
+      const candidates =
+        found.length > 1 ? found : [...found, ...suggested].slice(0, 3)
+      const row = document.createElement("div")
+      const title = document.createElement("b")
+      title.textContent =
+        owner(king) +
+        "の玉" +
+        (found.length === 1
+          ? "は" + coord(found[0].index) + "と推定。元画像で確認してください。"
+          : found.length === 0
+            ? "を検出できませんでした。玉のマスを選んでください。"
+            : "が" + found.length + "枚あります。違う駒を直してください。")
+      row.append(title)
+      for (const cell of candidates) {
+        const btn = document.createElement("button")
+        const tile = document.createElement("canvas")
+        tile.width = 80
+        tile.height = 88
+        drawCrop(tile, cell.index)
+        btn.append(tile, coord(cell.index))
+        btn.onclick = () => edit(cell.index)
+        gridButton(cell.index).classList.add("kingCandidate")
+        row.append(btn)
+      }
+      box.append(row)
+    }
+  }
+  function gridButton(i) {
+    return $("scanBoard").children[i]
+  }
+  function drawCrop(crop, i) {
+    const { source, x, y, dx, dy } = result
+    crop
+      .getContext("2d")
+      .drawImage(
+        source,
+        x + (i % 9) * dx,
+        y + Math.floor(i / 9) * dy,
+        dx,
+        dy,
+        0,
+        0,
+        crop.width,
+        crop.height,
+      )
+  }
   function paint() {
     const grid = $("scanBoard")
     grid.replaceChildren()
@@ -131,6 +212,7 @@ export function setupScan(names, start) {
       grid.append(button)
       if (unsure) count++
     })
+    showKings()
     $("scanNote").textContent = count
       ? "橙の" + count + "マスは特に要確認。タップで修正できます。"
       : "駒を確認し、違うマスをタップして修正してください。"
@@ -138,23 +220,10 @@ export function setupScan(names, start) {
   }
   function edit(i) {
     selected = i
-    const { source, x, y, dx, dy, cells } = result
+    const { source, cells } = result
     const crop = $("sample")
     crop.hidden = !source
-    if (source)
-      crop
-        .getContext("2d")
-        .drawImage(
-          source,
-          x + (i % 9) * dx,
-          y + Math.floor(i / 9) * dy,
-          dx,
-          dy,
-          0,
-          0,
-          crop.width,
-          crop.height,
-        )
+    if (source) drawCrop(crop, i)
     $("squareName").textContent = coord(i) + " の駒を変更"
     const matches = matchingCells(cells, i)
     $("groupLabel").hidden = !matches.length
@@ -166,14 +235,28 @@ export function setupScan(names, start) {
     picker.showModal()
   }
   function choose(code) {
-    const indices = $("groupEdit").checked
-      ? matchingCells(result.cells, selected)
-      : []
+    if (code.toUpperCase() === "K") {
+      for (const c of result.cells) {
+        if (c.code === code && c.provisional) {
+          c.code = c.alternative
+          c.provisional = false
+        }
+      }
+    }
+    const indices =
+      code.toUpperCase() !== "K" && $("groupEdit").checked
+        ? matchingCells(result.cells, selected)
+        : []
     for (const i of [selected, ...indices])
-      Object.assign(result.cells[i], { code, unsure: false })
+      Object.assign(result.cells[i], {
+        code,
+        unsure: false,
+        provisional: false,
+        edited: true,
+      })
     picker.close()
     paint()
-    $("scanBoard").children[selected].focus({ preventScroll: true })
+    gridButton(selected).focus({ preventScroll: true })
   }
   for (const w of [false, true]) {
     for (const [key, label] of Object.entries(names)) {
@@ -204,6 +287,7 @@ export function setupScan(names, start) {
     sequence++
     result = null
     $("original").replaceChildren()
+    $("kingHints").replaceChildren()
     $("sample").getContext("2d").clearRect(0, 0, 88, 96)
     $("scanFile").value = ""
   }
@@ -264,12 +348,16 @@ export function setupScan(names, start) {
         $("blankBoard").disabled =
         $("scanFile").disabled =
           true
-      if (await start(kif)) dialog.close()
-      else
+      if (await start(kif)) {
+        rememberCorrections(result.cells)
+        dialog.close()
+      } else
         $("scanError").textContent =
           "検討を開始できません。玉への王手、手番、通信状態を確認してください。"
     } catch (error) {
       $("scanError").textContent = error.message
+      if (error.message.includes("の玉") && $("kingHints").childElementCount)
+        $("kingHints").scrollIntoView({ block: "center" })
     } finally {
       $("cancelScan").disabled =
         $("blankBoard").disabled =

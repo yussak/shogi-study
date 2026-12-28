@@ -837,6 +837,11 @@
     .fileButton:focus-within {outline:3px solid #839eab}
     #scanFile {position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
     #scanStatus, #scanError {color:#a43925; margin-top:6px}
+    #kingHints > div {background:#eef4fa; padding:8px; border-radius:8px; margin:6px 0}
+    #kingHints b {display:block; font-size:13px; color:#214965}
+    #scan #kingHints button {display:inline-flex; align-items:center; gap:4px; margin:5px 4px 0 0; padding:3px 6px}
+    #kingHints canvas {width:34px}
+    #scan #scanBoard .kingCandidate {box-shadow:inset 0 0 0 3px #19609a}
     #scanNote {color:#8f4b0b; font-size:13px}
     #original canvas {display:block; width:100%}
     #scanBoard {
@@ -978,6 +983,7 @@
     <div id="scanStatus" role="status"></div>
     <div id="scanForm" hidden>
       <details id="originalDetails"><summary>元画像を確認</summary><div id="original"></div></details>
+      <div id="kingHints" aria-live="polite"></div>
       <p id="scanNote"></p>
       <div id="scanBoard" aria-label="修正するマスを選択"></div>
       <div class="row handTitle">

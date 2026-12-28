@@ -127,10 +127,62 @@ function canvas(width, height) {
   return el.getContext("2d", { willReadFrequently: true })
 }
 
+// Approximate ink densities read visually from the two-line 玉将 in the
+// supplied examples (upright, 12 columns). Stroke peaks are quite different
+// from the thin strokes of generic Japanese fonts. No square coordinates.
+function brushKing() {
+  const rows = [
+    "000002774000",
+    "000489999000",
+    "017999996000",
+    "002159800000",
+    "000049810000",
+    "000599974000",
+    "000899997000",
+    "000159800680",
+    "000049800799",
+    "097499941089",
+    "089999999200",
+    "049973003000",
+    "002200015960",
+    "016901799850",
+    "307903763000",
+    "768909384350",
+    "299827194820",
+    "038903276110",
+    "269969999982",
+    "979845028200",
+    "517929628100",
+    "107903728100",
+    "006800398000",
+    "002500095000",
+  ]
+  const values = Array.from(rows.join(""), Number)
+  const norm = Math.hypot(...values)
+  return Float32Array.from(values, (v) => v / norm)
+}
+
+// Keep only normalized, explicitly confirmed glyphs in this page's memory.
+// A correction replaces stale labels for the same glyph, including rotated copies.
+const samples = []
+export function rememberCorrections(cells) {
+  for (const { code, feature, edited, promoted } of cells) {
+    if (!edited || !feature || !code || code.startsWith("+") !== promoted)
+      continue
+    const type = code.toUpperCase()
+    const upright = type === code ? feature : feature.slice().reverse()
+    for (let i = samples.length - 1; i >= 0; i--) {
+      if (similarity(samples[i].feature, upright) > 0.97) samples.splice(i, 1)
+    }
+    samples.push({ type, feature: upright, confirmed: true })
+    if (samples.length > 48) samples.shift()
+  }
+}
+
 let templates
 function makeTemplates() {
   const ctx = canvas(W, H)
-  const result = []
+  const result = [{ type: "K", feature: brushKing() }]
   for (const [type, text] of [
     ...Object.entries(pieces),
     ["K", "王将"],
@@ -214,23 +266,86 @@ function classify(ctx, source, x, y, dx, dy) {
   const feature = descriptor(pixels)
   const facing = direction(ctx, source, x, y, dx, dy)
   const scores = new Map()
-  for (const t of templates) {
+  for (const t of [...templates, ...samples]) {
     if (t.type.startsWith("+") !== promoted) continue
     for (const white of [false, true]) {
       const code = white ? t.type.toLowerCase() : t.type
+      const match = similarity(
+        feature,
+        white ? t.feature.slice().reverse() : t.feature,
+      )
+      if (t.confirmed && match < 0.91) continue
       const score =
-        similarity(feature, white ? t.feature.slice().reverse() : t.feature) -
+        match +
+        (t.confirmed ? 0.06 : 0) -
         Math.max(0, white ? facing : -facing) * 0.18 -
         Math.abs(width - inkWidth[t.type]) * 0.23
       scores.set(code, Math.max(score, scores.get(code) || 0))
     }
   }
-  const [[code, score], second] = [...scores].sort((a, b) => b[1] - a[1])
+  const ranked = [...scores].sort((a, b) => b[1] - a[1])
+  const [[code, score], second] = ranked
+  const alternative = ranked.find(([key]) => key.toUpperCase() !== "K")[0]
   return {
     code,
+    ...(!promoted && { scores, alternative, facing }),
     promoted,
     unsure: score < 0.81 || score - second[1] < 0.025,
     feature,
+  }
+}
+
+// Jointly compare both sides. The two 玉将 impressions often match one
+// another after a half turn, even when neither matches the system font.
+export function resolveKings(cells) {
+  const occupied = cells.filter((c) => c.scores && !c.promoted)
+  const choices = ["K", "k"].map((side) => {
+    const candidates = []
+    for (const cell of occupied) {
+      const score = cell.scores.get(side)
+      const gap = score - cell.scores.get(cell.alternative)
+      const facing = side === "K" ? cell.facing : -cell.facing
+      if (facing < -0.6) continue
+      candidates.push({ cell, side, rank: score + gap * 0.65, gap })
+    }
+    candidates.sort((a, b) => b.rank - a.rank)
+    for (const c of candidates.slice(0, 3)) (c.cell.suggest ??= []).push(side)
+    return [
+      ...candidates.filter((c) => c.gap >= -0.14).slice(0, 6),
+      { rank: 0.65 },
+    ]
+  })
+  let best = -Infinity,
+    pair
+  for (const black of choices[0])
+    for (const white of choices[1]) {
+      const a = black.cell,
+        b = white.cell
+      let rank = black.rank + white.rank
+      if (a && b) {
+        if (a === b) continue
+        const distance = Math.max(
+          Math.abs((a.index % 9) - (b.index % 9)),
+          Math.abs(Math.floor(a.index / 9) - Math.floor(b.index / 9)),
+        )
+        if (distance < 2) continue
+        const match = similarity(a.feature, b.feature.slice().reverse())
+        rank += Math.max(0, match - 0.85) * 0.55
+      }
+      if (rank > best) {
+        best = rank
+        pair = [black, white]
+      }
+    }
+  for (const c of occupied) {
+    const selected = pair.find((p) => p.cell === c)
+    const next = selected?.side ?? c.alternative
+    if (c.code !== next) {
+      c.code = next
+      c.unsure = true
+    }
+    if (selected && (selected.gap < 0.03 || c.unsure)) c.provisional = true
+    delete c.scores
   }
 }
 
@@ -270,6 +385,8 @@ export async function recognize(file) {
         dy,
       ),
     )
+    cells.forEach((cell, index) => (cell.index = index))
+    resolveKings(cells)
     return { cells, source: src.canvas, x, y, dx, dy }
   } finally {
     bitmap.close()
