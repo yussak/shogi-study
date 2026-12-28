@@ -95,11 +95,14 @@ test("読み取れない画像、初期配置、キャンセルとモード切�
   await expect(page.locator('[data-square="5e"]')).toHaveText("馬")
 })
 
-test("手動で作った後手番では応手を待ち、二歩を拒否する", async ({ page }) => {
+test("空きマスへの歩の追加は検討開始時に二歩を検査し、後手番では応手を待つ", async ({
+  page,
+}) => {
   await page.goto("/?mode=dojo")
   await page.click("#scanOpen")
   await page.locator("#scanBoard button").nth(40).click()
   await page.click('[data-code="P"]')
+  await expect(page.locator("#scanError")).toBeEmpty()
   await page.click("#startScan")
   await expect(page.locator("#scanError")).toContainText("二歩")
   await page.click("#resetBoard")
@@ -454,3 +457,42 @@ test("駒台・空きマスからの配置や入れ替えでも行き所を判�
   await expect(cells.nth(0)).toHaveText("と")
   await expect(cells.nth(55)).toHaveText("と")
 })
+
+for (const [side, from] of [
+  ["先手", 56],
+  ["後手", 20],
+] as const) {
+  test(
+    side + "の二歩は編集を妨げず、検討開始時にだけ知らせてその場で直せる",
+    async ({ page }) => {
+      await page.goto("/?mode=dojo")
+      await page.click("#scanOpen")
+      const cells = page.locator("#scanBoard button")
+      const error = page.locator("#scanError")
+      await cells.nth(from).click()
+      await cells.nth(39).click()
+      await expect(cells.nth(39)).toHaveAttribute(
+        "aria-label",
+        "６五" + side + "歩兵",
+      )
+      await expect(error).toBeEmpty()
+      await page.click("#startScan")
+      await expect(error).toHaveText(side + "の６筋が二歩です。")
+      await expect(cells.nth(39)).toHaveText("歩")
+      if (side === "先手") {
+        await cells.nth(57).click()
+        await cells.nth(47).click()
+      } else {
+        await cells.nth(39).click()
+        await cells.nth(39).click()
+        await expect(cells.nth(39)).toHaveText("と")
+      }
+      await expect(error).toBeEmpty()
+      await page.click("#startScan")
+      await expect(page.locator("#scan")).toBeHidden()
+      await expect(page.locator('[data-square="6e"]')).toHaveText(
+        side === "先手" ? "歩" : "と",
+      )
+    },
+  )
+}
