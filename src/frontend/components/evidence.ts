@@ -1,13 +1,13 @@
 import { $ } from "./dom.ts"
-import type { Evidence } from "./state.ts"
-import type { Candidate } from "../contracts.ts"
+import type { Evidence } from "../state/state.ts"
+import type { Candidate } from "../../shared/types/contracts.ts"
 import {
   moveLabel,
   reasonFor,
   displayScore,
   scoreText,
   outlook,
-} from "./feedback.ts"
+} from "../services/feedback.ts"
 
 export function showEvidence(
   { black, white, plans, threat, checked, events }: Evidence,

@@ -7,7 +7,7 @@ import type {
   Facts,
   Options,
   Search,
-} from "../contracts.ts"
+} from "../../shared/types/contracts.ts"
 
 // Ignore retries for positions the user has already left.
 export function createApi(currentVersion: () => number) {

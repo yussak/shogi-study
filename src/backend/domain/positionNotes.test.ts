@@ -3,7 +3,7 @@ import { expect, test } from "vitest"
 import { Position } from "tsshogi"
 import { positionNotes, trends } from "./positionNotes.ts"
 import { studyPosition } from "./kif.ts"
-import { sfen } from "./analysis.ts"
+import { sfen } from "../engine/analysis.ts"
 
 test("角交換で成りと持ち駒を二重に数えず、打っても増減は変わらない", () => {
   const start = Position.newBySFEN(sfen)!

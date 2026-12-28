@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { Position } from "tsshogi"
 import { parseInfo, replay, sfen, summarize } from "./analysis.ts"
-import { app } from "./app.ts"
+import { app } from "../app.ts"
 
 test("fixture is the position after two pawn moves", () => {
   const p = new Position()
