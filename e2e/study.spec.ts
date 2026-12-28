@@ -475,6 +475,7 @@ test("詰みを回避できない手番では候補の読み筋だけを開く",
 })
 
 test("自動応手中は手番欄だけに進行を表示し、候補手ボタンの位置を保つ", async ({ page }) => {
+  await pauseReplyClock(page)
   await page.goto("/?mode=dojo")
   const analyze = page.locator("#analyze")
   const top = () => analyze.evaluate(el => el.getBoundingClientRect().top + scrollY)
@@ -493,6 +494,8 @@ test("自動応手中は手番欄だけに進行を表示し、候補手ボタ�
   await expect(analyze).toBeVisible()
   await expect(analyze).toBeDisabled()
   expect(await top()).toBeCloseTo(initial, 0)
+  // With the clock still paused after a slow search, no extra delay is allowed.
+  await page.clock.runFor(1200)
   resume()
   await expect(page.locator("#branchTitle")).toHaveText(/^2 △/)
   await expect(page.locator("#turn")).toHaveText("自分の番")
@@ -747,3 +750,37 @@ test("中盤の例題は角換わりの44手目から検討し、待ったで戻
   await page.click("#prev")
   await expect(page.locator('[data-square="8e"]')).toHaveText("歩")
 })
+
+async function pauseReplyClock(page: Page) {
+  const start = new Date("2026-01-01T00:00:00Z")
+  await page.clock.install({ time: start })
+  await page.clock.pauseAt(new Date(start.getTime() + 10000))
+}
+
+for (const action of ["reply", "undo", "matta"] as const) {
+  test(`即時解析でも応手まで800ms待つ（${action}）`, async ({ page }) => {
+    await pauseReplyClock(page)
+    let searches = 0
+    await page.route("**/api/kif", async (route) => {
+      const input = route.request().postDataJSON()
+      if (input.ply === undefined || input.positionOnly || input.scoreOnly)
+        return route.continue()
+      searches++
+      await route.fulfill({ json: { candidates: [{ move: "S*9h" }] } })
+    })
+    await startDojoReply(page)
+    await expect.poll(() => searches).toBe(1)
+    await page.clock.runFor(799)
+    await expect(page.locator("#turn")).toHaveText("AI思考中…")
+    await expect(page.locator("#branchTitle")).toHaveText(/^1 ▲/)
+    if (action !== "reply") {
+      await page.click("#" + action)
+      await expect(page.locator("#branchTitle")).toHaveText("開始局面")
+    }
+    await page.clock.runFor(1)
+    await expect(page.locator("#turn")).toHaveText("自分の番")
+    await expect(page.locator("#branchTitle")).toHaveText(
+      action === "reply" ? "2 △９八銀打" : "開始局面",
+    )
+  })
+}
