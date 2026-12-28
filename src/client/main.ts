@@ -438,6 +438,7 @@ function renderReview() {
   }
   panel.hidden = false
 }
+const minReplyMs = 500
 const reply = $("aiReply")
 function setReplyPending(pending: boolean) {
   reply.disabled = pending
@@ -454,7 +455,11 @@ async function requestReply(n: number, moves: string[], token: number) {
   clearTimeout(balanceTimer)
   setReplyPending(true)
   try {
-    const data = await analysis(n, moves, token)
+    // Keep the current position visible while the engine searches, even on cache hits.
+    const [data] = await Promise.all([
+      analysis(n, moves, token),
+      new Promise<void>((resolve) => setTimeout(resolve, minReplyMs)),
+    ])
     if (token !== version) return
     const move = data.candidates[0]?.move
     if (!move || move.startsWith("!") || !legal.includes(move)) {
