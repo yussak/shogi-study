@@ -280,7 +280,14 @@
     @media (max-width: 390px) {
       #branch .row:has(#matta:not([hidden])) button { font-size: 14px; }
     }
+    #branch button:disabled {
+      background: #e2e5e3;
+      border-color: #ccd1ce;
+      color: #747b77;
+      opacity: 1;
+    }
     #branchTitle {
+      line-height: 1.5;
       display: block;
       margin-bottom: 8px;
     }
@@ -1049,10 +1056,13 @@
       $("matta").hidden = !dojo
       $("matta").disabled = !dojo || moves.length < takeback
       $("matta").onclick = () => go(n, moves.slice(0, -takeback))
-      $("undo").disabled = !moves.length
-      $("branch").hidden = !moves.length
-      if (!moves.length) return
+      $("undo").disabled = $("reset").disabled = !moves.length
+      $("branch").hidden = !dojo && !moves.length
       $("history").hidden = dojo
+      if (!moves.length) {
+        $("branchTitle").textContent = n ? "検討開始局面（" + n + "手目）" : "開始局面"
+        return
+      }
       if (dojo) {
         const last = moveLabel(moves.at(-1), labels.at(-1))
           .replace(/^☗/, "▲")
@@ -1582,8 +1592,9 @@
         variation = moves
         ply = n
         $("surface").inert = false
-        $("record").inert = false
-        $("record").hidden = moves.length > 0
+        $("record").inert = moves.length > 0
+        $("record").hidden = mode === "dojo" ? frames.length === 1 : moves.length > 0
+        $("record").style.visibility = mode === "dojo" && moves.length ? "hidden" : ""
         renderBranch(n, moves, position.labels)
         $("ply").value = n
         $("prev").disabled = $("first").disabled = n === 0
