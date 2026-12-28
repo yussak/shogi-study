@@ -288,11 +288,8 @@ test("終盤道場では盤面の問いや駒の増減を出さず、着手後�
 }) => {
   await page.goto("/")
   await page.click("#analyze")
-  await expect(page.locator(".purpose")).toHaveText([
-    "飛車先を受ける",
-    "角道を開く",
-    "飛車先を伸ばす",
-  ])
+  await expect(page.locator(".choice")).toHaveCount(3)
+  await expect(page.locator(".purpose")).toHaveCount(0)
   await page.locator("#open").click()
   await page.locator("#endgame").click()
   await expect(page.locator("#dojo")).toHaveAttribute("aria-pressed", "true")
@@ -394,6 +391,8 @@ test("終盤道場は先手視点で、対局と別々に検討位置を保持�
   await page.locator(".pick").first().click()
   const card = page.locator(".choice").first()
   await expect(page.locator("#notes")).toBeHidden()
+  await expect(card.locator(".purpose")).toHaveCount(0)
+  await expect(page.locator(".purpose")).toHaveText(["王手", "王手"])
   await expect(card.locator(".reason")).toContainText("龍")
   await expect(card.locator(".pv")).toBeVisible()
   await card.locator(".play").click()

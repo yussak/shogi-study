@@ -1754,7 +1754,7 @@
           rank.textContent = "0" + c.rank
           title.prepend(rank)
           row.append(title)
-          if (!lineOnly && c.purpose) {
+          if (!lineOnly && c.purpose === "王手") {
             const purpose = span(c.purpose)
             purpose.className = "purpose"
             row.append(purpose)
