@@ -8,10 +8,10 @@ RUN npm run build && npm prune --offline --omit=dev --no-audit --no-fund
 
 FROM node:26-bookworm-slim
 WORKDIR /app
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY package.json ./
-COPY src/*.ts ./src/
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --chown=node:node package.json ./
+COPY --chown=node:node src/*.ts ./src/
 ENV HOST=0.0.0.0
 EXPOSE 3000
 USER node
