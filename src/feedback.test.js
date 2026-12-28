@@ -7,7 +7,7 @@ const before = {
   candidates: [best, { move: "2g2f", score: cp(-890), depth: 8 }],
 }
 test("劣勢でも最善手と好手がある", () => {
-  expect(outlook(best.score).label).toBe("劣勢（-850）")
+  expect(outlook(best.score).label).toBe("劣勢")
   expect(assess(before, "7g7f", { score: cp(870), depth: 8 }).label).toBe(
     "最善手",
   )

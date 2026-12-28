@@ -43,7 +43,7 @@ export function outlook(score) {
             : "大きく劣勢"
   // Bounded visual scale only. This is not a win probability.
   return {
-    label: label + "（" + signed(n) + "）",
+    label,
     width: 50 + (46 * n) / (Math.abs(n) + 500),
   }
 }

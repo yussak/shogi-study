@@ -1293,7 +1293,7 @@
         : outlook(displayScore(score, nearTurn))
       $("nearSide").textContent = "自分"
       $("farSide").textContent = "相手"
-      $("outlook").textContent = view.label
+      $("outlook").textContent = mate ? view.label : visibleScore(score)
       $("fill").style.width = view.width + "%"
     }
 
@@ -1350,6 +1350,7 @@
       const opponent = mine ? "相手" : "自分"
       const [best, other] = plans
       const first = latest.candidates[0]
+      add(whyPanel, "b", outlook(displayScore(first.score, mine)).label)
       const score = displayScore(first.score, mine)
       const favored = score.value > 0 ? "自分" : "相手"
       const defending = score.value > 0 ? "相手" : "自分"
