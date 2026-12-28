@@ -13,6 +13,18 @@ const white = (code) => code !== "" && code === code.toLowerCase()
 const owner = (code) => (white(code) ? "後手" : "先手")
 const coord = (i) => files[i % 9] + ranks[Math.floor(i / 9)]
 
+function mustPromote(i, code) {
+  const row = Math.floor(i / 9)
+  const rank = white(code) ? 8 - row : row
+  return (
+    (rank === 0 && /^[PL]$/i.test(code)) || (rank <= 1 && /^N$/i.test(code))
+  )
+}
+
+function placedCode(i, code) {
+  return mustPromote(i, code) ? "+" + code : code
+}
+
 export function toKif(board, hands, side, names) {
   const counts = { ...limits }
   for (const king of ["K", "k"]) {
@@ -40,12 +52,7 @@ export function toKif(board, hands, side, names) {
   board.forEach((code, i) => {
     if (!code) return
     counts[code.at(-1).toUpperCase()]--
-    const row = Math.floor(i / 9)
-    const rank = white(code) ? 8 - row : row
-    if (
-      (rank === 0 && /^[PL]$/i.test(code)) ||
-      (rank <= 1 && /^N$/i.test(code))
-    )
+    if (mustPromote(i, code))
       throw Error(
         coord(i) + "の駒は行き場がありません。成りと向きを確認してください。",
       )
@@ -243,7 +250,7 @@ export function setupScan(names, makeCell, start) {
   }
   function setPiece(i, code) {
     // Moving a piece is not a correction to the glyph in the original image.
-    result.cells[i] = { index: i, code }
+    result.cells[i] = { index: i, code: placedCode(i, code) }
   }
   function tapSquare(i) {
     const cells = result.cells
@@ -257,7 +264,7 @@ export function setupScan(names, makeCell, start) {
     }
     if (moving === i) {
       const next = target.startsWith("+") ? target.slice(1) : "+" + target
-      if (pieces[next.toUpperCase()]) setPiece(i, next)
+      if (pieces[next.toUpperCase()] && !mustPromote(i, next)) setPiece(i, next)
       paint()
       gridButton(i).focus({ preventScroll: true })
       return
@@ -347,7 +354,7 @@ export function setupScan(names, makeCell, start) {
         : []
     for (const i of [selected, ...indices])
       Object.assign(result.cells[i], {
-        code,
+        code: placedCode(i, code),
         unsure: false,
         provisional: false,
         edited: true,

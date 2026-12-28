@@ -390,3 +390,67 @@ test("玉がない画像では枚数を表示し検討を開始しない", async
   await page.click("#startScan")
   await expect(page.locator("#scanError")).toContainText("先手の玉が0枚")
 })
+
+test("行き所がない段だけ自動で成り、そこでは不成に戻せない", async ({
+  page,
+}) => {
+  await page.goto("/?mode=dojo")
+  await page.click("#scanOpen")
+  const cells = page.locator("#scanBoard button")
+  const move = async (from: number, to: number) => {
+    await cells.nth(from).click()
+    await cells.nth(to).click()
+  }
+  for (const [from, to, name] of [
+    [54, 0, "先手と"],
+    [72, 1, "先手成香"],
+    [73, 9, "先手成桂"],
+    [26, 80, "後手と"],
+    [8, 79, "後手成香"],
+    [7, 71, "後手成桂"],
+  ] as const) {
+    await move(from, to)
+    await expect(cells.nth(to)).toHaveAttribute(
+      "aria-label",
+      new RegExp(name + "$"),
+    )
+    await move(to, to)
+    await expect(cells.nth(to)).toHaveAttribute(
+      "aria-label",
+      new RegExp(name + "$"),
+    )
+  }
+  await move(0, 18)
+  await expect(cells.nth(18)).toHaveText("と")
+  await move(18, 18)
+  await expect(cells.nth(18)).toHaveText("歩")
+  await move(18, 11)
+  await expect(cells.nth(11)).toHaveText("歩")
+  await move(11, 18)
+  await expect(cells.nth(18)).toHaveText("歩")
+  await move(18, 18)
+  await expect(cells.nth(18)).toHaveText("と")
+})
+
+test("駒台・空きマスからの配置や入れ替えでも行き所を判定する", async ({
+  page,
+}) => {
+  await page.goto("/?mode=dojo")
+  await page.click("#scanOpen")
+  const cells = page.locator("#scanBoard button")
+  const tap = (i: number) => cells.nth(i).click()
+  await tap(54)
+  await tap(18)
+  await tap(0)
+  await tap(27)
+  await page.locator("#blackHand .tray button").click()
+  await tap(0)
+  await expect(cells.nth(0)).toHaveText("と")
+  await tap(63)
+  await page.click('[data-code="n"]')
+  await expect(cells.nth(63)).toHaveAttribute("aria-label", "９八後手成桂")
+  await tap(0)
+  await tap(55)
+  await expect(cells.nth(0)).toHaveText("と")
+  await expect(cells.nth(55)).toHaveText("と")
+})
