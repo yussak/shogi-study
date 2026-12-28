@@ -280,6 +280,7 @@
     @media (max-width: 390px) {
       #branch .row:has(#matta:not([hidden])) button { font-size: 14px; }
     }
+    #analyze:disabled,
     #branch button:disabled {
       background: #e2e5e3;
       border-color: #ccd1ce;
@@ -891,7 +892,7 @@
 
           <div class="row">
             <h1>候補手</h1>
-            <b id="turn"></b>
+            <b id="turn" aria-live="polite"></b>
           </div>
         </div>
         <button id="whyButton" hidden aria-controls="whyPanel" aria-expanded="false">形勢の理由を見る</button>
@@ -1538,8 +1539,11 @@
     const reply = $("aiReply")
     function setReplyPending(pending) {
       reply.disabled = pending
-      reply.textContent = pending ? "応手を解析中…" : "AIに指してもらう"
-      $("list").inert = pending
+      reply.hidden = pending
+      $("turn").textContent = pending ? "AI思考中…" : "相手の番"
+      const analyze = $("analyze")
+      if (analyze) analyze.disabled = pending
+      $("list").inert = pending && !analyze
       $("surface").inert = pending
     }
     async function requestReply(n, moves, token) {
@@ -1577,7 +1581,8 @@
       reply.hidden = true
       $("replyError").textContent = ""
       $("list").inert = false
-      $("list").textContent = "読み込み中…"
+      if (mode === "dojo" && afterMove && $("analyze")) $("analyze").disabled = true
+      else $("list").textContent = "読み込み中…"
       $("surface").inert = true
       $("record").inert = true
       try {
@@ -1613,7 +1618,6 @@
           legal.some((move) => !move.startsWith("!"))
         ) {
           setReplyPending(false)
-          reply.hidden = false
           reply.onclick = () => requestReply(n, moves, token)
         }
         button.id = "analyze"

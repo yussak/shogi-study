@@ -463,6 +463,35 @@ test("詰みを回避できない手番では候補の読み筋だけを開く",
   await expect(page.locator(".reason").first()).toBeVisible()
 })
 
+test("自動応手中は手番欄だけに進行を表示し、候補手ボタンの位置を保つ", async ({ page }) => {
+  await page.goto("/?mode=dojo")
+  const analyze = page.locator("#analyze")
+  const top = () => analyze.evaluate(el => el.getBoundingClientRect().top + scrollY)
+  const initial = await top()
+  let resume!: () => void
+  const pending = new Promise<void>(resolve => { resume = resolve })
+  await page.route("**/api/kif", async route => {
+    if (route.request().postDataJSON().positionOnly) return route.continue()
+    await pending
+    await route.fulfill({ json: { candidates: [{ move: "S*9h" }] } })
+  })
+  await page.click('[data-square="5e"]')
+  await page.click('[data-square="4d"]')
+  await expect(page.locator("#turn")).toHaveText("AI思考中…")
+  await expect(page.locator("#aiReply")).toBeHidden()
+  await expect(analyze).toBeVisible()
+  await expect(analyze).toBeDisabled()
+  expect(await top()).toBeCloseTo(initial, 0)
+  resume()
+  await expect(page.locator("#branchTitle")).toHaveText(/^2 △/)
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await expect(analyze).toBeEnabled()
+  expect(await top()).toBeCloseTo(initial, 0)
+  await page.click("#undo")
+  await expect(page.locator("#aiReply")).toBeVisible()
+  await expect(page.locator("#turn")).toHaveText("相手の番")
+})
+
 test("終盤道場は開始時から戻る操作を無効表示し、着手後も候補手の位置が変わらない", async ({ page }) => {
   await page.goto("/?mode=dojo")
   const title = page.locator("#branchTitle")
@@ -517,7 +546,9 @@ test(`AI応手の失敗後に再試行でき、${button}後の応答は捨てる
   await expect(page.locator("#replyError")).toContainText("解析失敗")
   await expect(page.locator("#turn")).toHaveText("相手の番")
   await page.click("#aiReply")
-  await expect(page.locator("#aiReply")).toBeDisabled()
+  await expect(page.locator("#aiReply")).toBeHidden()
+  await expect(page.locator("#turn")).toHaveText("AI思考中…")
+  await expect(page.locator("#analyze")).toBeDisabled()
   await expect.poll(() => attempts).toBe(2)
   await page.click("#" + button)
   await expect(page.locator("#branchTitle")).toHaveText("開始局面")
