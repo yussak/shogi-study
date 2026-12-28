@@ -576,6 +576,10 @@
       padding: 10px 0;
     }
     #modal .row { flex-wrap: wrap; }
+    #load { width: 100%; }
+    #debugExamples { margin-top: 16px; border-top: 1px solid #d4d9d2; }
+    #debugExamples summary { color: #52645d; font-size: 14px; }
+    #debugExamples button { flex: auto; }
     .purpose { font-size: 12px; background: #e7efe8; color: #175043; padding: 2px 6px; border-radius: 5px; }
     @media (max-width: 400px) {
       .choice .pick div { gap: 4px; }
@@ -956,11 +960,14 @@
     ></textarea>
 
     <p id="err" role="alert"></p>
-    <div class="row">
-      <button id="demo">序盤の例題</button>
-      <button id="endgame">終盤の例題</button
-      ><button class="primary" id="load">読み込む</button>
-    </div>
+    <button class="primary" id="load">読み込む</button>
+    <details id="debugExamples">
+      <summary>デバッグ用</summary>
+      <div class="row">
+        <button id="demo">序盤の例題</button>
+        <button id="endgame">終盤の例題</button>
+      </div>
+    </details>
   </dialog>
   <script type="module">
     import { openComparison } from "./comparison.js"
@@ -1862,6 +1869,7 @@
     }
     setupEditor(names, makeCell, load)
     $("open").onclick = () => {
+      $("debugExamples").open = false
       $("err").textContent = ""
       $("modal").showModal()
       $("input").focus()
