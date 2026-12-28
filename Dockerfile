@@ -11,8 +11,9 @@ WORKDIR /app
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./
-COPY --chown=node:node src/*.ts ./src/
+COPY --chown=node:node src/backend ./src/backend
+COPY --chown=node:node src/shared ./src/shared
 ENV HOST=0.0.0.0
 EXPOSE 3000
 USER node
-CMD ["node","src/server.ts"]
+CMD ["node","src/backend/server.ts"]

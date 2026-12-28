@@ -1,0 +1,75 @@
+export type Score =
+  { type: "cp"; value: number } | { type: "mate"; value: number | "+" | "-" }
+export type Game = {
+  frames: { sfen: string; label: string; move: string }[]
+  result: string
+}
+export type Candidate = {
+  purpose: string
+  reason: string
+  depth: number
+  rank: number
+  score: Score
+  pv: string[]
+  move: string
+  notation: string[]
+}
+export type PositionResult = {
+  sfen: string
+  labels: string[]
+  lastReason: string | null
+  legal: string[]
+  notes: {
+    mover: string
+    phase: string
+    point: string
+    question: string
+    material: string
+    kings: { guards: number; pressure: number; side: string }[]
+  }
+}
+export type Comparison = {
+  common: string[]
+  rows: { title: string; note: string; line: string[] }[]
+}
+type SideFacts = {
+  hand: string
+  material: number
+  reach: number
+  targets: string[]
+  guards: number
+  escapes: number
+  attackers: string[]
+}
+export type Facts = {
+  checked: boolean
+  black: SideFacts
+  white: SideFacts
+  plans: {
+    move: string
+    notation: string
+    kind: string
+    effect: string
+    rank: number
+    check: boolean
+    cleared?: string
+  }[]
+  events: { side: string; move: string; capture: string; check: boolean }[]
+}
+export type Evaluation = { score?: Score; terminal?: string }
+export type AnalysisResult = {
+  candidates: Candidate[]
+  trends: string[]
+  terminal?: string
+}
+export type Search = {
+  variation: string[]
+  otherTurn?: boolean
+  scoreOnly?: boolean
+}
+export type Options = Search & {
+  positionOnly?: boolean
+  compareLines?: string[][]
+  outlookMoves?: string[]
+  outlookLine?: string[]
+}

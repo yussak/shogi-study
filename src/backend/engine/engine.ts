@@ -1,5 +1,5 @@
 import { Position } from "tsshogi"
-import { legalMoves } from "./kif.ts"
+import { legalMoves } from "../domain/kif.ts"
 import { spawn } from "node:child_process"
 import { createInterface } from "node:readline"
 import { createRequire } from "node:module"

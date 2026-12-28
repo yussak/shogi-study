@@ -44,7 +44,7 @@
 
 ## 確認箇所
 
-- [候補の抽出と手順の再生](../../src/analysis.ts)、[初手の説明](../../src/hints.ts)、[候補の共通点と評価差](../../src/positionNotes.ts)
-- [画面の操作と着手比較](../../src/client/main.ts) の play、go、showCandidates、reviewMove、renderReview。検討の「一手戻る」は手順の末尾を除き、本譜の「一手進む」は本譜の手数を進める。
-- [着手評価](../../src/client/feedback.ts) の assess。候補外の手は着手前後の解析から評価を推定する。候補外というだけでは悪手と判断できない。
+- [候補の抽出と手順の再生](../../src/backend/engine/analysis.ts)、[初手の説明](../../src/backend/domain/hints.ts)、[候補の共通点と評価差](../../src/backend/domain/positionNotes.ts)
+- [画面の操作と着手比較](../../src/frontend/main.ts) の play、go、showCandidates、reviewMove、renderReview。検討の「一手戻る」は手順の末尾を除き、本譜の「一手進む」は本譜の手数を進める。
+- [着手評価](../../src/frontend/services/feedback.ts) の assess。候補外の手は着手前後の解析から評価を推定する。候補外というだけでは悪手と判断できない。
 - [ブラウザテスト](../../e2e/study.spec.ts) の終盤例題、手動解析、同一局面での比較、モード別の検討位置。比較の自動テストには序盤の例題も使われている。

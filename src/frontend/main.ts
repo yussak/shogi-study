@@ -1,21 +1,40 @@
-import { showEvidence } from "./evidence.ts"
-import { drawBoard, makeCell, positionName, names, promote } from "./board.ts"
-import { $, message, span } from "./dom.ts"
-import { createApi } from "./api.ts"
-import type { Candidate, Game, Score, PositionResult } from "../contracts.ts"
-import type { Analysis, Balance, Review, Trial, Evidence } from "./state.ts"
+import { showEvidence } from "./components/evidence.ts"
+import {
+  drawBoard,
+  makeCell,
+  positionName,
+  names,
+  promote,
+} from "./components/board.ts"
+import { $, message, span } from "./components/dom.ts"
+import { createApi } from "./services/api.ts"
+import type {
+  Candidate,
+  Game,
+  PositionResult,
+} from "../shared/types/contracts.ts"
+import type { Analysis, Balance, Review, Evidence } from "./state/state.ts"
 
-import { openComparison } from "./comparison.ts"
-import { setupEditor } from "./editor.ts"
+import { openComparison } from "./components/comparison.ts"
+import { setupEditor } from "./components/editor.ts"
 import {
   moveLabel,
   reasonFor,
   assess,
   displayScore,
   isMatedScore,
-  outlook,
-  scoreText,
-} from "./feedback.ts"
+} from "./services/feedback.ts"
+import { createStudyCache, analysisKey } from "./state/state.ts"
+import { createAnalysisService } from "./services/analysis.ts"
+import {
+  hideMateForecast,
+  visibleScore,
+  renderBalance,
+} from "./components/balance.ts"
+import {
+  renderCandidates,
+  renderCandidateScores,
+} from "./components/candidates.ts"
 
 const example =
   "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ８四歩(83)\n3 ２六歩(27)\n4 中断"
@@ -136,6 +155,13 @@ function draw() {
   )
 }
 const api = createApi(() => version)
+const cache = createStudyCache()
+const { analysis, evaluate } = createAnalysisService(
+  api,
+  cache,
+  () => version,
+  () => kif,
+)
 function myTurn() {
   return (current.split(" ")[1] === "w") === reverse
 }
@@ -143,68 +169,6 @@ function myTurn() {
 let latest: Balance | undefined,
   reviewState: Review | undefined,
   balanceTimer: number | undefined
-function hideMateForecast(score?: Score) {
-  return score?.type === "mate"
-}
-function visibleScore(score: Score) {
-  return hideMateForecast(score) ? "" : scoreText(displayScore(score, myTurn()))
-}
-function renderBalance() {
-  const score = latest?.score ?? latest?.candidates?.[0]?.score
-  const mate = latest?.terminal === "mate"
-  const show = mate || score
-  $("balance").classList.remove("failed")
-  $("balance").classList.toggle("pending", !show)
-  if (!show) {
-    $("outlook").textContent = $("opponentRate").textContent = ""
-    $("balance").removeAttribute("aria-label")
-    $("balance").removeAttribute("title")
-    $("nearRate").setAttribute("aria-current", String(myTurn()))
-    $("farRate").setAttribute("aria-current", String(!myTurn()))
-    return
-  }
-  const nearTurn = myTurn()
-  const view = mate
-    ? {
-        label: nearTurn ? "詰まされました" : "詰み",
-        width: nearTurn ? 0 : 100,
-      }
-    : outlook(displayScore(score!, nearTurn))
-  const near = view.width + "%"
-  const far = 100 - view.width + "%"
-  $("outlook").textContent = near
-  $("opponentRate").textContent = far
-  $("fill").style.width = near
-  $("nearRate").setAttribute("aria-current", String(!mate && nearTurn))
-  $("farRate").setAttribute("aria-current", String(!mate && !nearTurn))
-  const label =
-    "推定勝率 自分 " +
-    near +
-    "、相手 " +
-    far +
-    (hideMateForecast(score) ? "" : "（" + view.label + "）")
-  $("balance").setAttribute("aria-label", label)
-  $("balance").title = label
-}
-
-function renderCandidateScores() {
-  const candidates = latest?.candidates
-  if (!candidates) return
-  $("list")
-    .querySelectorAll(".choice")
-    .forEach((card, index) => {
-      const c = candidates[index]
-      const points = card.querySelector<HTMLElement>(".pick b")!
-      points.textContent =
-        c.score.type === "cp"
-          ? outlook(displayScore(c.score, myTurn())).width + "%"
-          : visibleScore(c.score)
-      points.hidden = !points.textContent
-      const reason = card.querySelector(".reason")
-      if (reason) reason.textContent = reasonFor(c.reason, myTurn())
-    })
-}
-
 const whyButton = $("whyButton")
 const whyPanel = $("whyPanel")
 
@@ -284,45 +248,7 @@ function badge(label: string) {
 }
 
 // A path includes the main-line index and all moves in this variation.
-let analyses: Map<string, Balance> = new Map()
-function analysisKey(n: number, moves: string[], otherTurn = false) {
-  return [n, ...moves, otherTurn].join("/")
-}
-// The engine accepts one search at a time. Drop queued work after navigation.
-let engineReady = Promise.resolve()
-function searchPosition<T>(token: number, run: () => Promise<T>) {
-  const request = engineReady.then(() => {
-    if (token !== version)
-      throw new DOMException("Position changed", "AbortError")
-    return run()
-  })
-  engineReady = request.then(
-    () => {},
-    () => {},
-  )
-  return request
-}
-async function analysis(
-  n: number,
-  moves: string[],
-  token: number,
-  otherTurn = false,
-): Promise<Analysis> {
-  const key = analysisKey(n, moves, otherTurn)
-  const cached = analyses.get(key)
-  if (cached?.candidates) return cached
-  const data = await searchPosition(token, () =>
-    api(kif, n, token, { variation: moves, otherTurn }),
-  )
-  if (token !== version)
-    throw new DOMException("Position changed", "AbortError")
-  analyses.delete("score/" + key)
-  analyses.set(key, data)
-  if (analyses.size > 100) analyses.delete(analyses.keys().next().value!)
-  return data
-}
 // Compare replies at the same depth. Their scores belong to the opponent.
-let trials: Map<string, Trial[]> = new Map()
 async function reviewMove(
   n: number,
   moves: string[],
@@ -353,10 +279,7 @@ async function reviewMove(
     trial: !!moves.length,
     otherTurn,
   }
-  const other = trials.get(key)?.find((item) => item.move !== move)
-  const pair = other ? [entry, other] : [entry]
-  trials.set(key, pair)
-  if (trials.size > 256) trials.delete(trials.keys().next().value!)
+  const pair = cache.recordTrial(key, entry)
 
   reviewState = { pair, parent }
   $("review").open = entry.trial
@@ -376,7 +299,7 @@ function renderReview() {
     const report = assess(item.before, item.move, item.reply, mine)
     if (item === entry) alternative = report.alternative
     const points = item.reply
-      ? visibleScore(item.reply.score)
+      ? visibleScore(item.reply.score, myTurn())
       : mine
         ? "詰み"
         : "詰まされました"
@@ -463,7 +386,7 @@ async function requestReply(n: number, moves: string[], token: number) {
     if (token !== version) return
     const move = data.candidates[0]?.move
     if (!move || move.startsWith("!") || !legal.includes(move)) {
-      analyses.delete(analysisKey(n, moves))
+      cache.invalidate(analysisKey(n, moves))
       throw Error("合法な応手が見つかりませんでした。")
     }
     play(move)
@@ -492,7 +415,7 @@ async function go(
   whyButton.setAttribute("aria-expanded", "false")
   whyButton.textContent = "形勢の理由を見る"
   whyPanel.replaceChildren()
-  renderBalance()
+  renderBalance(latest, myTurn())
   $("review").hidden = true
 
   reply.hidden = true
@@ -511,7 +434,7 @@ async function go(
     if (token !== version) return
     $("mySide").disabled = false
     current = position.sfen
-    renderBalance()
+    renderBalance(latest, myTurn())
     legal = position.legal
     variation = moves
     ply = n
@@ -527,8 +450,8 @@ async function go(
       renderBranch(n, moves, position.labels)
       reply.hidden = myTurn() || !legal.some((move) => !move.startsWith("!"))
       $("replyError").textContent = ""
-      renderBalance()
-      renderCandidateScores()
+      renderBalance(latest, myTurn())
+      renderCandidateScores(latest?.candidates, myTurn())
       renderReview()
       if (latest?.evidence && !whyPanel.hidden)
         showEvidence(latest.evidence, latest.candidates[0], myTurn(), reverse)
@@ -555,7 +478,7 @@ async function go(
     let full: Promise<Analysis> | undefined
     function updateBalance(data: Balance) {
       latest = data
-      renderBalance()
+      renderBalance(latest, myTurn())
       const score = data.score ?? data.candidates?.[0]?.score
       whyButton.disabled = score?.type !== "cp"
       if (whyButton.disabled) whyPanel.hidden = true
@@ -575,19 +498,14 @@ async function go(
     }
     setupEvidence(n, moves, token, fullAnalysis)
     const key = analysisKey(n, moves)
-    const scoreKey = "score/" + key
-    const cached = analyses.get(key) ?? analyses.get(scoreKey)
+    const cached = cache.balance(key)
     if (cached) updateBalance(cached)
     else if (!(afterMove && !reply.hidden)) {
       balanceTimer = setTimeout(async () => {
         try {
-          const result = await searchPosition(token, () =>
-            api(kif, n, token, { variation: moves, scoreOnly: true }),
-          )
+          const result = await evaluate(n, moves, token)
           if (token !== version || full) return
-          analyses.set(scoreKey, result)
-          if (analyses.size > 100)
-            analyses.delete(analyses.keys().next().value!)
+          cache.saveScore(key, result)
           updateBalance(result)
         } catch {
           if (token === version && !full) {
@@ -632,85 +550,28 @@ async function showCandidates(
         data.terminal === "mate" ? "詰みです。" : "合法手がありません。"
       return
     }
-    $("list").replaceChildren()
-    for (const c of data.candidates) {
-      const btn = document.createElement("button")
-      btn.className = "pick"
-      btn.dataset.move = c.move
-      const row = document.createElement("div"),
-        title = span(moveLabel(c.move, c.notation[0])),
-        rank = document.createElement("em"),
-        points = document.createElement("b")
-      title.className = "move"
-      rank.textContent = "0" + c.rank
-      title.prepend(rank)
-      row.append(title)
-      if (!lineOnly && c.purpose === "王手") {
-        const purpose = span(c.purpose)
-        purpose.className = "purpose"
-        row.append(purpose)
-      }
-      row.append(points)
-      btn.append(row)
-      const card = document.createElement("div"),
-        head = document.createElement("div")
-      card.className = "choice"
-      head.className = "row"
-      const action = document.createElement("button")
-      action.className = "play primary"
-      action.textContent = "指す"
-      action.setAttribute("aria-label", c.notation[0] + "を指す")
-      action.onclick = () => play(c.move)
-      const detail = document.createElement("div")
-      detail.className = "choice-detail"
-      detail.id = "detail-" + c.rank
-      const pv = document.createElement("div")
-      pv.className = "pv"
-      const label = document.createElement("b")
-      label.textContent = "読み筋"
-      pv.append(label, ...c.notation.map(span))
-      if (!lineOnly) {
-        const reason = span("")
-        reason.className = "reason"
-        detail.append(reason)
-      }
-      detail.append(pv)
-      if (legal.some((m) => !m.startsWith("!") && m !== c.move)) {
-        const compare = document.createElement("button")
-        compare.className = "compareOpen"
-        compare.textContent = "他の手と比較"
-        compare.onclick = (event) => {
-          event.stopPropagation()
-          openComparison({
-            base: c,
-            candidates: data.candidates,
-            legal,
-            mine: myTurn(),
-            positionName,
-            names,
-            promote,
-            analyze: (move) => analysis(n, [...moves, move], token),
-            describe: (compareLines) =>
-              api(kif, n, token, { variation: moves, compareLines }),
-          })
-        }
-        detail.append(compare)
-      }
-      btn.setAttribute("aria-controls", detail.id)
-      function setExpanded(open: boolean) {
-        detail.hidden = !open
-        btn.setAttribute("aria-expanded", String(open))
-      }
-      setExpanded(lineOnly || c.move === expandMove)
-      card.onclick = (event) => {
-        if (event.target instanceof Node && !action.contains(event.target))
-          setExpanded(Boolean(detail.hidden))
-      }
-      head.append(btn, action)
-      card.append(head, detail)
-      $("list").append(card)
-    }
-    renderCandidateScores()
+    renderCandidates({
+      candidates: data.candidates,
+      legal,
+      lineOnly,
+      expandMove,
+      play,
+      onCompare: (c) => {
+        openComparison({
+          base: c,
+          candidates: data.candidates,
+          legal,
+          mine: myTurn(),
+          positionName,
+          names,
+          promote,
+          analyze: (move) => analysis(n, [...moves, move], token),
+          describe: (compareLines) =>
+            api(kif, n, token, { variation: moves, compareLines }),
+        })
+      },
+    })
+    renderCandidateScores(latest?.candidates, myTurn())
   } catch (e) {
     if (token === version) {
       const retry = document.createElement("button")
@@ -755,8 +616,7 @@ async function load(raw: string, side: string = playerSide(raw)) {
       )
       .join("\n")
     const game = await api(text)
-    trials = new Map()
-    analyses = new Map()
+    cache.clear()
     kif = text
     frames = game.frames
     const n = game.result && game.result !== "中断" ? 0 : frames.length - 1

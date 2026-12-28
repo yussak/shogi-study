@@ -1,6 +1,6 @@
 import { $, message } from "./dom.ts"
-import type { Candidate, Comparison, AnalysisResult } from "../contracts.ts"
-import { displayScore, scoreText } from "./feedback.ts"
+import type { Candidate, Comparison, AnalysisResult } from "../../shared/types/contracts.ts"
+import { displayScore, scoreText } from "../services/feedback.ts"
 
 type Choice = { title: string; reply?: Pick<Candidate, "depth" | "score"> }
 type ComparisonOptions = {

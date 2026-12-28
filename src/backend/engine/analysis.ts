@@ -1,5 +1,5 @@
-import type { Score } from "./contracts.ts"
-import { explainMove } from "./hints.ts"
+import type { Score } from "../../shared/types/contracts.ts"
+import { explainMove } from "../domain/hints.ts"
 import { Position, formatMove } from "tsshogi"
 
 export const sfen =

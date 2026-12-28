@@ -1,5 +1,5 @@
 *
 !package*.json
 !src/
-src/*.test.*
+src/**/*.test.*
 !tsconfig.json

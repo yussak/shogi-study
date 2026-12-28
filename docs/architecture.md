@@ -19,27 +19,32 @@ flowchart TB
         Engine["エンジンの起動・通信"]
         Analysis["探索結果の検証・読み筋の表記変換"]
         Hints["着手前後の変化から解説を生成"]
-        API --> Notes["盤面解説・候補の傾向"]
+        API --> Study["局面情報の組み立て・解析の排他制御"]
+        Study --> Notes["盤面解説・候補の傾向"]
         API --> KIF
-        API --> Engine
+        Study --> Engine
         Engine --> Analysis
         Analysis --> Hints
-        API --> Hints
+        Study --> Hints
     end
     UI <-->|HTTP / JSON| API
     Engine <-->|USI・標準入出力| AI["子プロセス<br/>やねうら王 WASM + 水匠Petite"]
 ```
 
+フロントとバックエンドは一つのリポジトリと `package.json` で管理する。両者をつなぐのは HTTP と [共通の型定義](../src/shared/types/contracts.ts) で、互いの実装は直接 import しない。
+
 | 処理 | 実装 |
 | --- | --- |
-| 画面・操作 | [main.ts](../src/client/main.ts) が局面移動と解析を制御し、[board.ts](../src/client/board.ts) が盤面を描画する。編集・比較・評価・形勢の理由は [client](../src/client/) 内の別モジュールに分けている。 |
-| 通信と型 | [api.ts](../src/client/api.ts) が棋譜と解析のリクエストを送り、サーバーと [contracts.ts](../src/contracts.ts) の型を共有する。 |
-| 配信 | Vite が [index.html](../src/client/index.html) と TypeScript、CSS を `dist/` にビルドし、Hono が配信する。 |
-| HTTP | [server.ts](../src/server.ts) がサーバーを起動し、[app.ts](../src/app.ts) が画面の配信と解析リクエストの受付を行う。 |
-| 将棋のルール | [kif.ts](../src/kif.ts) が tsshogi で棋譜を読み、検討手順の合法性を確認する。 |
-| 探索と検証 | [engine.ts](../src/engine.ts) がやねうら王を起動する。[analysis.ts](../src/analysis.ts) が候補手を取り出し、tsshogi で読み筋を一手ずつ再生する。 |
-| 盤面解説 | [positionNotes.ts](../src/positionNotes.ts) が手数や玉周辺の利きから進行度や問いを生成する。解析後は候補の共通点や評価差も集計する。 |
-| 指し手の解説 | [hints.ts](../src/hints.ts) が駒取り、王手、駒の利きの変化などを調べ、該当する説明文を返す。 |
+| 画面・操作 | [main.ts](../src/frontend/main.ts) が局面移動と解析を制御し、[board.ts](../src/frontend/components/board.ts) が盤面を描画する。[候補手](../src/frontend/components/candidates.ts) と [形勢](../src/frontend/components/balance.ts) も個別に描画する。 |
+| 解析と状態管理 | [解析サービス](../src/frontend/services/analysis.ts) が探索を順番に実行し、[キャッシュ](../src/frontend/state/state.ts) が局面ごとの解析結果と比較用の着手を保持する。 |
+| 通信と型 | [api.ts](../src/frontend/services/api.ts) が棋譜と解析のリクエストを送り、サーバーと [contracts.ts](../src/shared/types/contracts.ts) の型を共有する。 |
+| 配信 | Vite が [index.html](../src/frontend/index.html) と TypeScript、CSS を `dist/` にビルドし、Hono が配信する。 |
+| HTTP | [server.ts](../src/backend/server.ts) がサーバーを起動し、[app.ts](../src/backend/app.ts) が画面を配信して [API ルート](../src/backend/routes/api.ts) を登録する。 |
+| 局面処理 | [study.ts](../src/backend/services/study.ts) が局面情報を組み立て、同時に走る探索を一つに制限する。 |
+| 将棋のルール | [kif.ts](../src/backend/domain/kif.ts) が tsshogi で棋譜を読み、検討手順の合法性を確認する。 |
+| 探索と検証 | [engine.ts](../src/backend/engine/engine.ts) がやねうら王を起動する。[analysis.ts](../src/backend/engine/analysis.ts) が候補手を取り出し、tsshogi で読み筋を一手ずつ再生する。 |
+| 盤面解説 | [positionNotes.ts](../src/backend/domain/positionNotes.ts) が手数や玉周辺の利きから進行度や問いを生成する。解析後は候補の共通点や評価差も集計する。 |
+| 指し手の解説 | [hints.ts](../src/backend/domain/hints.ts) が駒取り、王手、駒の利きの変化などを調べ、該当する説明文を返す。 |
 
 通常起動では同じPC上でサーバーと将棋エンジンが動く。[Docker](../Dockerfile) を使う場合は両方が同じコンテナ内で動く。探索には実行環境のCPUを使い、外部の解析サービスやLLMは呼び出さない。
 
@@ -149,5 +154,5 @@ sequenceDiagram
 
 ## 関連テスト
 
-- [解析結果の検証](../src/analysis.test.ts) · [棋譜と検討手順](../src/study.test.ts) · [評価値と判定](../src/feedback.test.js)
-- [盤面解説](../src/positionNotes.test.ts) · [ブラウザでの操作と表示](../e2e/study.spec.ts) · [テストの実行方法](../README.md#開発テスト)
+- [解析結果の検証](../src/backend/engine/analysis.test.ts) · [棋譜と検討手順](../src/backend/routes/study.test.ts) · [評価値と判定](../src/frontend/services/feedback.test.ts)
+- [盤面解説](../src/backend/domain/positionNotes.test.ts) · [ブラウザでの操作と表示](../e2e/study.spec.ts) · [テストの実行方法](../README.md#開発テスト)

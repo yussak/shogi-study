@@ -1,5 +1,5 @@
 import { test, expect } from "vitest"
-import { verdict } from "./client/comparison.ts"
+import { verdict } from "./comparison.ts"
 const row = (
   title: string,
   value: number,

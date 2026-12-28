@@ -1,4 +1,4 @@
-import type { Candidate, Score } from "../contracts.ts"
+import type { Candidate, Score } from "../../shared/types/contracts.ts"
 // Scores returned by USI belong to the side to move.
 export function opposite({ type, value }: Score): Score {
   if (type === "cp") return { type, value: -value }

@@ -5,7 +5,7 @@ import {
   outlook,
   assess,
   isMatedScore,
-} from "./client/feedback.ts"
+} from "./feedback.ts"
 const cp = (value: number) => ({ type: "cp", value }) as const
 const mate = (value: number | "+" | "-") => ({ type: "mate", value }) as const
 const best = { move: "7g7f", score: cp(-850), depth: 8 }
