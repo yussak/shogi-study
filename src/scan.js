@@ -1,0 +1,281 @@
+import { matchingCells, recognize, pieces } from "./recognize.js"
+
+const ranks = "一二三四五六七八九"
+const files = "９８７６５４３２１"
+const limits = { R: 2, B: 2, G: 4, S: 4, N: 4, L: 4, P: 18, K: 2 }
+const handTypes = Object.keys(limits).filter((t) => t !== "K")
+const white = (code) => code !== "" && code === code.toLowerCase()
+const owner = (code) => (white(code) ? "後手" : "先手")
+const coord = (i) => files[i % 9] + ranks[Math.floor(i / 9)]
+
+export function toKif(board, hands, side, names) {
+  const counts = { ...limits }
+  for (const king of ["K", "k"]) {
+    if (board.filter((code) => code === king).length !== 1)
+      throw Error(owner(king) + "の玉を1枚置いてください。")
+  }
+  const pawns = new Set()
+  board.forEach((code, i) => {
+    if (!code) return
+    counts[code.at(-1).toUpperCase()]--
+    const row = Math.floor(i / 9)
+    const rank = white(code) ? 8 - row : row
+    if (
+      (rank === 0 && /^[PL]$/i.test(code)) ||
+      (rank <= 1 && /^N$/i.test(code))
+    )
+      throw Error(
+        coord(i) + "の駒は行き場がありません。成りと向きを確認してください。",
+      )
+    if (code.toUpperCase() !== "P") return
+    const key = code + (i % 9)
+    if (pawns.has(key))
+      throw Error(owner(code) + "の" + files[i % 9] + "筋が二歩です。")
+    pawns.add(key)
+  })
+  function hand(w) {
+    const list = []
+    for (const t of handTypes) {
+      const n = hands[w ? t.toLowerCase() : t] || 0
+      counts[t] -= n
+      if (n)
+        list.push(
+          names[t] +
+            (n === 1
+              ? ""
+              : (n >= 10 ? "十" : "") + (ranks[(n % 10) - 1] || "")),
+        )
+    }
+    return list.join("　") || "なし"
+  }
+  const top = hand(true),
+    bottom = hand(false)
+  for (const t of handTypes)
+    if (counts[t] < 0)
+      throw Error(
+        names[t] +
+          "が合計" +
+          limits[t] +
+          "枚を超えています。盤面と持ち駒を確認してください。",
+      )
+  const border = "+---------------------------+"
+  const rows = Array.from(
+    ranks,
+    (rank, r) =>
+      "|" +
+      board
+        .slice(9 * r, 9 * r + 9)
+        .map(
+          (code) =>
+            (white(code) ? "v" : " ") + (names[code.toUpperCase()] || "・"),
+        )
+        .join("") +
+      "|" +
+      rank,
+  )
+  return [
+    "後手の持駒：" + top,
+    "  " + Array.from(files).join(" "),
+    border,
+    ...rows,
+    border,
+    "先手の持駒：" + bottom,
+    side + "番",
+    "手数----指手---------消費時間--",
+  ].join("\n")
+}
+
+export function setupScan(names, start) {
+  const $ = (id) => document.getElementById(id)
+  const dialog = $("scan"),
+    picker = $("piecePicker")
+  let result,
+    selected,
+    sequence = 0
+  const hands = new Map()
+  for (const w of [false, true]) {
+    const row = document.createElement("div")
+    for (const t of handTypes) {
+      const label = document.createElement("label")
+      label.textContent = names[t]
+      const input = document.createElement("select")
+      input.setAttribute(
+        "aria-label",
+        (w ? "後手" : "先手") + "の持ち駒 " + names[t],
+      )
+      for (let n = 0; n <= limits[t]; n++)
+        input.add(new Option(String(n), String(n)))
+      hands.set(w ? t.toLowerCase() : t, input)
+      label.append(input)
+      row.append(label)
+    }
+    $(w ? "whiteHand" : "blackHand").append(row)
+  }
+  function paint() {
+    const grid = $("scanBoard")
+    grid.replaceChildren()
+    let count = 0
+    result.cells.forEach(({ code, unsure }, i) => {
+      const button = document.createElement("button")
+      button.textContent = names[code.toUpperCase()] || ""
+      button.classList.toggle("opposite", white(code))
+      button.classList.toggle("promoted", code.startsWith("+"))
+      button.classList.toggle("uncertain", unsure)
+      button.setAttribute(
+        "aria-label",
+        coord(i) +
+          (code ? owner(code) + pieces[code.toUpperCase()] : "空欄") +
+          (unsure ? " 要確認" : ""),
+      )
+      button.onclick = () => edit(i)
+      grid.append(button)
+      if (unsure) count++
+    })
+    $("scanNote").textContent = count
+      ? "橙の" + count + "マスは特に要確認。タップで修正できます。"
+      : "駒を確認し、違うマスをタップして修正してください。"
+    $("scanError").textContent = ""
+  }
+  function edit(i) {
+    selected = i
+    const { source, x, y, dx, dy, cells } = result
+    const crop = $("sample")
+    crop.hidden = !source
+    if (source)
+      crop
+        .getContext("2d")
+        .drawImage(
+          source,
+          x + (i % 9) * dx,
+          y + Math.floor(i / 9) * dy,
+          dx,
+          dy,
+          0,
+          0,
+          crop.width,
+          crop.height,
+        )
+    $("squareName").textContent = coord(i) + " の駒を変更"
+    const matches = matchingCells(cells, i)
+    $("groupLabel").hidden = !matches.length
+    $("groupEdit").checked = false
+    $("matchNames").textContent =
+      "似た駒も変更（" + matches.map(coord).join("・") + "）"
+    for (const b of picker.querySelectorAll("[data-code]"))
+      b.setAttribute("aria-pressed", String(b.dataset.code === cells[i].code))
+    picker.showModal()
+  }
+  function choose(code) {
+    const indices = $("groupEdit").checked
+      ? matchingCells(result.cells, selected)
+      : []
+    for (const i of [selected, ...indices])
+      Object.assign(result.cells[i], { code, unsure: false })
+    picker.close()
+    paint()
+    $("scanBoard").children[selected].focus({ preventScroll: true })
+  }
+  for (const w of [false, true]) {
+    for (const [key, label] of Object.entries(names)) {
+      const button = document.createElement("button")
+      button.textContent = label
+      button.dataset.code = w ? key.toLowerCase() : key
+      button.setAttribute("aria-label", (w ? "後手" : "先手") + pieces[key])
+      if (key.startsWith("+")) button.className = "promoted"
+      button.onclick = () => choose(button.dataset.code)
+      $(w ? "whiteChoices" : "blackChoices").append(button)
+    }
+  }
+  $("emptySquare").onclick = () => choose("")
+  $("cancelSquare").onclick = () => picker.close()
+  $("cancelScan").onclick = () => dialog.close()
+  $("scanOpen").onclick = () => {
+    $("scanError").textContent = ""
+    $("scanStatus").textContent = ""
+    $("scanForm").hidden = true
+    $("scanFile").value = ""
+    dialog.showModal()
+    dialog.scrollTop = 0
+  }
+  dialog.oncancel = (event) => {
+    if ($("cancelScan").disabled) event.preventDefault()
+  }
+  dialog.onclose = () => {
+    sequence++
+    result = null
+    $("original").replaceChildren()
+    $("sample").getContext("2d").clearRect(0, 0, 88, 96)
+    $("scanFile").value = ""
+  }
+  function show(next) {
+    result = next
+    $("startScan").disabled = false
+    $("scanStatus").textContent = ""
+    $("scanForm").hidden = false
+    $("original").replaceChildren()
+    $("originalDetails").open = false
+    $("originalDetails").hidden = !next.source
+    if (next.source) $("original").append(next.source)
+    for (const input of hands.values()) input.value = "0"
+    $("scanSide").value = "先手"
+    paint()
+  }
+  $("blankBoard").onclick = () => {
+    sequence++
+    show({ cells: Array.from({ length: 81 }, () => ({ code: "" })) })
+  }
+  $("scanFile").onchange = async (event) => {
+    const file = event.target.files[0]
+    if (!file) return
+    const token = ++sequence
+    $("scanError").textContent = ""
+    $("startScan").disabled = true
+    $("scanStatus").textContent = "盤面を読み取り中…"
+    try {
+      const data = await recognize(file)
+      if (token === sequence) show(data)
+    } catch (error) {
+      if (token !== sequence) return
+      $("scanStatus").textContent =
+        error.name === "Error"
+          ? error.message
+          : "画像を開けません。PNGまたはJPEGを選んでください。"
+    } finally {
+      if (token === sequence) {
+        event.target.value = ""
+        $("startScan").disabled = false
+      }
+    }
+  }
+  $("startScan").onclick = async () => {
+    const button = $("startScan")
+    try {
+      const hand = Object.fromEntries(
+        Array.from(hands, ([key, input]) => [key, Number(input.value)]),
+      )
+      const kif = toKif(
+        result.cells.map((c) => c.code),
+        hand,
+        $("scanSide").value,
+        names,
+      )
+      button.disabled = true
+      $("cancelScan").disabled =
+        $("blankBoard").disabled =
+        $("scanFile").disabled =
+          true
+      if (await start(kif)) dialog.close()
+      else
+        $("scanError").textContent =
+          "検討を開始できません。玉への王手、手番、通信状態を確認してください。"
+    } catch (error) {
+      $("scanError").textContent = error.message
+    } finally {
+      $("cancelScan").disabled =
+        $("blankBoard").disabled =
+        $("scanFile").disabled =
+          false
+      button.disabled = false
+    }
+  }
+}

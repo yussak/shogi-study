@@ -820,6 +820,50 @@
       header { padding-inline: 0; }
       #modes button, header button, #flip { font-size: 12px; }
     }
+    #scan, #piecePicker {
+      width: min(96vw, 476px);
+      max-height: 94dvh;
+      padding: 16px;
+      font-size: 14px;
+      overscroll-behavior: contain;
+    }
+    #scan strong, #piecePicker strong {display:block; font-size:19px; letter-spacing:0}
+    #scan p {margin:10px 0}
+    #scan button, #piecePicker button, #scan select {padding:7px; min-height:40px}
+    .fileButton {
+      flex:1; position:relative; overflow:hidden; text-align:center;
+      border-radius:8px; background:#155146; color:white; padding:10px;
+    }
+    .fileButton:focus-within {outline:3px solid #839eab}
+    #scanFile {position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+    #scanStatus, #scanError {color:#a43925; margin-top:6px}
+    #scanNote {color:#8f4b0b; font-size:13px}
+    #original canvas {display:block; width:100%}
+    #scanBoard {
+      display:grid; grid-template-columns:repeat(9,1fr); background:#946637;
+      gap:1px; padding:1px; aspect-ratio:9 / 9.65; grid-template-rows:repeat(9,1fr);
+    }
+    #scan #scanBoard button {
+      padding:0; border:0; min-height:0; background:#f5d59e; color:#271c10;
+      border-radius:0; font: bold clamp(16px,5vw,25px) serif;
+    }
+    #scanBoard .opposite {transform:rotate(180deg)}
+    #scan #scanBoard .promoted, #piecePicker .promoted {color:#ac2a20}
+    #scanBoard .uncertain {box-shadow:inset 0 0 0 2px #e68110}
+    .handTitle {margin-top:12px}
+    .handEditor {font-size:13px; margin:6px 0}
+    .handEditor div, .pieceChoices {display:grid; grid-template-columns:repeat(7,1fr); gap:3px; text-align:center}
+    #scan .handEditor select {display:block; width:100%; padding:0; text-align:center; font-size:16px}
+    #startScan {width:100%; margin-top:8px}
+    .pieceChoices {margin:6px 0 12px}
+    #piecePicker .pieceChoices button {padding:0; font-size:18px}
+    #piecePicker [aria-pressed=true] {background:#d6e9df; border-color:#155146}
+    #groupLabel {display:block; margin-bottom:10px}
+    #sample {width:52px}
+    @media(max-width:480px){
+      header:has(#scanOpen:not([hidden])) #open {font-size:0}
+      header:has(#scanOpen:not([hidden])) #open::after {content:"棋譜"; font-size:13px}
+    }
   </style>
   <main>
     <header>
@@ -829,6 +873,7 @@
         <button id="dojo" aria-pressed="false">終盤道場</button>
       </div>
       <div class="row">
+        <button id="scanOpen" hidden>スクショ</button>
         <button id="flip" hidden><span>↻ </span>盤面を反転</button>
         <button class="primary" id="open">
           <span>＋ </span>棋譜を貼り付け
@@ -920,6 +965,38 @@
       </div>
     </form>
   </dialog>
+  <dialog id="scan" aria-labelledby="scanHeading">
+    <div class="row">
+      <strong id="scanHeading">局面を取り込む</strong>
+      <button id="cancelScan">閉じる</button>
+    </div>
+    <p>ぴよ将棋の終盤道場用（先手が下・二文字駒）。盤全体が写った画像を選んでください。画像は端末内で読み取ります。</p>
+    <div class="row">
+      <label class="fileButton">スクショを選ぶ<input type="file" id="scanFile" accept="image/png,image/jpeg,image/webp"></label>
+      <button id="blankBoard">空の盤から</button>
+    </div>
+    <div id="scanStatus" role="status"></div>
+    <div id="scanForm" hidden>
+      <details id="originalDetails"><summary>元画像を確認</summary><div id="original"></div></details>
+      <p id="scanNote"></p>
+      <div id="scanBoard" aria-label="修正するマスを選択"></div>
+      <div class="row handTitle">
+        <b>持ち駒を入力</b>
+        <label>手番 <select id="scanSide"><option>先手</option><option>後手</option></select></label>
+      </div>
+      <div id="blackHand" class="handEditor">先手（自分）</div>
+      <div id="whiteHand" class="handEditor">後手（相手）</div>
+      <div id="scanError" role="alert"></div>
+      <button class="primary" id="startScan">この局面で検討</button>
+    </div>
+  </dialog>
+  <dialog id="piecePicker" aria-labelledby="squareName">
+    <div class="row"><strong id="squareName"></strong><canvas width="88" height="96" id="sample"></canvas></div>
+    <b>先手（自分）</b><div id="blackChoices" class="pieceChoices"></div>
+    <b>後手（相手）</b><div id="whiteChoices" class="pieceChoices"></div>
+    <label id="groupLabel"><input type="checkbox" id="groupEdit"><span id="matchNames"></span></label>
+    <div class="row"><button id="emptySquare">空欄にする</button><button id="cancelSquare">キャンセル</button></div>
+  </dialog>
   <dialog id="modal">
     <div class="row">
       <strong>棋譜の読み込み</strong
@@ -941,6 +1018,7 @@
     </div>
   </dialog>
   <script type="module">
+    import { setupScan } from "./scan.js"
     import { assess, displayScore, isMatedScore, outlook, scoreText } from "/feedback.js"
     const $ = (id) => document.getElementById(id)
     const example =
@@ -1746,6 +1824,7 @@
         if (mode !== next && frames.length)
           sessions.set(mode, { kif, ply, variation, reverse, trials, analyses })
         mode = next
+        $("scanOpen").hidden = mode !== "dojo"
         const saved = resume && sessions.get(mode)
         $("dojo").setAttribute("aria-pressed", String(mode === "dojo"))
         $("game").setAttribute("aria-pressed", String(mode === "game"))
@@ -1763,6 +1842,7 @@
         $("modal").close()
         $("input").value = ""
         await go(n, saved ? saved.variation : [])
+        return true
       } catch (e) {
         $("err").textContent = e.message
         if (!frames.length) $("modal").showModal()
@@ -1771,6 +1851,7 @@
         $("endgame").disabled = $("load").disabled = $("demo").disabled = false
       }
     }
+    setupScan(names, text => load(text, "dojo"))
     $("open").onclick = () => {
       $("err").textContent = ""
       $("modal").showModal()
