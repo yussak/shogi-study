@@ -902,7 +902,7 @@
           <div class="row">
             <button id="matta" hidden disabled>待った</button>
             <button id="undo">↶ 一手戻る</button
-            ><button id="reset">検討開始に戻る</button>
+            ><button id="reset">開始局面に戻る</button>
           </div>
         </div>
         <nav id="record" inert>
@@ -1720,7 +1720,7 @@
         if (moves.length >= 256) {
           legal = []
           $("list").textContent =
-            "検討は256手までです。一手戻るか、検討開始に戻ってください。"
+            "検討は256手までです。一手戻るか、開始局面に戻ってください。"
           return
         }
         const button = document.createElement("button")
