@@ -3,14 +3,7 @@ import { drawBoard, makeCell, positionName, names, promote } from "./board.ts"
 import { $, message, span } from "./dom.ts"
 import { createApi } from "./api.ts"
 import type { Candidate, Game, Score, PositionResult } from "../contracts.ts"
-import type {
-  Analysis,
-  Balance,
-  Review,
-  Session,
-  Mode,
-  Evidence,
-} from "./state.ts"
+import type { Analysis, Balance, Review, Trial, Evidence } from "./state.ts"
 
 import { openComparison } from "./comparison.ts"
 import { setupEditor } from "./editor.ts"
@@ -26,6 +19,53 @@ import {
 
 const example =
   "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ８四歩(83)\n3 ２六歩(27)\n4 中断"
+const middlegame = `手合割：平手
+手数----指手---------消費時間--
+1 ７六歩(77)
+2 ８四歩(83)
+3 ２六歩(27)
+4 ８五歩(84)
+5 ７七角(88)
+6 ３四歩(33)
+7 ８八銀(79)
+8 ３二金(41)
+9 ２二角成(77)
+10 同　銀(31)
+11 ７七銀(88)
+12 ３三銀(22)
+13 ２五歩(26)
+14 ６二銀(71)
+15 ４六歩(47)
+16 ６四歩(63)
+17 ４八銀(39)
+18 ６三銀(62)
+19 ４七銀(48)
+20 ５四銀(63)
+21 ５六銀(47)
+22 ４二玉(51)
+23 ６八玉(59)
+24 ３一玉(42)
+25 ７八金(69)
+26 ５二金(61)
+27 ３六歩(37)
+28 ７四歩(73)
+29 ６六歩(67)
+30 ４二金(52)
+31 ５八金(49)
+32 ７三桂(81)
+33 ３七桂(29)
+34 ９四歩(93)
+35 ９六歩(97)
+36 １四歩(13)
+37 １六歩(17)
+38 ２二玉(31)
+39 ７九玉(68)
+40 ８一飛(82)
+41 ２九飛(28)
+42 ７五歩(74)
+43 同　歩(76)
+44 ８六歩(85)
+45 中断`
 const endgame = `後手の持駒：銀　
   ９ ８ ７ ６ ５ ４ ３ ２ １
 +---------------------------+
@@ -52,32 +92,27 @@ let variation: string[] = [],
   source = "",
   current = ""
 function renderBranch(n: number, moves: string[], labels: string[]) {
-  const dojo = mode === "dojo"
-  const takeback = current.split(" ")[1] === "w" ? 1 : 2
-  $("matta").hidden = !dojo
-  $("matta").disabled = !dojo || moves.length < takeback
-  $("matta").onclick = () => go(n, moves.slice(0, -takeback))
+  // A study line can contain consecutive moves by the same player.
+  let white = frames[n].sfen.split(" ")[1] === "w"
+  let ownMove = -1
+  moves.forEach((move, index) => {
+    if (move.startsWith("!")) white = !white
+    if (white === reverse) ownMove = index
+    white = !white
+  })
+  $("matta").disabled = ownMove < 0
+  $("matta").onclick = () => go(n, moves.slice(0, ownMove))
   $("undo").disabled = $("reset").disabled = !moves.length
-  $("branch").hidden = !dojo && !moves.length
-  $("history").hidden = dojo
-  if (!moves.length) {
-    $("branchTitle").textContent = n
-      ? "検討開始局面（" + n + "手目）"
-      : "開始局面"
-    return
-  }
-  if (dojo) {
-    const last = moveLabel(moves.at(-1)!, labels.at(-1)!)
+  const last =
+    moves.length &&
+    moveLabel(moves.at(-1)!, labels.at(-1)!)
       .replace(/^☗/, "▲")
       .replace(/^☖/, "△")
-    $("branchTitle").textContent = n + moves.length + " " + last
-    return
-  }
-  const start = n ? n + "手目" : "開始局面"
-  $("branchTitle").textContent =
-    "検討中　" + start + "から " + moves.length + "手"
-  $("history").textContent = labels.join("　")
-  $("history").scrollTop = $("history").scrollHeight
+  $("branchTitle").textContent = last
+    ? n + moves.length + " " + last
+    : n
+      ? "開始局面（" + n + "手目）"
+      : "開始局面"
 }
 function play(move: string) {
   if (!legal.includes(move)) return
@@ -109,7 +144,7 @@ let latest: Balance | undefined,
   reviewState: Review | undefined,
   balanceTimer: number | undefined
 function hideMateForecast(score?: Score) {
-  return mode === "dojo" && score?.type === "mate"
+  return score?.type === "mate"
 }
 function visibleScore(score: Score) {
   return hideMateForecast(score) ? "" : scoreText(displayScore(score, myTurn()))
@@ -205,7 +240,6 @@ function setupEvidence(
   token: number,
   fullAnalysis: () => Promise<Analysis>,
 ) {
-  if (mode !== "dojo") return
   whyButton.hidden = false
   whyButton.disabled = true
   let pending: Promise<Evidence | undefined> | Evidence | undefined
@@ -250,7 +284,7 @@ function badge(label: string) {
 }
 
 // A path includes the main-line index and all moves in this variation.
-let analyses: Session["analyses"] = new Map()
+let analyses: Map<string, Balance> = new Map()
 function analysisKey(n: number, moves: string[], otherTurn = false) {
   return [n, ...moves, otherTurn].join("/")
 }
@@ -288,7 +322,7 @@ async function analysis(
   return data
 }
 // Compare replies at the same depth. Their scores belong to the opponent.
-let trials: Session["trials"] = new Map()
+let trials: Map<string, Trial[]> = new Map()
 async function reviewMove(
   n: number,
   moves: string[],
@@ -404,35 +438,6 @@ function renderReview() {
   }
   panel.hidden = false
 }
-const compact = matchMedia("(max-width: 760px)")
-function placeNotes() {
-  if (compact.matches) $("list").after($("notes"))
-  else document.querySelector(".overview")!.before($("notes"))
-}
-compact.addEventListener("change", placeNotes)
-placeNotes()
-function renderNotes(notes: PositionResult["notes"]) {
-  $("phase").textContent = notes.mover + "番 ・ " + notes.phase + "（目安）"
-  $("point").textContent = notes.point
-  $("question").textContent = notes.question
-  $("question").hidden = !notes.question
-  $("material").textContent = notes.material
-  const kings = notes.kings.map(
-    (k) =>
-      k.side +
-      "玉の隣に金銀" +
-      k.guards +
-      "枚。相手の利きは周囲" +
-      k.pressure +
-      "マス。",
-  )
-  $("shelter").hidden = !kings.length
-  $("shelter").textContent = kings.join("\n")
-  $("trends").textContent = ""
-  $("trends").hidden = true
-  $("notes").hidden = false
-}
-
 const reply = $("aiReply")
 function setReplyPending(pending: boolean) {
   reply.disabled = pending
@@ -472,6 +477,7 @@ async function go(
   }: { expandMove?: string; afterMove?: boolean } = {},
 ) {
   clearTimeout(balanceTimer)
+  $("mySide").disabled = true
   const token = ++version
   source = ""
   legal = []
@@ -483,13 +489,12 @@ async function go(
   whyPanel.replaceChildren()
   renderBalance()
   $("review").hidden = true
-  $("notes").hidden = true
+
   reply.hidden = true
   $("replyError").textContent = ""
   $("list").inert = false
   const previousButton = document.querySelector<HTMLButtonElement>("#analyze")
-  if (mode === "dojo" && afterMove && previousButton)
-    previousButton.disabled = true
+  if (afterMove && previousButton) previousButton.disabled = true
   else $("list").textContent = "読み込み中…"
   $("surface").inert = true
   $("record").inert = true
@@ -499,7 +504,7 @@ async function go(
       positionOnly: true,
     })
     if (token !== version) return
-    if (mode === "game") renderNotes(position.notes)
+    $("mySide").disabled = false
     current = position.sfen
     renderBalance()
     legal = position.legal
@@ -507,10 +512,22 @@ async function go(
     ply = n
     $("surface").inert = false
     $("record").inert = moves.length > 0
-    $("record").hidden =
-      mode === "dojo" ? frames.length === 1 : moves.length > 0
-    $("record").style.visibility =
-      mode === "dojo" && moves.length ? "hidden" : ""
+    $("record").hidden = frames.length === 1
+    $("record").style.visibility = moves.length ? "hidden" : ""
+    $("mySide").onchange = () => {
+      reverse = $("mySide").value === "w"
+      if ($("surface").inert) return go(n, moves)
+      source = ""
+      draw()
+      renderBranch(n, moves, position.labels)
+      reply.hidden = myTurn() || !legal.some((move) => !move.startsWith("!"))
+      $("replyError").textContent = ""
+      renderBalance()
+      renderCandidateScores()
+      renderReview()
+      if (latest?.evidence && !whyPanel.hidden)
+        showEvidence(latest.evidence, latest.candidates[0], myTurn(), reverse)
+    }
     renderBranch(n, moves, position.labels)
     $("ply").value = String(n)
     $("prev").disabled = $("first").disabled = n === 0
@@ -523,14 +540,9 @@ async function go(
       return
     }
     const button = document.createElement("button")
-    if (
-      mode === "dojo" &&
-      current.split(" ")[1] === "w" &&
-      legal.some((move) => !move.startsWith("!"))
-    ) {
-      setReplyPending(false)
-      reply.onclick = () => requestReply(n, moves, token)
-    }
+    reply.disabled = false
+    reply.hidden = myTurn() || !legal.some((move) => !move.startsWith("!"))
+    reply.onclick = () => requestReply(n, moves, token)
     button.id = "analyze"
     button.className = "primary"
     button.textContent = "候補手を見る"
@@ -608,11 +620,7 @@ async function showCandidates(
   try {
     const data = await fullAnalysis()
     if (token !== version) return
-    if (mode === "game") {
-      $("trends").textContent = data.trends.join(" ")
-      $("trends").hidden = !data.trends.length
-    }
-    const lineOnly = mode === "dojo" && isMatedScore(data.candidates[0]?.score)
+    const lineOnly = isMatedScore(data.candidates[0]?.score)
     if (!lineOnly) void reviewMove(n, moves, position, data, token)
     if (data.terminal) {
       $("list").textContent =
@@ -710,11 +718,24 @@ async function showCandidates(
     if (token === version) reply.disabled = false
   }
 }
-let mode: Mode = "game"
-const sessions = new Map<Mode, Session>()
-async function load(raw: string, next: Mode = mode, resume = false) {
-  $("dojo").disabled = $("game").disabled = true
-  $("endgame").disabled = $("load").disabled = $("demo").disabled = true
+// Determine the player's side locally before stripping player names from KIF.
+function playerSide(raw: string) {
+  const players = [
+    ...raw
+      .replace(/^\uFEFF/, "")
+      .matchAll(
+        /^[ \t　]*(先手|後手)[ \t　]*[：:][ \t　]*プレイヤー[ \t　]*$/gm,
+      ),
+  ]
+  return players.length === 1 && players[0][1] === "後手" ? "w" : "b"
+}
+async function load(raw: string, side: string = playerSide(raw)) {
+  $("mySide").disabled = $("scanOpen").disabled = true
+  $("middlegame").disabled =
+    $("endgame").disabled =
+    $("load").disabled =
+    $("demo").disabled =
+      true
   $("err").textContent = ""
   try {
     const text = raw
@@ -723,31 +744,19 @@ async function load(raw: string, next: Mode = mode, resume = false) {
       .split("\n")
       .filter(
         (l) =>
-          !/^\s*[*#]|^(先手|後手|棋戦|開始日時|終了日時|対局設定|対局結果|戦型)：/.test(
+          !/^\s*[*#]|^\s*(先手|後手|棋戦|開始日時|終了日時|対局設定|対局結果|戦型)\s*[：:]/.test(
             l,
           ),
       )
       .join("\n")
     const game = await api(text)
-    if (mode !== next && frames.length)
-      sessions.set(mode, { kif, ply, variation, reverse, trials, analyses })
-    mode = next
-    $("scanOpen").hidden = mode !== "dojo"
-    const saved = resume && sessions.get(mode)
-    $("dojo").setAttribute("aria-pressed", String(mode === "dojo"))
-    $("game").setAttribute("aria-pressed", String(mode === "game"))
-    trials = saved ? saved.trials : new Map()
-    analyses = saved ? saved.analyses : new Map()
+    trials = new Map()
+    analyses = new Map()
     kif = text
     frames = game.frames
-    const n = saved
-      ? saved.ply
-      : game.result && game.result !== "中断"
-        ? 0
-        : frames.length - 1
-    reverse = saved
-      ? saved.reverse
-      : mode === "game" && frames[n].sfen.split(" ")[1] === "w"
+    const n = game.result && game.result !== "中断" ? 0 : frames.length - 1
+    reverse = side === "w"
+    $("mySide").value = side
     $("ply").replaceChildren(
       ...frames.map(
         (f, i) => new Option((i ? i + "手目　" : "") + f.label, String(i)),
@@ -755,50 +764,42 @@ async function load(raw: string, next: Mode = mode, resume = false) {
     )
     $("modal").close()
     $("input").value = ""
-    await go(n, saved ? saved.variation : [])
+    await go(n)
     return true
   } catch (e) {
     $("err").textContent = message(e)
     if (!frames.length) $("modal").showModal()
   } finally {
-    $("dojo").disabled = $("game").disabled = false
-    $("endgame").disabled = $("load").disabled = $("demo").disabled = false
+    $("mySide").disabled = $("scanOpen").disabled = false
+    $("middlegame").disabled =
+      $("endgame").disabled =
+      $("load").disabled =
+      $("demo").disabled =
+        false
   }
 }
-setupEditor(names, makeCell, (text) => load(text, "dojo"))
+setupEditor(names, makeCell, load)
 $("open").onclick = () => {
+  $("debugExamples").open = false
   $("err").textContent = ""
   $("modal").showModal()
   $("input").focus()
 }
 $("close").onclick = () => $("modal").close()
 $("load").onclick = () => load($("input").value)
-$("demo").onclick = () => load(example, "game")
-$("endgame").onclick = () => load(endgame, "dojo")
-for (const id of ["dojo", "game"] as const) {
-  $(id).onclick = () => {
-    if (mode !== id)
-      load(
-        sessions.get(id)?.kif ?? (id === "dojo" ? endgame : example),
-        id,
-        true,
-      )
-  }
-}
-$("flip").onclick = () => {
-  if (!current) return
-  reverse = !reverse
-  if (latest?.evidence && !whyPanel.hidden)
-    showEvidence(latest.evidence, latest.candidates[0], myTurn(), reverse)
-  renderBalance()
-  renderCandidateScores()
-  renderReview()
-  draw()
-}
+$("demo").onclick = () => load(example, "w")
+$("middlegame").onclick = () => load(middlegame)
+$("endgame").onclick = () => load(endgame)
 $("ply").onchange = () => go(Number($("ply").value))
 $("first").onclick = () => go(0)
 $("last").onclick = () => go(frames.length - 1)
 $("next").onclick = () => go(ply + 1)
 $("prev").onclick = () => go(ply - 1)
-const dojo = location.search === "?mode=dojo"
-load(dojo ? endgame : example, dojo ? "dojo" : "game")
+const params = new URLSearchParams(location.search)
+if (params.get("example") === "opening") {
+  $("record").hidden = false
+  load(example, "w")
+} else if (params.get("example") === "middlegame") load(middlegame)
+else if (params.get("example") === "endgame" || params.get("mode") === "dojo")
+  load(endgame)
+else load("手合割：平手\n手数----指手---------消費時間--")

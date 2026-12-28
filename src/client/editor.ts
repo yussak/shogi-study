@@ -40,7 +40,7 @@ function placedCode(i: number, code: string) {
   return mustPromote(i, code) ? "+" + code : code
 }
 
-export function toKif(board: string[], hands: Hands, names: Names) {
+export function toKif(board: string[], hands: Hands, names: Names, side = "b") {
   const counts = { ...limits }
   for (const king of ["K", "k"]) {
     const positions = board.flatMap((code, i) =>
@@ -109,28 +109,37 @@ export function toKif(board: string[], hands: Hands, names: Names) {
     ...rows,
     border,
     "先手の持駒：" + bottom,
-    "先手番",
+    side === "w" ? "後手番" : "先手番",
     "手数----指手---------消費時間--",
   ].join("\n")
 }
 
 export function setupEditor(
   names: Names,
-  makeCell: (piece: string) => HTMLButtonElement,
-  start: (kif: string) => Promise<boolean | undefined>,
+  makeCell: (piece: string, flipped: boolean) => HTMLButtonElement,
+  start: (kif: string, side: string) => Promise<boolean | undefined>,
 ) {
   const dialog = $("scan")
   let result: Board, moving: number | string | undefined
-  for (const [id, labels] of [
-    ["scanFiles", files],
-    ["scanRanks", ranks],
-  ]) {
-    for (const text of labels) {
-      const label = document.createElement("span")
-      label.textContent = text
-      $(id).append(label)
+  const side = $("editSide")
+  const reversed = () => side.value === "w"
+  function orient() {
+    for (const [id, labels] of [
+      ["scanFiles", files],
+      ["scanRanks", ranks],
+    ]) {
+      const axis = Array.from(labels, (text) => {
+        const label = document.createElement("span")
+        label.textContent = text
+        return label
+      })
+      $(id).replaceChildren(...(reversed() ? axis.reverse() : axis))
     }
+    $("scanFiles").before($(reversed() ? "blackHand" : "whiteHand"))
+    $("editTools").before($(reversed() ? "whiteHand" : "blackHand"))
+    paint()
   }
+  side.onchange = orient
   let hands: Hands
   for (const w of [false, true]) {
     const row = document.createElement("div")
@@ -174,7 +183,7 @@ export function setupEditor(
   }
   $("resetBoard").onclick = startManual
   function gridButton(i: number) {
-    return $("scanBoard").children[i] as HTMLButtonElement
+    return $("scanBoard").children[reversed() ? 80 - i : i] as HTMLButtonElement
   }
   function setPiece(i: number, code: string) {
     result.cells[i] = { code: placedCode(i, code) }
@@ -229,14 +238,15 @@ export function setupEditor(
     const grid = $("scanBoard")
     grid.replaceChildren()
     result.cells.forEach(({ code }, i) => {
-      const button = makeCell(code)
+      const button = makeCell(code, reversed())
       if (i === result.lastFrom) button.classList.add("last-from")
       button.setAttribute(
         "aria-label",
         coord(i) + (code ? owner(code) + pieces[code.toUpperCase()] : "空欄"),
       )
       button.onclick = () => tapSquare(i)
-      grid.append(button)
+      if (reversed()) grid.prepend(button)
+      else grid.append(button)
     })
     $("scanError").textContent = ""
   }
@@ -260,7 +270,9 @@ export function setupEditor(
   }
   $("scanOpen").onclick = () => {
     $("scanError").textContent = ""
+    side.value = $("mySide").value
     startManual()
+    orient()
     dialog.showModal()
     dialog.scrollTop = 0
   }
@@ -301,14 +313,15 @@ export function setupEditor(
         result.cells.map((c) => c.code),
         hands,
         names,
+        side.value,
       )
       button.disabled = true
       $("scanForm").inert = true
-      if (await start(kif)) {
+      if (await start(kif, side.value)) {
         dialog.close()
       } else
         $("scanError").textContent =
-          "検討を開始できません。後手玉への王手や通信状態を確認してください。"
+          "検討を開始できません。相手玉への王手や通信状態を確認してください。"
     } catch (error) {
       $("scanError").textContent = message(error)
     } finally {

@@ -4,12 +4,15 @@ type Controls = {
   promotion: HTMLDialogElement
   compareDialog: HTMLDialogElement
   review: HTMLDetailsElement
+  debugExamples: HTMLDetailsElement
+  mySide: HTMLSelectElement
+  editSide: HTMLSelectElement
   ply: HTMLSelectElement
   input: HTMLTextAreaElement
 }
 type ButtonId =
-  | "game"
-  | "dojo"
+  | "scanOpen"
+  | "middlegame"
   | "load"
   | "endgame"
   | "demo"

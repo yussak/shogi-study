@@ -22,12 +22,3 @@ export type Trial = {
   otherTurn: boolean
 }
 export type Review = { pair: Trial[]; parent: { ply: number; moves: string[] } }
-export type Mode = "game" | "dojo"
-export type Session = {
-  kif: string
-  ply: number
-  variation: string[]
-  reverse: boolean
-  trials: Map<string, Trial[]>
-  analyses: Map<string, Balance>
-}

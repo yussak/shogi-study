@@ -12,13 +12,13 @@
   <main>
     <header>
       <strong><span class="logo">歩</span>将棋研究室</strong>
-      <div id="modes" role="group" aria-label="学習モード">
-        <button id="game" aria-pressed="true">対局</button>
-        <button id="dojo" aria-pressed="false">終盤道場</button>
-      </div>
+      <label class="side-picker">自分
+        <select id="mySide" aria-label="自分の側">
+          <option value="b">先手</option><option value="w">後手</option>
+        </select>
+      </label>
       <div class="row">
-        <button id="scanOpen" hidden>盤面編集</button>
-        <button id="flip" hidden><span>↻ </span>盤面を反転</button>
+        <button id="scanOpen">盤面編集</button>
         <button class="primary" id="open">
           <span>＋ </span>棋譜を貼り付け
         </button>
@@ -41,16 +41,15 @@
             <div class="tray"></div>
           </div>
         </div>
-        <div id="branch" hidden>
-          <b id="branchTitle" aria-live="polite"></b>
-          <div id="history"></div>
+        <div id="branch">
+          <b id="branchTitle" aria-live="polite">開始局面</b>
           <div class="row">
-            <button id="matta" hidden disabled>待った</button>
-            <button id="undo">↶ 一手戻る</button
-            ><button id="reset">開始局面に戻る</button>
+            <button id="matta" disabled>待った</button>
+            <button id="undo" disabled>↶ 一手戻る</button
+            ><button id="reset" disabled>開始局面に戻る</button>
           </div>
         </div>
-        <nav id="record" inert>
+        <nav id="record" inert hidden>
           <button id="first" aria-label="開始局面">«</button
           ><button id="prev" aria-label="一手戻る">‹</button
           ><select id="ply" aria-label="局面を選択"></select
@@ -59,17 +58,6 @@
         </nav>
       </section>
       <section>
-        <details id="notes" open hidden>
-          <summary>現在の盤面<span id="phase"></span></summary>
-          <p id="point"></p>
-          <p id="question"></p>
-          <details class="facts">
-            <summary>駒の増減と玉の守り</summary>
-            <p id="material"></p>
-            <p id="shelter"></p>
-          </details>
-          <p id="trends" hidden></p>
-        </details>
         <div class="overview">
           <aside id="balance" aria-live="polite" class="pending">
             <span id="nearRate"><small id="nearSide">自分</small><b id="outlook"></b></span>
@@ -122,6 +110,11 @@
   <dialog id="scan" closedby="any" aria-labelledby="scanHeading">
     <div class="row">
       <strong id="scanHeading">盤面編集</strong>
+      <label class="side-picker">自分
+        <select id="editSide" aria-label="編集時の自分の側">
+          <option value="b">先手</option><option value="w">後手</option>
+        </select>
+      </label>
     </div>
     <div id="scanForm">
       <div id="whiteHand" class="hand handEditor"><b>△後手</b></div>
@@ -154,11 +147,15 @@
     ></textarea>
 
     <p id="err" role="alert"></p>
-    <div class="row">
-      <button id="demo">序盤の例題</button>
-      <button id="endgame">終盤の例題</button
-      ><button class="primary" id="load">読み込む</button>
-    </div>
+    <button class="primary" id="load">読み込む</button>
+    <details id="debugExamples">
+      <summary>デバッグ用</summary>
+      <div class="row">
+        <button id="demo">序盤の例題</button>
+        <button id="middlegame">中盤の例題</button>
+        <button id="endgame">終盤の例題</button>
+      </div>
+    </details>
   </dialog>
   <script type="module" src="./main.ts"></script>
 </body>
