@@ -444,38 +444,40 @@
       min-height: 46px;
     }
     #balance {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       margin-bottom: 16px;
-    }
-    #balance .row {
-      font-size: 13px;
-      gap: 4px;
+      font-variant-numeric: tabular-nums;
     }
     #balance.pending,
     #turn:empty {
       visibility: hidden;
     }
-    #balance b {
-      min-height: 1lh;
-      font-size: 16px;
+    #balance span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 4px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    #balance [aria-current="true"] small { color: white; }
+    #balance [aria-current="true"] {
+      background: #b42330;
+      color: white;
     }
     .bar {
-      height: 9px;
-      border-radius: 6px;
-      margin-top: 7px;
+      flex: 1;
+      min-width: 40px;
+      height: 12px;
+      border-radius: 999px;
       overflow: hidden;
-      background: #d29c55;
-      position: relative;
-    }
-    .bar::after {
-      content: "";
-      position: absolute;
-      inset: 0 auto 0 50%;
-      width: 2px;
-      background: white;
+      background: #254f34;
     }
     #fill {
       height: 100%;
-      background: #196456;
+      background: #ffda28;
     }
     .rating {
       font-style: normal;
@@ -694,15 +696,9 @@
         margin: 2px 0;
       }
       #balance {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        gap: 10px;
+        flex: 1 0 150px;
+        gap: 3px;
         margin: 4px 0;
-      }
-      #balance .bar {
-        flex: 1;
-        margin: 0;
       }
       #balance small {
         display: none;
@@ -929,11 +925,9 @@
         </details>
         <div class="overview">
           <aside id="balance" aria-live="polite" class="pending">
-            <div class="row">
-              <small id="nearSide"></small><b id="outlook"></b
-              ><small id="farSide"></small>
-            </div>
+            <span id="nearRate"><small id="nearSide">自分</small><b id="outlook"></b></span>
             <div class="bar" aria-hidden="true"><div id="fill"></div></div>
+            <span id="farRate"><b id="opponentRate"></b><small id="farSide">相手</small></span>
           </aside>
 
           <div class="row">
@@ -1291,10 +1285,16 @@
             width: nearTurn ? 0 : 100,
           }
         : outlook(displayScore(score, nearTurn))
-      $("nearSide").textContent = "自分"
-      $("farSide").textContent = "相手"
-      $("outlook").textContent = mate ? view.label : visibleScore(score)
-      $("fill").style.width = view.width + "%"
+      const near = view.width + "%"
+      const far = 100 - view.width + "%"
+      $("outlook").textContent = near
+      $("opponentRate").textContent = far
+      $("fill").style.width = near
+      $("nearRate").setAttribute("aria-current", String(!mate && nearTurn))
+      $("farRate").setAttribute("aria-current", String(!mate && !nearTurn))
+      const label = "推定勝率 自分 " + near + "、相手 " + far + "（" + view.label + "）"
+      $("balance").setAttribute("aria-label", label)
+      $("balance").title = label
     }
 
     function renderCandidateScores() {
