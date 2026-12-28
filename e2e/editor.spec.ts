@@ -1,95 +1,9 @@
 import { expect, test } from "@playwright/test"
-import { sample, positions } from "./scan-fixture"
-
-test("盤面の検出と照合（再現画像）", async ({ page }) => {
-  await page.goto("/?mode=dojo")
-  for (const [index, width] of [
-    [0, 576],
-    [1, 576],
-    [0, 922],
-  ]) {
-    const buffer = await sample(page, index, width)
-    const codes = await page.evaluate(async (b64) => {
-      const path = "/recognize.js"
-      const { recognize } = await import(path)
-      const { cells } = await recognize(
-        new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]),
-      )
-      return cells.map((c: { code: string }) => c.code || ".")
-    }, buffer.toString("base64"))
-    const errors = positions[index].flatMap((expected, i) =>
-      codes[i] === expected ? [] : [i + " " + expected + "→" + codes[i]],
-    )
-    console.log(index, width, 81 - errors.length, errors)
-    expect.soft(errors.length).toBeLessThanOrEqual(4)
-  }
-})
-
-for (const index of [0, 1]) {
-  test(
-    "再現画像" + (index + 1) + "を修正し、持ち駒を入力して解析",
-    async ({ page }) => {
-      await page.goto("/?mode=dojo")
-      await page.click("#scanOpen")
-      const requests: string[] = []
-      page.on("request", (r) => {
-        if (r.method() === "POST") requests.push(r.postData() || "")
-      })
-      await page.locator("#scanFile").setInputFiles({
-        name: "board.jpg",
-        mimeType: "image/jpeg",
-        buffer: await sample(page, index),
-      })
-      await page.waitForSelector("#original canvas", { state: "attached" })
-      const cells = page.locator("#scanBoard button")
-      await expect(cells).toHaveCount(81)
-      const piece = cells.nth(index ? 0 : 1)
-      const label = await piece.getAttribute("aria-label")
-      await piece.click()
-      await piece.click()
-      await expect(piece).not.toHaveAttribute("aria-label", label!)
-      await piece.click()
-      await piece.click()
-      await expect(piece).toHaveAttribute("aria-label", label!)
-      const hands = index
-        ? { "先手 歩": 5, "後手 銀": 1, "後手 桂": 1, "後手 歩": 2 }
-        : {
-            "先手 銀": 1,
-            "先手 桂": 1,
-            "先手 香": 1,
-            "後手 金": 2,
-            "後手 歩": 4,
-          }
-      await page.click("#editHands")
-      for (const [key, n] of Object.entries(hands))
-        await page
-          .getByLabel(key.replace(" ", "の持ち駒 "))
-          .selectOption(String(n))
-      await page.click("#doneHands")
-      expect(requests).toHaveLength(0)
-      await page.click("#startScan")
-      await expect(page.locator("#scan")).toBeHidden()
-      await expect(page.locator("#near")).toContainText(index ? "歩5" : "銀")
-      await expect(page.locator("#far")).toContainText(index ? "歩2" : "歩4")
-      await page.click("#analyze")
-      await expect(page.locator(".pick").first()).toBeVisible({
-        timeout: 15000,
-      })
-    },
-  )
-}
-
-test("読み取れない画像、初期配置、キャンセルとモード切替", async ({ page }) => {
+test("初期配置、キャンセルとモード切替", async ({ page }) => {
   await page.goto("/")
   await expect(page.locator("#scanOpen")).toBeHidden()
   await page.click("#dojo")
   await page.click("#scanOpen")
-  await page.locator("#scanFile").setInputFiles({
-    name: "bad.jpg",
-    mimeType: "image/jpeg",
-    buffer: Buffer.from("bad"),
-  })
-  await expect(page.locator("#scanStatus")).toContainText("開けません")
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
   await page.mouse.click(2, 2)
   await expect(page.locator("#scan")).toBeHidden()
@@ -102,9 +16,7 @@ test("手動配置は初期の40枚だけを使い、後手番では応手を待
   await page.goto("/?mode=dojo")
   await page.click("#scanOpen")
   const cells = page.locator("#scanBoard button")
-  await expect(page.locator("#editHands")).toBeHidden()
   await cells.nth(40).click()
-  await expect(page.locator("#piecePicker")).toBeHidden()
   await expect(cells.nth(40)).toBeEmpty()
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
   await page.selectOption("#scanSide", "後手")
@@ -114,113 +26,12 @@ test("手動配置は初期の40枚だけを使い、後手番では応手を待
   await expect(page.locator("#matta")).toBeDisabled()
 })
 
-test("玉を金と読み違えたときは先後の対応を使い、同じ側に複数の玉を置かない", async ({
-  page,
-}) => {
-  await page.goto("/?mode=dojo")
-  const result = await page.evaluate(async () => {
-    const path = "/recognize.js"
-    const { resolveKings } = await import(path)
-    const cell = (
-      index: number,
-      code: string,
-      k: number,
-      K: number,
-      alt: number,
-      facing: number,
-      feature: number[],
-    ) => ({
-      index,
-      code,
-      scores: new Map([
-        ["K", K],
-        ["k", k],
-        ["G", alt],
-      ]),
-      alternative: "G",
-      facing,
-      feature: new Float32Array(feature),
-      provisional: false,
-    })
-    const cells = [
-      cell(5, "k", 0.95, 0.4, 0.7, -1, [1, 0]),
-      cell(30, "G", 0.4, 0.78, 0.8, 1, [0, 1]),
-      cell(73, "G", 0.4, 0.79, 0.8, 1, [1, 0]),
-    ]
-    resolveKings(cells)
-    const duplicate = [
-      cell(0, "K", 0.4, 0.84, 0.8, 1, [1, 0]),
-      cell(80, "K", 0.4, 0.95, 0.7, 1, [0, 1]),
-    ]
-    resolveKings(duplicate)
-    return [
-      cells.map((c) => c.code),
-      cells[1].provisional,
-      duplicate.map((c) => c.code),
-    ]
-  })
-  expect(result).toEqual([["k", "K", "G"], true, ["G", "K"]])
-})
-
-test("玉の重複は枚数を表示し、元画像の候補から修正できる", async ({ page }) => {
-  await page.goto("/?mode=dojo")
-  await page.click("#scanOpen")
-  await page.setInputFiles("#scanFile", {
-    name: "board.jpg",
-    mimeType: "image/jpeg",
-    buffer: await sample(page, 0),
-  })
-  await page.waitForSelector("#original canvas", { state: "attached" })
-  const cells = page.locator("#scanBoard button")
-  await cells.nth(0).click()
-  await page.click('[data-code="K"]')
-  await expect(page.locator("#kingHints")).toContainText("先手の玉が2枚")
-  await page.click("#startScan")
-  await expect(page.locator("#scanError")).toContainText("９一・７八")
-  await page.locator("#kingHints button").filter({ hasText: "９一" }).click()
-  await page.click("#emptySquare")
-  await expect(page.locator("#kingHints")).toBeEmpty()
-})
-
-test("異なる字形の玉を修正後、別の局面でも同じ見本で照合する", async ({
-  page,
-}) => {
-  await page.goto("/?mode=dojo")
-  // An intentionally unfamiliar glyph pair isolates matching from the built-in fonts.
-  const scans = [
-    await sample(page, 0, 576, "大王"),
-    await sample(page, 1, 576, "大王"),
-  ]
-  const result = await page.evaluate(
-    async (inputs) => {
-      const path = "/recognize.js"
-      const { recognize, rememberCorrections } = await import(path)
-      const files = inputs.map(
-        (b64) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]),
-      )
-      const first = await recognize(files[0])
-      const next = async () => {
-        const { cells } = await recognize(files[1])
-        return [cells[64].code, cells[17].code]
-      }
-      const before = await next()
-      Object.assign(first.cells[65], { code: "K", edited: true })
-      rememberCorrections(first.cells)
-      return { before, after: await next() }
-    },
-    scans.map((buffer) => buffer.toString("base64")),
-  )
-  expect(result.before).not.toEqual(["K", "k"])
-  expect(result.after).toEqual(["K", "k"])
-})
-
 test("編集を開くと平手が表示され、対局と同じ駒を選んで移動できる", async ({
   page,
 }) => {
   await page.goto("/?mode=dojo")
   await page.click("#scanOpen")
   await expect(page.locator("#initialBoard, #blankBoard")).toHaveCount(0)
-  await expect(page.locator("#scanNote")).toBeEmpty()
   await expect(page.locator("#scanFiles")).toHaveText("９８７６５４３２１")
   await expect(page.locator("#scanRanks")).toHaveText("一二三四五六七八九")
   await expect(page.locator("#scanBoard .cell.away span")).toHaveCount(20)
@@ -237,7 +48,6 @@ test("編集を開くと平手が表示され、対局と同じ駒を選んで�
       ]
     })
   expect(await style("#scanBoard")).toEqual(await style("#board"))
-  await expect(page.locator("#scanBoard .uncertain")).toHaveCount(0)
   const cells = page.locator("#scanBoard button")
   const tap = (i: number) => cells.nth(i).click()
   await expect(cells).toHaveCount(81)
@@ -291,7 +101,6 @@ test("両側の駒取り、成駒の取り戻し、駒台からの配置と初�
   await expect(far).toBeEmpty()
   await tap(54)
   await tap(54)
-  await expect(page.locator("#piecePicker")).toBeHidden()
   await expect(page.locator("#editSquare")).toHaveCount(0)
   await expect(cells.nth(54)).toHaveText("と")
   await tap(54)
@@ -306,7 +115,6 @@ test("両側の駒取り、成駒の取り戻し、駒台からの配置と初�
   await tap(19)
   await expect(near).toHaveText("歩2")
   await expect(page.locator("#scanBoard span")).toHaveCount(38)
-  await expect(page.locator("#editHands")).toBeHidden()
   await near.locator("button").click()
   await tap(36)
   await expect(page.locator("#scanBoard .last-from")).toHaveCount(0)
@@ -332,38 +140,14 @@ test("両側の駒取り、成駒の取り戻し、駒台からの配置と初�
   await expect(page.locator("#scanSide")).toHaveValue("先手")
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
   await expect(cells.nth(70)).toHaveAttribute("aria-label", "２八先手飛車")
-  await expect(page.locator("#scan .chosen, #scanBoard .last-from")).toHaveCount(0)
+  await expect(
+    page.locator("#scan .chosen, #scanBoard .last-from"),
+  ).toHaveCount(0)
   await tap(54)
   await tap(18)
   await page.click("#startScan")
   await expect(page.locator("#near .tray")).toHaveText("歩")
   await expect(page.locator("#far .tray")).toBeEmpty()
-})
-
-test("スクショ上の駒取りと初期配置への復帰", async ({ page }) => {
-  await page.goto("/?mode=dojo")
-  await page.click("#scanOpen")
-  await page.setInputFiles("#scanFile", {
-    name: "board.jpg",
-    mimeType: "image/jpeg",
-    buffer: await sample(page, 0),
-  })
-  await page.waitForSelector("#original canvas", { state: "attached" })
-  const cells = page.locator("#scanBoard button")
-  await expect(page.locator("#editHands")).toBeVisible()
-  await cells.nth(0).click()
-  await page.click('[data-code="P"]')
-  await expect(cells.nth(0)).toHaveText("と")
-  await cells.nth(66).click()
-  await cells.nth(58).click()
-  await expect(page.locator("#blackHand .tray")).toHaveText("角")
-  await page.click("#resetBoard")
-  await expect(page.locator("#originalDetails")).toBeHidden()
-  await expect(page.locator("#editHands")).toBeHidden()
-  await cells.nth(40).click()
-  await expect(page.locator("#piecePicker")).toBeHidden()
-  await expect(page.locator("#blackHand .tray")).toBeEmpty()
-  await expect(page.locator("#scanBoard span")).toHaveCount(40)
 })
 
 test("再タップで先後を保って成・不成を切り替え、玉と金は変えない", async ({
@@ -395,24 +179,6 @@ test("再タップで先後を保って成・不成を切り替え、玉と金�
     await cell.click()
     await expect(cell).toHaveAttribute("aria-label", original!)
   }
-})
-
-test("玉がない画像では枚数を表示し検討を開始しない", async ({ page }) => {
-  await page.goto("/?mode=dojo")
-  await page.click("#scanOpen")
-  await page.setInputFiles("#scanFile", {
-    name: "missing.jpg",
-    mimeType: "image/jpeg",
-    buffer: await sample(page, 0, 576, "金将"),
-  })
-  await page.waitForSelector("#original canvas", { state: "attached" })
-  await page.locator("#kingHints button").filter({ hasText: "３三" }).click()
-  await page.click('[data-code="G"]')
-  await expect(page.locator("#kingHints")).toContainText(
-    "先手の玉を検出できません",
-  )
-  await page.click("#startScan")
-  await expect(page.locator("#scanError")).toContainText("先手の玉が0枚")
 })
 
 test("行き所がない段だけ自動で成り、そこでは不成に戻せない", async ({

@@ -11,12 +11,10 @@ import { analyze } from "./engine.ts"
 export const app = new Hono()
 const board = readFileSync(new URL("./board.html", import.meta.url), "utf8")
 app.get("/", (c) => c.html(board))
-for (const file of ["scan.js", "recognize.js"]) {
-  const source = readFileSync(new URL("./" + file, import.meta.url), "utf8")
-  app.get("/" + file, (c) =>
-    c.body(source, 200, { "Content-Type": "text/javascript; charset=utf-8" }),
-  )
-}
+const editor = readFileSync(new URL("./editor.js", import.meta.url), "utf8")
+app.get("/editor.js", (c) =>
+  c.body(editor, 200, { "Content-Type": "text/javascript; charset=utf-8" }),
+)
 const feedback = readFileSync(new URL("./feedback.js", import.meta.url), "utf8")
 app.get("/feedback.js", (c) =>
   c.body(feedback, 200, { "Content-Type": "text/javascript; charset=utf-8" }),
