@@ -1,3 +1,4 @@
+import { compareLines } from "./compare.ts"
 import { lineEvidence, outlookFacts } from "./outlook.ts"
 import { Position } from "tsshogi"
 import { positionNotes, trends } from "./positionNotes.ts"
@@ -11,6 +12,10 @@ import { analyze } from "./engine.ts"
 export const app = new Hono()
 const board = readFileSync(new URL("./board.html", import.meta.url), "utf8")
 app.get("/", (c) => c.html(board))
+const comparison = readFileSync(new URL("./comparison.js", import.meta.url), "utf8")
+app.get("/comparison.js", (c) =>
+  c.body(comparison, 200, { "Content-Type": "text/javascript; charset=utf-8" }),
+)
 const editor = readFileSync(new URL("./editor.js", import.meta.url), "utf8")
 app.get("/editor.js", (c) =>
   c.body(editor, 200, { "Content-Type": "text/javascript; charset=utf-8" }),
@@ -47,6 +52,7 @@ app.post("/api/kif", async (c) => {
       kif: unknown
       ply?: number
       variation?: unknown
+      compareLines?: unknown
       outlookMoves?: unknown
       outlookLine?: unknown
       positionOnly?: boolean
@@ -84,6 +90,13 @@ app.post("/api/kif", async (c) => {
       { error: "この手は指せません。検討手順を確認してください。" },
       400,
     )
+  }
+  if (input.compareLines !== undefined) {
+    try {
+      return c.json(compareLines(branch.position, input.compareLines))
+    } catch {
+      return c.json({error: "比較する手順を再現できません。"}, 400)
+    }
   }
   if (input.outlookMoves !== undefined) {
     const moves = input.outlookMoves
