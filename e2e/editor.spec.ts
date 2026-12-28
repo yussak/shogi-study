@@ -1,16 +1,15 @@
 import { expect, test } from "@playwright/test"
-test("初期配置、キャンセルとモード切替", async ({ page }) => {
+test("初期配置から編集でき、キャンセルしても元の盤を保つ", async ({ page }) => {
   await page.goto("/")
-  await expect(page.locator("#scanOpen")).toBeHidden()
-  await page.click("#dojo")
+  await expect(page.locator("#modes")).toHaveCount(0)
   await page.click("#scanOpen")
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
   await page.mouse.click(2, 2)
   await expect(page.locator("#scan")).toBeHidden()
-  await expect(page.locator('[data-square="5e"]')).toHaveText("馬")
+  await expect(page.locator('[data-square="5e"]')).toBeEmpty()
 })
 
-test("手動配置は初期の40枚だけを使い、必ず先手番で開始する", async ({
+test("手動配置は初期の40枚だけを使い、初期値は先手番で開始する", async ({
   page,
 }) => {
   await page.goto("/?mode=dojo")
@@ -19,7 +18,7 @@ test("手動配置は初期の40枚だけを使い、必ず先手番で開始す
   await cells.nth(40).click()
   await expect(cells.nth(40)).toBeEmpty()
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
-  await expect(page.locator("#scan select")).toHaveCount(0)
+  await expect(page.locator("#editSide")).toHaveValue("b")
   await cells.nth(20).click()
   await cells.nth(29).click()
   await page.click("#startScan")
@@ -311,4 +310,19 @@ test.describe("盤面編集の外側タップ", () => {
     await page.keyboard.press("Escape")
     await expect(dialog).toBeHidden()
   })
+})
+
+test("編集で後手を選び、配置と手番を保って検討を始める", async ({ page }) => {
+  await page.goto("/")
+  await page.click("#scanOpen")
+  await page.selectOption("#editSide", "w")
+  const cells = page.locator("#scanBoard button")
+  await expect(cells.first()).toHaveAttribute("aria-label", /１九/)
+  await cells.nth(60).click()
+  await cells.nth(51).click()
+  await page.click("#startScan")
+  await expect(page.locator("#near b")).toHaveText("△後手")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await expect(page.locator('[data-square="7d"]')).toHaveText("歩")
+  await expect(page.locator("#aiReply")).toBeHidden()
 })
