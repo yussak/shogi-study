@@ -1,39 +1,6 @@
 import { expect, test } from "vitest"
-import { Position } from "tsshogi"
-import { parseInfo, replay, sfen, summarize } from "./analysis.ts"
-import { app } from "../app.ts"
-
-test("fixture is the position after two pawn moves", () => {
-  const p = new Position()
-  for (const move of ["7g7f", "3c3d"]) p.doMove(p.createMoveByUSI(move)!)
-  expect(p.getSFEN(3)).toBe(sfen)
-})
-
-test("distinguishes signed cp, mate and bounds", () => {
-  const info = (s: string) =>
-    parseInfo("info depth 8 multipv 1 score " + s + " pv 2g2f")
-  expect(info("cp -12")?.score).toEqual({ type: "cp", value: -12 })
-  expect(info("mate 3")?.score).toEqual({ type: "mate", value: 3 })
-  expect(info("mate -")?.score.value).toBe("-")
-  expect(info("cp 32 lowerbound")).toBeUndefined()
-})
-
-test("does not backfill missing ranks with earlier depths", () => {
-  expect(() =>
-    summarize(
-      [
-        "info depth 8 score cp 12 multipv 1 pv 2g2f",
-        "info depth 8 score cp 11 multipv 2 pv 6i7h",
-        "info depth 7 score cp 10 multipv 3 pv 9g9f",
-      ],
-      "2g2f",
-    ),
-  ).toThrow("Incomplete")
-})
-
-test("validates later moves as well", () => {
-  expect(() => replay(["2g2f", "9g9f"])).toThrow("Illegal")
-})
+import { app } from "./app.ts"
+import { replay } from "./infrastructure/engine/analysis.ts"
 
 test("real engine returns three distinct legal lines via Hono", async () => {
   const res = await app.request("/api/analysis")
@@ -58,9 +25,13 @@ test("serves the board at the root", async () => {
   expect(response.headers.get("content-type")).toContain("text/html")
   const html = await response.text()
   expect(html).toContain('id="board"')
-  for (const [extension, mime] of [["js", "javascript"], ["css", "text/css"]]) {
+  for (const [extension, mime] of [
+    ["js", "javascript"],
+    ["css", "text/css"],
+  ]) {
     const asset = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)]
-      .map(match => match[1]).find(path => path.endsWith("." + extension))
+      .map((match) => match[1])
+      .find((path) => path.endsWith("." + extension))
     expect(asset).toBeDefined()
     const file = await app.request(asset!)
     expect(file.status).toBe(200)
@@ -107,19 +78,4 @@ test("invalid moves, unknown input and out of range ply fail before search", asy
   for (const kif of ["garbage", interrupted.replace("７六歩", "７五歩")])
     expect((await requestKif(kif)).status).toBe(400)
   expect((await requestKif(interrupted, 4)).status).toBe(400)
-})
-
-test("銀成と銀不成の表記を残し、どちらの王手も同じラベルで示す", () => {
-  const { candidates } = summarize(
-    [
-      "info depth 8 multipv 1 score cp 165 pv 3c2b+",
-      "info depth 8 multipv 2 score cp 25 pv 3c2b",
-    ],
-    "3c2b+",
-    "6g1k/7p1/6S1p/9/9/1g7/p8/1K5+B1/9 b RGPs 5",
-    2,
-  )
-  expect(candidates.map((c) => c.purpose)).toEqual(["王手", "王手"])
-  expect(candidates[0].notation[0]).toContain("２二銀成")
-  expect(candidates[1].notation[0]).toContain("２二銀不成")
 })

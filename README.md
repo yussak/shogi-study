@@ -127,7 +127,7 @@ flowchart LR
     API <-->|局面・解説文| Hints["解説生成"]
 ```
 
-[サーバー](src/backend/app.ts)は[やねうら王を子プロセスで実行](src/backend/engine/engine.ts)し、候補手・評価値・読み筋を取得します。[解説](src/backend/domain/hints.ts)は駒取り、王手、駒の利きの変化などをルールで判定して生成します。外部LLMは使いません。解説は盤上で確認できる特徴に絞っており、数手先の狙いまでは説明できない場合があります。
+[サーバー](src/backend/app.ts)は[やねうら王を子プロセスで実行](src/backend/infrastructure/engine/engine.ts)し、候補手・評価値・読み筋を取得します。[解説](src/backend/domain/hints.ts)は駒取り、王手、駒の利きの変化などをルールで判定して生成します。外部LLMは使いません。解説は盤上で確認できる特徴に絞っており、数手先の狙いまでは説明できない場合があります。
 
 ## 開発・テスト
 
