@@ -378,7 +378,24 @@ export function setupScan(names, makeCell, start) {
   }
   $("emptySquare").onclick = () => choose("")
   $("cancelSquare").onclick = () => picker.close()
-  $("cancelScan").onclick = () => dialog.close()
+  // Older browsers lack native dialog light dismissal.
+  if (!("closedBy" in dialog)) {
+    let startedOutside = false
+    function outside(event) {
+      if (event.target !== dialog) return false
+      const { left, right, top, bottom } = dialog.getBoundingClientRect()
+      const { clientX: x, clientY: y } = event
+      return x < left || x >= right || y < top || y >= bottom
+    }
+    dialog.onpointerdown = (event) => {
+      startedOutside = outside(event)
+    }
+    dialog.onclick = (event) => {
+      if (startedOutside && outside(event) && !$("scanForm").inert)
+        dialog.close()
+      startedOutside = false
+    }
+  }
   $("scanOpen").onclick = () => {
     $("scanError").textContent = ""
     $("scanStatus").textContent = ""
@@ -388,7 +405,7 @@ export function setupScan(names, makeCell, start) {
     dialog.scrollTop = 0
   }
   dialog.oncancel = (event) => {
-    if ($("cancelScan").disabled) event.preventDefault()
+    if ($("scanForm").inert) event.preventDefault()
   }
   dialog.onclose = () => {
     sequence++
@@ -469,10 +486,7 @@ export function setupScan(names, makeCell, start) {
         names,
       )
       button.disabled = true
-      $("scanForm").inert =
-        $("cancelScan").disabled =
-        $("scanFile").disabled =
-          true
+      $("scanForm").inert = $("scanFile").disabled = true
       if (await start(kif)) {
         rememberCorrections(result.cells)
         dialog.close()
@@ -484,10 +498,7 @@ export function setupScan(names, makeCell, start) {
       if (error.message.includes("の玉") && $("kingHints").childElementCount)
         $("kingHints").scrollIntoView({ block: "center" })
     } finally {
-      $("scanForm").inert =
-        $("cancelScan").disabled =
-        $("scanFile").disabled =
-          false
+      $("scanForm").inert = $("scanFile").disabled = false
       button.disabled = false
     }
   }

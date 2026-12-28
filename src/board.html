@@ -975,11 +975,10 @@
       </div>
     </form>
   </dialog>
-  <dialog id="scan" aria-labelledby="scanHeading">
+  <dialog id="scan" closedby="any" aria-labelledby="scanHeading">
     <div class="row">
       <strong id="scanHeading">盤面編集</strong>
       <label class="fileButton">スクショを選ぶ<input type="file" id="scanFile" accept="image/png,image/jpeg,image/webp"></label>
-      <button id="cancelScan">閉じる</button>
     </div>
     <div id="scanStatus" role="status"></div>
     <div id="scanForm">

@@ -91,7 +91,8 @@ test("読み取れない画像、初期配置、キャンセルとモード切�
   })
   await expect(page.locator("#scanStatus")).toContainText("開けません")
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
-  await page.click("#cancelScan")
+  await page.mouse.click(2, 2)
+  await expect(page.locator("#scan")).toBeHidden()
   await expect(page.locator('[data-square="5e"]')).toHaveText("馬")
 })
 
@@ -445,9 +446,7 @@ test("行き所がない段だけ自動で成り、そこでは不成に戻せ�
   await expect(cells.nth(18)).toHaveText("と")
 })
 
-test("駒台からの配置や入れ替えでも行き所を判定する", async ({
-  page,
-}) => {
+test("駒台からの配置や入れ替えでも行き所を判定する", async ({ page }) => {
   await page.goto("/?mode=dojo")
   await page.click("#scanOpen")
   const cells = page.locator("#scanBoard button")
@@ -506,3 +505,35 @@ for (const [side, from] of [
     },
   )
 }
+
+test.describe("盤面編集の外側タップ", () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 820 } })
+
+  test("内側では閉じず、外側では盤・持ち駒・手番を反映せずに閉じる", async ({
+    page,
+  }) => {
+    await page.goto("/?mode=dojo")
+    await page.waitForSelector('[data-square="5e"]')
+    const study = page.locator("#board, #far, #near, #turn")
+    const before = await study.allTextContents()
+    await page.tap("#scanOpen")
+    const dialog = page.locator("#scan")
+    await expect(dialog.getByRole("button", { name: "閉じる" })).toHaveCount(0)
+    await dialog.tap({ position: { x: 6, y: 40 } })
+    await expect(dialog).toBeVisible()
+    const cells = page.locator("#scanBoard button")
+    await cells.nth(54).tap()
+    await cells.nth(18).tap()
+    await expect(page.locator("#blackHand .tray")).toHaveText("歩")
+    await page.selectOption("#scanSide", "後手")
+    await page.touchscreen.tap(180, 45)
+    await expect(dialog).toBeHidden()
+    expect(await study.allTextContents()).toEqual(before)
+    await page.tap("#scanOpen")
+    await expect(cells.nth(54)).toHaveText("歩")
+    await expect(page.locator("#blackHand .tray")).toBeEmpty()
+    await expect(page.locator("#scanSide")).toHaveValue("先手")
+    await page.keyboard.press("Escape")
+    await expect(dialog).toBeHidden()
+  })
+})
