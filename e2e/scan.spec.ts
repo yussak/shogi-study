@@ -43,14 +43,14 @@ for (const index of [0, 1]) {
       await page.waitForSelector("#original canvas", { state: "attached" })
       const cells = page.locator("#scanBoard button")
       await expect(cells).toHaveCount(81)
-      await cells.nth(0).click()
-      if (index) await page.click("#editSquare")
-      await page.click('[data-code="K"]')
-      await page.click("#startScan")
-      await expect(page.locator("#scanError")).toContainText("先手の玉")
-      await cells.nth(0).click()
-      await page.click("#editSquare")
-      await page.click(index ? '[data-code="l"]' : "#emptySquare")
+      const piece = cells.nth(index ? 0 : 1)
+      const label = await piece.getAttribute("aria-label")
+      await piece.click()
+      await piece.click()
+      await expect(piece).not.toHaveAttribute("aria-label", label!)
+      await piece.click()
+      await piece.click()
+      await expect(piece).toHaveAttribute("aria-label", label!)
       const hands = index
         ? { "先手 歩": 5, "後手 銀": 1, "後手 桂": 1, "後手 歩": 2 }
         : {
@@ -102,9 +102,7 @@ test("手動で作った後手番では応手を待ち、二歩を拒否する",
   await page.click('[data-code="P"]')
   await page.click("#startScan")
   await expect(page.locator("#scanError")).toContainText("二歩")
-  await page.locator("#scanBoard button").nth(40).click()
-  await page.click("#editSquare")
-  await page.click("#emptySquare")
+  await page.click("#resetBoard")
   await page.selectOption("#scanSide", "後手")
   await page.click("#startScan")
   await expect(page.locator("#turn")).toHaveText("相手の番")
@@ -160,9 +158,7 @@ test("玉を金と読み違えたときは先後の対応を使い、同じ側�
   expect(result).toEqual([["k", "K", "G"], true, ["G", "K"]])
 })
 
-test("玉の不足・重複は枚数を表示し、元画像の候補から修正できる", async ({
-  page,
-}) => {
+test("玉の重複は枚数を表示し、元画像の候補から修正できる", async ({ page }) => {
   await page.goto("/?mode=dojo")
   await page.click("#scanOpen")
   await page.setInputFiles("#scanFile", {
@@ -179,17 +175,6 @@ test("玉の不足・重複は枚数を表示し、元画像の候補から修�
   await expect(page.locator("#scanError")).toContainText("９一・７八")
   await page.locator("#kingHints button").filter({ hasText: "９一" }).click()
   await page.click("#emptySquare")
-  await cells.nth(65).click()
-  await page.click("#editSquare")
-  await page.click('[data-code="G"]')
-  await expect(page.locator("#kingHints")).toContainText(
-    "先手の玉を検出できません",
-  )
-  await page.click("#startScan")
-  await expect(page.locator("#scanError")).toContainText("先手の玉が0枚")
-  await cells.nth(65).click()
-  await page.click("#editSquare")
-  await page.click('[data-code="K"]')
   await expect(page.locator("#kingHints")).toBeEmpty()
 })
 
@@ -277,9 +262,8 @@ test("編集を開くと平手が表示され、対局と同じ駒を選んで�
   await tap(80)
   await expect(cells.nth(80)).toHaveAttribute("aria-label", "１九後手龍王")
   await tap(80)
-  await page.click("#editSquare")
-  await page.click("#emptySquare")
-  await expect(cells.nth(80)).toHaveText("")
+  await tap(80)
+  await expect(cells.nth(80)).toHaveAttribute("aria-label", "１九後手飛車")
 })
 
 test("両側の駒取り、成駒の取り戻し、駒台からの配置と初期化", async ({
@@ -296,7 +280,11 @@ test("両側の駒取り、成駒の取り戻し、駒台からの配置と初�
   await tap(54)
   await tap(54)
   await expect(page.locator("#piecePicker")).toBeHidden()
-  await expect(page.locator("#editSquare")).toBeDisabled()
+  await expect(page.locator("#editSquare")).toHaveCount(0)
+  await expect(cells.nth(54)).toHaveText("と")
+  await tap(54)
+  await tap(54)
+  await expect(cells.nth(54)).toHaveText("歩")
   await tap(54)
   await tap(18)
   await expect(cells.nth(54)).toBeEmpty()
@@ -313,8 +301,8 @@ test("両側の駒取り、成駒の取り戻し、駒台からの配置と初�
   await tap(37)
   await expect(near).toBeEmpty()
   await tap(70)
-  await page.click("#editSquare")
-  await page.click('[data-code="+R"]')
+  await tap(70)
+  await expect(cells.nth(70)).toHaveText("龍")
   await tap(20)
   await tap(70)
   await expect(far).toHaveText("飛")
@@ -352,4 +340,53 @@ test("スクショ上の駒取りと初期配置への復帰", async ({ page }) 
   await expect(page.locator("#originalDetails")).toBeHidden()
   await expect(page.locator("#blackHand .tray")).toBeEmpty()
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
+})
+
+test("再タップで先後を保って成・不成を切り替え、玉と金は変えない", async ({
+  page,
+}) => {
+  await page.goto("/?mode=dojo")
+  await page.click("#scanOpen")
+  const cells = page.locator("#scanBoard button")
+  for (const [i, name] of [
+    [0, "成香"],
+    [1, "成桂"],
+    [2, "成銀"],
+    [3, "金将"],
+    [4, "玉将"],
+    [16, "龍馬"],
+    [70, "龍王"],
+    [54, "と"],
+  ] as const) {
+    const cell = cells.nth(i)
+    const original = await cell.getAttribute("aria-label")
+    await cell.click()
+    await cell.click()
+    await expect(cell).toHaveAttribute(
+      "aria-label",
+      original!.slice(0, 4) + name,
+    )
+    await expect(page.locator("#scanBoard .chosen")).toHaveCount(0)
+    await cell.click()
+    await cell.click()
+    await expect(cell).toHaveAttribute("aria-label", original!)
+  }
+})
+
+test("玉がない画像では枚数を表示し検討を開始しない", async ({ page }) => {
+  await page.goto("/?mode=dojo")
+  await page.click("#scanOpen")
+  await page.setInputFiles("#scanFile", {
+    name: "missing.jpg",
+    mimeType: "image/jpeg",
+    buffer: await sample(page, 0, 576, "金将"),
+  })
+  await page.waitForSelector("#original canvas", { state: "attached" })
+  await page.locator("#kingHints button").filter({ hasText: "３三" }).click()
+  await page.click('[data-code="G"]')
+  await expect(page.locator("#kingHints")).toContainText(
+    "先手の玉を検出できません",
+  )
+  await page.click("#startScan")
+  await expect(page.locator("#scanError")).toContainText("先手の玉が0枚")
 })

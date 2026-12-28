@@ -182,7 +182,6 @@ export function setupScan(names, makeCell, start) {
   $("doneHands").onclick = () => $("handPicker").close()
   $("handPicker").onclose = () => paint()
   $("resetBoard").onclick = startManual
-  $("editSquare").onclick = () => edit(moving)
   function showKings() {
     const box = $("kingHints")
     box.replaceChildren()
@@ -254,10 +253,15 @@ export function setupScan(names, makeCell, start) {
       moving = i
       gridButton(i).classList.add("chosen")
       gridButton(i).setAttribute("aria-pressed", "true")
-      $("editSquare").disabled = false
       return
     }
-    if (moving === i) return paint()
+    if (moving === i) {
+      const next = target.startsWith("+") ? target.slice(1) : "+" + target
+      if (pieces[next.toUpperCase()]) setPiece(i, next)
+      paint()
+      gridButton(i).focus({ preventScroll: true })
+      return
+    }
     if (typeof moving === "string") {
       if (target) return
       const hand = hands.get(moving)
@@ -289,7 +293,6 @@ export function setupScan(names, makeCell, start) {
 
   function paint() {
     moving = undefined
-    $("editSquare").disabled = true
     drawHands()
     const grid = $("scanBoard")
     grid.replaceChildren()
