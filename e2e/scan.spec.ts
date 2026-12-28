@@ -35,13 +35,11 @@ for (const index of [0, 1]) {
       page.on("request", (r) => {
         if (r.method() === "POST") requests.push(r.postData() || "")
       })
-      await page
-        .locator("#scanFile")
-        .setInputFiles({
-          name: "board.jpg",
-          mimeType: "image/jpeg",
-          buffer: await sample(page, index),
-        })
+      await page.locator("#scanFile").setInputFiles({
+        name: "board.jpg",
+        mimeType: "image/jpeg",
+        buffer: await sample(page, index),
+      })
       const cells = page.locator("#scanBoard button")
       await expect(cells).toHaveCount(81)
       await cells.nth(0).click()
@@ -81,13 +79,11 @@ test("読み取れない画像、空の盤、キャンセルとモード切替",
   await expect(page.locator("#scanOpen")).toBeHidden()
   await page.click("#dojo")
   await page.click("#scanOpen")
-  await page
-    .locator("#scanFile")
-    .setInputFiles({
-      name: "bad.jpg",
-      mimeType: "image/jpeg",
-      buffer: Buffer.from("bad"),
-    })
+  await page.locator("#scanFile").setInputFiles({
+    name: "bad.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("bad"),
+  })
   await expect(page.locator("#scanStatus")).toContainText("開けません")
   await page.click("#blankBoard")
   await page.click("#startScan")
@@ -118,4 +114,114 @@ test("手動で作った後手番では応手を待ち、二歩を拒否する",
   await expect(page.locator("#turn")).toHaveText("相手の番")
   await expect(page.locator("#aiReply")).toBeEnabled()
   await expect(page.locator("#matta")).toBeDisabled()
+})
+
+test("玉を金と読み違えたときは先後の対応を使い、同じ側に複数の玉を置かない", async ({
+  page,
+}) => {
+  await page.goto("/?mode=dojo")
+  const result = await page.evaluate(async () => {
+    const path = "/recognize.js"
+    const { resolveKings } = await import(path)
+    const cell = (
+      index: number,
+      code: string,
+      k: number,
+      K: number,
+      alt: number,
+      facing: number,
+      feature: number[],
+    ) => ({
+      index,
+      code,
+      scores: new Map([
+        ["K", K],
+        ["k", k],
+        ["G", alt],
+      ]),
+      alternative: "G",
+      facing,
+      feature: new Float32Array(feature),
+      provisional: false,
+    })
+    const cells = [
+      cell(5, "k", 0.95, 0.4, 0.7, -1, [1, 0]),
+      cell(30, "G", 0.4, 0.78, 0.8, 1, [0, 1]),
+      cell(73, "G", 0.4, 0.79, 0.8, 1, [1, 0]),
+    ]
+    resolveKings(cells)
+    const duplicate = [
+      cell(0, "K", 0.4, 0.84, 0.8, 1, [1, 0]),
+      cell(80, "K", 0.4, 0.95, 0.7, 1, [0, 1]),
+    ]
+    resolveKings(duplicate)
+    return [
+      cells.map((c) => c.code),
+      cells[1].provisional,
+      duplicate.map((c) => c.code),
+    ]
+  })
+  expect(result).toEqual([["k", "K", "G"], true, ["G", "K"]])
+})
+
+test("玉の不足・重複は枚数を表示し、元画像の候補から修正できる", async ({
+  page,
+}) => {
+  await page.goto("/?mode=dojo")
+  await page.click("#scanOpen")
+  await page.setInputFiles("#scanFile", {
+    name: "board.jpg",
+    mimeType: "image/jpeg",
+    buffer: await sample(page, 0),
+  })
+  const cells = page.locator("#scanBoard button")
+  await cells.nth(0).click()
+  await page.click('[data-code="K"]')
+  await expect(page.locator("#kingHints")).toContainText("先手の玉が2枚")
+  await page.click("#startScan")
+  await expect(page.locator("#scanError")).toContainText("９一・７八")
+  await page.locator("#kingHints button").filter({ hasText: "９一" }).click()
+  await page.click("#emptySquare")
+  await cells.nth(65).click()
+  await page.click('[data-code="G"]')
+  await expect(page.locator("#kingHints")).toContainText(
+    "先手の玉を検出できません",
+  )
+  await page.click("#startScan")
+  await expect(page.locator("#scanError")).toContainText("先手の玉が0枚")
+  await cells.nth(65).click()
+  await page.click('[data-code="K"]')
+  await expect(page.locator("#kingHints")).toBeEmpty()
+})
+
+test("異なる字形の玉を修正後、別の局面でも同じ見本で照合する", async ({
+  page,
+}) => {
+  await page.goto("/?mode=dojo")
+  // An intentionally unfamiliar glyph pair isolates matching from the built-in fonts.
+  const scans = [
+    await sample(page, 0, 576, "大王"),
+    await sample(page, 1, 576, "大王"),
+  ]
+  const result = await page.evaluate(
+    async (inputs) => {
+      const path = "/recognize.js"
+      const { recognize, rememberCorrections } = await import(path)
+      const files = inputs.map(
+        (b64) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]),
+      )
+      const first = await recognize(files[0])
+      const next = async () => {
+        const { cells } = await recognize(files[1])
+        return [cells[64].code, cells[17].code]
+      }
+      const before = await next()
+      Object.assign(first.cells[65], { code: "K", edited: true })
+      rememberCorrections(first.cells)
+      return { before, after: await next() }
+    },
+    scans.map((buffer) => buffer.toString("base64")),
+  )
+  expect(result.before).not.toEqual(["K", "k"])
+  expect(result.after).toEqual(["K", "k"])
 })

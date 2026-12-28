@@ -26,9 +26,14 @@ export const positions = [
   ],
 ].map((rows) => rows.join(" ").split(" "))
 
-export async function sample(page: Page, index: number, width = 576) {
+export async function sample(
+  page: Page,
+  index: number,
+  width = 576,
+  kingLabel = "玉将",
+) {
   const uri = await page.evaluate(
-    ({ board, width, index }) => {
+    ({ board, width, index, kingLabel }) => {
       const canvas = document.createElement("canvas")
       canvas.width = width
       canvas.height = Math.round((1280 * width) / 576)
@@ -61,7 +66,7 @@ export async function sample(page: Page, index: number, width = 576) {
         G: "金将",
         B: "角行",
         R: "飛車",
-        K: "玉将",
+        K: kingLabel,
         "+P": "と",
         "+S": "全",
         "+R": "龍王",
@@ -103,7 +108,7 @@ export async function sample(page: Page, index: number, width = 576) {
       }
       return canvas.toDataURL("image/jpeg", 0.91)
     },
-    { board: positions[index], width, index },
+    { board: positions[index], width, index, kingLabel },
   )
   return Buffer.from(uri.split(",")[1], "base64")
 }
