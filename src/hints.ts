@@ -14,21 +14,32 @@ export function hint(sfen: string, usi: string) {
   return explainMove(sfen, usi).reason
 }
 
-export function explainMove(sfen: string, usi: string, reply?: string) {
-  const p = Position.newBySFEN(sfen)!
+export function explainMove(
+  sfen: string,
+  usi: string,
+  reply?: string,
+  follow?: string,
+) {
+  const prior = Position.newBySFEN(sfen)!
+  const p = prior.clone()
   const m = p.createMoveByUSI(usi)!
   const side = p.color
   const checked = p.checked
-  const before = new Set(Square.all.filter((s) => p.board.hasPower(s, side)))
+  p.doMove(m)
   // Use coordinates relative to the mover so the patterns work on both sides.
   const sq = (f: number, r: number) =>
     side === "black" ? new Square(f, r) : new Square(10 - f, 10 - r)
-  const at = (f: number, r: number) => p.board.at(sq(f, r))
+  const at = (f: number, r: number) => prior.board.at(sq(f, r))
   const own = (f: number, r: number, piece: string) =>
     at(f, r)?.color === side && at(f, r)?.sfen.toUpperCase() === piece
   const dest = (f: number, r: number) => m.to.equals(sq(f, r))
   const point = (f: number, r: number) => label(sq(f, r))
-  if (!checked && !m.capturedPieceType && m.from instanceof Square) {
+  if (
+    !p.checked &&
+    !checked &&
+    !m.capturedPieceType &&
+    m.from instanceof Square
+  ) {
     if (
       m.pieceType === "gold" &&
       dest(7, 8) &&
@@ -78,68 +89,287 @@ export function explainMove(sfen: string, usi: string, reply?: string) {
           "歩とぶつけ、相手が歩で取れば飛車で取り返す狙いです。",
       }
   }
-  p.doMove(m)
-  const facts = []
-  if (m.capturedPieceType)
-    facts.push(
-      label(m.to) +
-        "の" +
-        name(m.capturedPieceType) +
-        "を取り、" +
-        name(unpromotedPieceType(m.capturedPieceType)) +
-        "を持ち駒にします。",
-    )
-  if (m.promote)
-    facts.push(
-      name(m.pieceType) + "が" + name(p.board.at(m.to)!.type) + "に成ります。",
-    )
-  if (p.checked) facts.push("相手の玉に王手をかけ、応手を限定します。")
-  const added = Square.all.filter(
-    (s) => !before.has(s) && p.board.hasPower(s, side),
-  )
-  const target =
-    added.find((s) => p.board.at(s) && p.board.at(s)?.color !== side) ??
-    added.find((s) => p.board.at(s))
-  if (target && !p.checked) {
-    const piece = p.board.at(target)!
-    facts.push(
-      label(target) +
-        "の" +
-        name(piece.type) +
-        (piece.color === side
-          ? "に新しく守りが付きます。"
-          : "を新たに攻めます。"),
-    )
-  }
-  if (!facts.length && added.length)
-    facts.push(
-      added.slice(0, 3).map(label).join("・") +
-        "に新しく利きが届きます。相手がその地点を使いにくくなります。",
-    )
-  const response = reply && p.createMoveByUSI(reply)
-  if (response && response.to.equals(m.to) && response.capturedPieceType)
-    facts.push(
-      "読み筋では、相手は" +
+  const enemy = p.color
+  const king = p.board.findKing(enemy)
+  const moved = name(p.board.at(m.to)!.type)
+  const captured = m.capturedPieceType
+  const gained = captured && unpromotedPieceType(captured)
+  const response = reply ? p.createMoveByUSI(reply) : null
+  const line = p.clone()
+  const next =
+    response && line.doMove(response) && follow
+      ? line.createMoveByUSI(follow)
+      : null
+  const captureLine =
+    next && next.capturedPieceType
+      ? label(next.to) + "の" + name(next.capturedPieceType) + "を取れます。"
+      : ""
+
+  const continuation = captureLine ? "続いて" + captureLine : ""
+  if (p.checked) {
+    let reason = "王手で相手の応手を限定します。"
+    if (response?.to.equals(m.to) && response.capturedPieceType)
+      reason =
+        "読み筋では、相手は" +
         name(response.pieceType) +
         "で" +
         label(m.to) +
         "の" +
-        name(response.capturedPieceType) +
-        "を取ります。",
-    )
+        moved +
+        "を取ります。"
+    else if (response?.pieceType === "king")
+      reason =
+        "読み筋では、王手で相手の玉を" + label(response.to) + "へ追います。"
+    else if (response)
+      reason =
+        "読み筋では、相手は" +
+        label(response.to) +
+        name(response.pieceType) +
+        "で王手をしのぎます。"
+    return { purpose: "王手", reason: reason + continuation }
+  }
 
-  let purpose = ""
-  if (p.checked) purpose = "王手"
-  else if (m.capturedPieceType) purpose = name(m.capturedPieceType) + "を取る"
-  else if (m.promote) purpose = name(p.board.at(m.to)!.type) + "を作る"
-  else if (target) {
-    const piece = p.board.at(target)!
-    purpose = name(piece.type) + (piece.color === side ? "を守る" : "を狙う")
-  } else if (added.length) purpose = "利きを広げる"
+  const ring = king
+    ? Square.all.filter(
+        (s) =>
+          !s.equals(king) &&
+          Math.abs(s.file - king.file) <= 1 &&
+          Math.abs(s.rank - king.rank) <= 1,
+      )
+    : []
+  const guards = (position: Position, from: Square) =>
+    ring.filter((s) => position.listAttackers(s).some((a) => a.equals(from)))
+  const describe = (s: Square) => label(s) + "の" + name(p.board.at(s)!.type)
+  const points = (squares: Square[]) => squares.map(label).join("・")
+  const attack = p.clone()
+  attack.setColor(side)
+  const legal = (pos: Position, from: Square, to: Square) => {
+    const move = pos.createMove(from, to)
+    return (
+      !!move && (pos.isValidMove(move) || pos.isValidMove(move.withPromote()))
+    )
+  }
+  const targets = p.board
+    .listSquaresByColor(enemy)
+    .filter(
+      (s) =>
+        legal(attack, m.to, s) &&
+        (!(m.from instanceof Square) || !legal(prior, m.from, s)),
+    )
+  const valuable = targets.filter((s) => p.board.at(s)!.type !== "pawn")
+  if (valuable.length >= 2)
+    return {
+      purpose: "両取り",
+      reason:
+        moved +
+        "で" +
+        valuable.slice(0, 2).map(describe).join("と") +
+        "を同時に狙います。",
+    }
+
+  if (
+    captured &&
+    next?.pieceType === "king" &&
+    next.capturedPieceType &&
+    response?.capturedPieceType &&
+    response.to.equals(next.to) &&
+    prior.listAttackers(next.to).some((s) => s.equals(m.to))
+  ) {
+    return {
+      purpose: "玉で取り返す準備",
+      reason:
+        label(m.to) +
+        "の" +
+        name(captured) +
+        "を取って" +
+        label(next.to) +
+        "への利きを消します。読み筋のように" +
+        name(response.pieceType) +
+        "で" +
+        name(response.capturedPieceType) +
+        "を取られても、玉で取り返せます。",
+    }
+  }
+  if (gained && next && next.from === gained && !prior.hand(side).count(gained))
+    return {
+      purpose: "取った" + name(gained) + "を活用",
+      reason:
+        label(m.to) +
+        "の" +
+        name(captured!) +
+        "を取り、" +
+        name(gained) +
+        "を持ち駒にします。読み筋では次にその駒を" +
+        label(next.to) +
+        "に打ちます。",
+    }
+
+  if (captured) {
+    const defended = guards(prior, m.to).filter(
+      (s) =>
+        !p
+          .listAttackers(s)
+          .some((a) => p.board.at(a)?.color === enemy && !a.equals(king!)),
+    )
+    if (defended.length)
+      return {
+        purpose: "玉の守りを崩す",
+        reason:
+          label(m.to) +
+          "の" +
+          name(captured) +
+          "を取ると、相手の玉以外に" +
+          points(defended) +
+          "を守る駒がなくなります。",
+      }
+    if (captured === "pawn") {
+      const push = new Square(
+        m.to.file,
+        m.to.rank + (enemy === "black" ? -1 : 1),
+      )
+      const threat = prior.clone()
+      threat.setColor(enemy)
+      const pawn = push.valid && threat.createMove(m.to, push)
+      if (pawn && threat.isValidMove(pawn.withPromote()))
+        return {
+          purpose: "歩成を防ぐ",
+          reason:
+            label(m.to) +
+            "の歩を先に取り、" +
+            label(push) +
+            "にと金を作らせません。",
+        }
+    }
+  }
+  for (const target of valuable) {
+    const protectedSquares = guards(p, target)
+    if (protectedSquares.length)
+      return {
+        purpose: "守りの" + name(p.board.at(target)!.type) + "を狙う",
+        reason:
+          "相手の玉のそばで" +
+          points(protectedSquares) +
+          "を守る" +
+          describe(target) +
+          "を狙います。",
+      }
+  }
+  if (king) {
+    const previous = prior.clone()
+    previous.setColor(enemy)
+    const blocked = ring.filter(
+      (s) =>
+        legal(previous, king, s) &&
+        !legal(p, king, s) &&
+        p.board.hasPower(s, side),
+    )
+    if (blocked.length)
+      return {
+        purpose: "退路を狭める",
+        reason:
+          points(blocked) +
+          "に利きが届き、相手の玉がそこへ逃げられなくなります。",
+      }
+  }
+  if (m.pieceType === "pawn" && !m.promote) {
+    const to = new Square(m.to.file, m.to.rank + (side === "black" ? -1 : 1))
+    const push = to.valid && attack.createMove(m.to, to)
+    if (push && attack.isValidMove(push.withPromote()))
+      return {
+        purpose: "と金を狙う",
+        reason:
+          "この歩が残れば、次に" +
+          label(to) +
+          (push.capturedPieceType
+            ? "の" + name(push.capturedPieceType) + "を取って"
+            : "に進んで") +
+          "と金を作れます。",
+      }
+  }
+  const origin = m.from
+  const ownKing = p.board.findKing(side)
+  if (
+    ownKing &&
+    response?.capturedPieceType &&
+    !response.to.equals(m.to) &&
+    Math.abs(response.to.file - ownKing.file) <= 1 &&
+    Math.abs(response.to.rank - ownKing.rank) <= 1 &&
+    p.listAttackers(response.to).some((s) => s.equals(m.to)) &&
+    (!(origin instanceof Square) ||
+      !prior.listAttackers(response.to).some((s) => s.equals(origin)))
+  ) {
+    return {
+      purpose: "玉の守りを厚くする",
+      reason:
+        "相手が狙う" +
+        describe(response.to) +
+        "に、" +
+        label(m.to) +
+        "の" +
+        moved +
+        "で守りを加えます。",
+    }
+  }
+  const protectedPiece = p.board
+    .listSquaresByColor(side)
+    .find(
+      (s) =>
+        !s.equals(m.to) &&
+        !prior.board.hasPower(s, side) &&
+        p.board.hasPower(s, side) &&
+        p.board.hasPower(s, enemy),
+    )
+  if (protectedPiece)
+    return {
+      purpose: name(p.board.at(protectedPiece)!.type) + "を守る",
+      reason:
+        "相手が狙う" + describe(protectedPiece) + "に新しく守りが付きます。",
+    }
+  if (valuable.length)
+    return {
+      purpose: name(p.board.at(valuable[0])!.type) + "を狙う",
+      reason:
+        label(m.to) +
+        "の" +
+        moved +
+        "で" +
+        describe(valuable[0]) +
+        "を攻めます。" +
+        continuation,
+    }
+  if (
+    m.promote &&
+    (m.pieceType === "rook" || m.pieceType === "bishop") &&
+    (side === "black" ? m.to.rank <= 3 : m.to.rank >= 7)
+  ) {
+    return {
+      purpose: "敵陣に侵入",
+      reason:
+        label(m.to) +
+        "に" +
+        moved +
+        "を作り、" +
+        (m.pieceType === "rook" ? "斜め" : "縦横") +
+        "にも一マス動けるようになります。" +
+        continuation,
+    }
+  }
+  if (captured && gained)
+    return {
+      purpose: "",
+      reason:
+        label(m.to) +
+        "の" +
+        name(captured) +
+        "を取り、" +
+        name(gained) +
+        "を持ち駒にします。" +
+        continuation,
+    }
   return {
-    purpose,
-    reason:
-      facts.join("") ||
-      "この手の狙いは特定できませんでした。読み筋で相手の応手を確認してください。",
+    purpose: "",
+    reason: continuation
+      ? "読み筋では相手の応手の後、" + captureLine
+      : "この手の狙いは特定できませんでした。",
   }
 }

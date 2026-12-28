@@ -61,7 +61,7 @@ export function summarize(
     return {
       ...row,
       move: row.pv[0],
-      ...explainMove(start, row.pv[0], row.pv[1]),
+      ...explainMove(start, row.pv[0], row.pv[1], row.pv[2]),
       notation,
     }
   })
