@@ -463,7 +463,25 @@ test("詰みを回避できない手番では候補の読み筋だけを開く",
   await expect(page.locator(".reason").first()).toBeVisible()
 })
 
-test("AI応手の失敗後に再試行でき、一手戻った後の応答は捨てる", async ({ page }) => {
+test("待ったで自分の着手前に戻り、一手戻るでは相手番で止まる", async ({ page }) => {
+  await startDojoReply(page)
+  await expect(page.locator("#branchTitle")).toHaveText(/^2 △/)
+  await page.click("#matta")
+  await expect(page.locator("#branch")).toBeHidden()
+  await expect(page.locator("#matta")).toBeDisabled()
+  await expect(page.locator("#undo")).toBeDisabled()
+  await page.click('[data-square="5e"]')
+  await page.click('[data-square="4d"]')
+  await expect(page.locator("#branchTitle")).toHaveText(/^2 △/)
+  await page.click("#undo")
+  await expect(page.locator("#aiReply")).toBeEnabled()
+  await page.click("#matta")
+  await expect(page.locator("#branch")).toBeHidden()
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+})
+
+for (const button of ["undo", "matta"])
+test(`AI応手の失敗後に再試行でき、${button}後の応答は捨てる`, async ({ page }) => {
   let attempts = 0
   let resume!: () => void
   const pending = new Promise<void>((resolve) => { resume = resolve })
@@ -481,7 +499,7 @@ test("AI応手の失敗後に再試行でき、一手戻った後の応答は捨
   await page.click("#aiReply")
   await expect(page.locator("#aiReply")).toBeDisabled()
   await expect.poll(() => attempts).toBe(2)
-  await page.click("#undo")
+  await page.click("#" + button)
   await expect(page.locator("#branch")).toBeHidden()
   const response = page.waitForResponse("**/api/kif")
   resume()
@@ -505,6 +523,11 @@ test("一手戻って後手を自分で選んでも、次の先手着手で自�
   await page.click("#undo")
   await expect(page.locator("#branchTitle")).toHaveText("3 ▲８八馬")
   await page.click("#undo")
+  await expect(page.locator("#branchTitle")).toHaveText("2 △８八歩成")
+  await page.click('[data-square="4d"]')
+  await page.click('[data-square="8h"]')
+  await expect(page.locator("#branchTitle")).toHaveText(/^4 △/)
+  await page.click("#matta")
   await expect(page.locator("#branchTitle")).toHaveText("2 △８八歩成")
   await expect(page.locator("#turn")).toHaveText("自分の番")
 })

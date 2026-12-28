@@ -271,6 +271,15 @@
       justify-content: flex-start;
       flex-wrap: wrap;
     }
+    #branch .row:has(#matta:not([hidden])) { gap: 6px; }
+    #branch .row:has(#matta:not([hidden])) button {
+      flex: auto;
+      padding-inline: 6px;
+      min-height: 44px;
+    }
+    @media (max-width: 390px) {
+      #branch .row:has(#matta:not([hidden])) button { font-size: 14px; }
+    }
     #branchTitle {
       display: block;
       margin-bottom: 8px;
@@ -839,6 +848,7 @@
           <b id="branchTitle" aria-live="polite"></b>
           <div id="history"></div>
           <div class="row">
+            <button id="matta" hidden disabled>待った</button>
             <button id="undo">↶ 一手戻る</button
             ><button id="reset">検討開始に戻る</button>
           </div>
@@ -1034,9 +1044,14 @@
       return move.includes("*") && !label.endsWith("打") ? label + "打" : label
     }
     function renderBranch(n, moves, labels) {
+      const dojo = mode === "dojo"
+      const takeback = current.split(" ")[1] === "w" ? 1 : 2
+      $("matta").hidden = !dojo
+      $("matta").disabled = !dojo || moves.length < takeback
+      $("matta").onclick = () => go(n, moves.slice(0, -takeback))
+      $("undo").disabled = !moves.length
       $("branch").hidden = !moves.length
       if (!moves.length) return
-      const dojo = mode === "dojo"
       $("history").hidden = dojo
       if (dojo) {
         const last = moveLabel(moves.at(-1), labels.at(-1))
