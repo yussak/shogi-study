@@ -438,7 +438,7 @@ function renderReview() {
   }
   panel.hidden = false
 }
-const minReplyMs = 800
+const minReplyMs = 500
 const reply = $("aiReply")
 function setReplyPending(pending: boolean) {
   reply.disabled = pending

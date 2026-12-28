@@ -758,7 +758,7 @@ async function pauseReplyClock(page: Page) {
 }
 
 for (const action of ["reply", "undo", "matta"] as const) {
-  test(`即時解析でも応手まで800ms待つ（${action}）`, async ({ page }) => {
+  test(`即時解析でも応手まで500ms待つ（${action}）`, async ({ page }) => {
     await pauseReplyClock(page)
     let searches = 0
     await page.route("**/api/kif", async (route) => {
@@ -770,7 +770,7 @@ for (const action of ["reply", "undo", "matta"] as const) {
     })
     await startDojoReply(page)
     await expect.poll(() => searches).toBe(1)
-    await page.clock.runFor(799)
+    await page.clock.runFor(499)
     await expect(page.locator("#turn")).toHaveText("AI思考中…")
     await expect(page.locator("#branchTitle")).toHaveText(/^1 ▲/)
     if (action !== "reply") {
