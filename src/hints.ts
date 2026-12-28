@@ -129,7 +129,7 @@ export function explainMove(sfen: string, usi: string, reply?: string) {
     )
 
   let purpose = ""
-  if (p.checked) purpose = m.promote ? "成って王手" : "王手"
+  if (p.checked) purpose = "王手"
   else if (m.capturedPieceType) purpose = name(m.capturedPieceType) + "を取る"
   else if (m.promote) purpose = name(p.board.at(m.to)!.type) + "を作る"
   else if (target) {

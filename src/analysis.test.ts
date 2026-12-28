@@ -99,3 +99,18 @@ test("invalid moves, unknown input and out of range ply fail before search", asy
     expect((await requestKif(kif)).status).toBe(400)
   expect((await requestKif(interrupted, 4)).status).toBe(400)
 })
+
+test("銀成と銀不成の表記を残し、どちらの王手も同じラベルで示す", () => {
+  const { candidates } = summarize(
+    [
+      "info depth 8 multipv 1 score cp 165 pv 3c2b+",
+      "info depth 8 multipv 2 score cp 25 pv 3c2b",
+    ],
+    "3c2b+",
+    "6g1k/7p1/6S1p/9/9/1g7/p8/1K5+B1/9 b RGPs 5",
+    2,
+  )
+  expect(candidates.map((c) => c.purpose)).toEqual(["王手", "王手"])
+  expect(candidates[0].notation[0]).toContain("２二銀成")
+  expect(candidates[1].notation[0]).toContain("２二銀不成")
+})
