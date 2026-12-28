@@ -40,6 +40,7 @@ for (const index of [0, 1]) {
         mimeType: "image/jpeg",
         buffer: await sample(page, index),
       })
+      await page.waitForSelector("#original canvas", { state: "attached" })
       const cells = page.locator("#scanBoard button")
       await expect(cells).toHaveCount(81)
       await cells.nth(0).click()
@@ -74,7 +75,7 @@ for (const index of [0, 1]) {
   )
 }
 
-test("読み取れない画像、空の盤、キャンセルとモード切替", async ({ page }) => {
+test("読み取れない画像、初期配置、キャンセルとモード切替", async ({ page }) => {
   await page.goto("/")
   await expect(page.locator("#scanOpen")).toBeHidden()
   await page.click("#dojo")
@@ -85,9 +86,7 @@ test("読み取れない画像、空の盤、キャンセルとモード切替",
     buffer: Buffer.from("bad"),
   })
   await expect(page.locator("#scanStatus")).toContainText("開けません")
-  await page.click("#blankBoard")
-  await page.click("#startScan")
-  await expect(page.locator("#scanError")).toContainText("玉")
+  await expect(page.locator("#scanBoard span")).toHaveCount(40)
   await page.click("#cancelScan")
   await expect(page.locator('[data-square="5e"]')).toHaveText("馬")
 })
@@ -95,18 +94,11 @@ test("読み取れない画像、空の盤、キャンセルとモード切替",
 test("手動で作った後手番では応手を待ち、二歩を拒否する", async ({ page }) => {
   await page.goto("/?mode=dojo")
   await page.click("#scanOpen")
-  await page.click("#blankBoard")
-  for (const [index, code] of [
-    [0, "k"],
-    [80, "K"],
-    [31, "P"],
-    [40, "P"],
-  ] as const) {
-    await page.locator("#scanBoard button").nth(index).click()
-    await page.click('[data-code="' + code + '"]')
-  }
+  await page.locator("#scanBoard button").nth(40).click()
+  await page.click('[data-code="P"]')
   await page.click("#startScan")
   await expect(page.locator("#scanError")).toContainText("二歩")
+  await page.locator("#scanBoard button").nth(40).click()
   await page.locator("#scanBoard button").nth(40).click()
   await page.click("#emptySquare")
   await page.selectOption("#scanSide", "後手")
@@ -174,6 +166,7 @@ test("玉の不足・重複は枚数を表示し、元画像の候補から修�
     mimeType: "image/jpeg",
     buffer: await sample(page, 0),
   })
+  await page.waitForSelector("#original canvas", { state: "attached" })
   const cells = page.locator("#scanBoard button")
   await cells.nth(0).click()
   await page.click('[data-code="K"]')
@@ -224,4 +217,61 @@ test("異なる字形の玉を修正後、別の局面でも同じ見本で照�
   )
   expect(result.before).not.toEqual(["K", "k"])
   expect(result.after).toEqual(["K", "k"])
+})
+
+test("編集を開くと平手が表示され、対局と同じ駒を選んで移動できる", async ({
+  page,
+}) => {
+  await page.goto("/?mode=dojo")
+  await page.click("#scanOpen")
+  await expect(page.locator("#initialBoard, #blankBoard")).toHaveCount(0)
+  await expect(page.locator("#scanNote")).toBeEmpty()
+  await expect(page.locator("#scanFiles")).toHaveText("９８７６５４３２１")
+  await expect(page.locator("#scanRanks")).toHaveText("一二三四五六七八九")
+  await expect(page.locator("#scanBoard .cell.away span")).toHaveCount(20)
+  await expect(page.locator("#scanBoard .cell:not(.away) span")).toHaveCount(20)
+  const style = (id: string) =>
+    page.locator(id).evaluate((el) => {
+      const piece = getComputedStyle(el.querySelector(".away span")!)
+      return [
+        getComputedStyle(el).backgroundImage,
+        getComputedStyle(el.querySelector(".cell")!).border,
+        piece.clipPath,
+        piece.backgroundImage,
+        piece.transform,
+      ]
+    })
+  expect(await style("#scanBoard")).toEqual(await style("#board"))
+  await expect(page.locator("#scanBoard .uncertain")).toHaveCount(0)
+  const cells = page.locator("#scanBoard button")
+  const tap = (i: number) => cells.nth(i).click()
+  await expect(cells).toHaveCount(81)
+  expect((await cells.allTextContents()).filter(Boolean)).toHaveLength(40)
+  await expect(cells.nth(10)).toHaveAttribute("aria-label", "８二後手飛車")
+  await expect(cells.nth(70)).toHaveAttribute("aria-label", "２八先手飛車")
+  await tap(56)
+  await expect(cells.nth(56)).toHaveAttribute("aria-pressed", "true")
+  await tap(38)
+  await expect(cells.nth(56)).toHaveText("")
+  await expect(cells.nth(38)).toHaveText("歩")
+  await tap(0)
+  await tap(1)
+  await expect(cells.nth(1)).toHaveAttribute("aria-label", "８一後手香車")
+  await expect(cells.nth(0)).toHaveText("桂")
+  await tap(1)
+  await tap(0)
+  await page.click("#startScan")
+  await expect(page.locator('[data-square="7e"]')).toHaveText("歩")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await page.click("#scanOpen")
+  await expect(cells.nth(56)).toHaveText("歩")
+  await tap(27)
+  await page.click('[data-code="+r"]')
+  await tap(27)
+  await tap(80)
+  await expect(cells.nth(80)).toHaveAttribute("aria-label", "１九後手龍王")
+  await tap(80)
+  await tap(80)
+  await page.click("#emptySquare")
+  await expect(cells.nth(80)).toHaveText("")
 })

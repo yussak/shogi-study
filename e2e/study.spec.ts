@@ -29,7 +29,7 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width)
-    for (const tray of await page.locator(".tray").all()) {
+    for (const tray of await page.locator("#surface .tray").all()) {
       const box = await tray.boundingBox()
       expect(box?.x).toBe(board?.x)
       expect(box?.width).toBe(board?.width)

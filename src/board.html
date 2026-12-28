@@ -132,29 +132,29 @@
       border-radius: 4px;
     }
     .hand,
-    #grid {
+    .board-grid {
       display: grid;
       grid-template-columns: 1fr 18px;
       align-items: center;
     }
-    #files,
-    #ranks {
+    .board-files,
+    .board-ranks {
       display: grid;
       text-align: center;
       font: 13px serif;
       color: #68726a;
     }
-    #files {
+    .board-files {
       min-height: 1lh;
       grid-template-columns: repeat(9, 1fr);
       margin: 2px 18px 4px 0;
     }
-    #ranks {
+    .board-ranks {
       height: 100%;
       align-items: center;
       grid-template-rows: repeat(9, 1fr);
     }
-    #board {
+    .squares {
       display: grid;
       grid-template-columns: repeat(9, 1fr);
       container-type: inline-size;
@@ -231,6 +231,7 @@
       height: 85%;
     }
     #far .tray [data-piece] span,
+    #whiteHand .tray [data-piece] span,
     .cell.away span {
       transform: rotate(180deg);
     }
@@ -829,7 +830,15 @@
     }
     #scan strong, #piecePicker strong {display:block; font-size:19px; letter-spacing:0}
     #scan p {margin:10px 0}
-    #scan button, #piecePicker button, #scan select {padding:7px; min-height:40px}
+    #scan button:not(.cell), #piecePicker button:not(.cell), #scanSide {padding:7px; min-height:40px}
+    #scan {background:#f6f5ef; padding:12px}
+    #scan .fileButton {flex:none; padding:8px 10px}
+    @media (max-width:360px) {
+      #scan .row {gap:4px; font-size:13px}
+      #scan strong {font-size:16px}
+      #scan .fileButton {padding-inline:6px}
+    }
+    #scanNote:empty, #scanStatus:empty {display:none}
     .fileButton {
       flex:1; position:relative; overflow:hidden; text-align:center;
       border-radius:8px; background:#155146; color:white; padding:10px;
@@ -844,25 +853,19 @@
     #scan #scanBoard .kingCandidate {box-shadow:inset 0 0 0 3px #19609a}
     #scanNote {color:#8f4b0b; font-size:13px}
     #original canvas {display:block; width:100%}
-    #scanBoard {
-      display:grid; grid-template-columns:repeat(9,1fr); background:#946637;
-      gap:1px; padding:1px; aspect-ratio:9 / 9.65; grid-template-rows:repeat(9,1fr);
+    #scanBoard .uncertain::after {
+      content:""; position:absolute; top:1px; right:1px;
+      width:6px; height:6px; border-radius:50%; background:#dd6200;
     }
-    #scan #scanBoard button {
-      padding:0; border:0; min-height:0; background:#f5d59e; color:#271c10;
-      border-radius:0; font: bold clamp(16px,5vw,25px) serif;
-    }
-    #scanBoard .opposite {transform:rotate(180deg)}
-    #scan #scanBoard .promoted, #piecePicker .promoted {color:#ac2a20}
-    #scanBoard .uncertain {box-shadow:inset 0 0 0 2px #e68110}
-    .handTitle {margin-top:12px}
-    .handEditor {font-size:13px; margin:6px 0}
-    .handEditor div, .pieceChoices {display:grid; grid-template-columns:repeat(7,1fr); gap:3px; text-align:center}
-    #scan .handEditor select {display:block; width:100%; padding:0; text-align:center; font-size:16px}
-    #startScan {width:100%; margin-top:8px}
-    .pieceChoices {margin:6px 0 12px}
-    #piecePicker .pieceChoices button {padding:0; font-size:18px}
-    #piecePicker [aria-pressed=true] {background:#d6e9df; border-color:#155146}
+    .handEditor .tray {gap:2px}
+    .handEditor .tray [data-piece] {flex:1; max-width:42px}
+    .handEditor label:has(select:focus-visible) {outline:2px solid #155146}
+    .handEditor select {position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer}
+    #startScan {flex:1}
+    #scanActions {margin-top:10px}
+    .pieceChoices {display:grid; grid-template-columns:repeat(7,1fr); margin:6px 0 12px; background:#edca92; container-type:inline-size}
+    .pieceChoices .cell {font-size:7cqw}
+    #piecePicker [aria-pressed=true] {box-shadow:inset 0 0 0 2px #a34527}
     #groupLabel {display:block; margin-bottom:10px}
     #sample {width:52px}
     @media(max-width:480px){
@@ -878,7 +881,7 @@
         <button id="dojo" aria-pressed="false">終盤道場</button>
       </div>
       <div class="row">
-        <button id="scanOpen" hidden>スクショ</button>
+        <button id="scanOpen" hidden>盤面編集</button>
         <button id="flip" hidden><span>↻ </span>盤面を反転</button>
         <button class="primary" id="open">
           <span>＋ </span>棋譜を貼り付け
@@ -892,10 +895,10 @@
             <b style="visibility: hidden">▲先手</b>
             <div class="tray"></div>
           </div>
-          <div id="files"></div>
-          <div id="grid">
-            <div id="board"></div>
-            <div id="ranks"></div>
+          <div id="files" class="board-files"></div>
+          <div id="grid" class="board-grid">
+            <div id="board" class="squares"></div>
+            <div id="ranks" class="board-ranks"></div>
           </div>
           <div class="hand" id="near">
             <b style="visibility: hidden">△後手</b>
@@ -972,28 +975,27 @@
   </dialog>
   <dialog id="scan" aria-labelledby="scanHeading">
     <div class="row">
-      <strong id="scanHeading">局面を取り込む</strong>
+      <strong id="scanHeading">盤面編集</strong>
+      <label class="fileButton">スクショを選ぶ<input type="file" id="scanFile" accept="image/png,image/jpeg,image/webp"></label>
       <button id="cancelScan">閉じる</button>
     </div>
-    <p>ぴよ将棋の終盤道場用（先手が下・二文字駒）。盤全体が写った画像を選んでください。画像は端末内で読み取ります。</p>
-    <div class="row">
-      <label class="fileButton">スクショを選ぶ<input type="file" id="scanFile" accept="image/png,image/jpeg,image/webp"></label>
-      <button id="blankBoard">空の盤から</button>
-    </div>
     <div id="scanStatus" role="status"></div>
-    <div id="scanForm" hidden>
+    <div id="scanForm">
       <details id="originalDetails"><summary>元画像を確認</summary><div id="original"></div></details>
       <div id="kingHints" aria-live="polite"></div>
-      <p id="scanNote"></p>
-      <div id="scanBoard" aria-label="修正するマスを選択"></div>
-      <div class="row handTitle">
-        <b>持ち駒を入力</b>
-        <label>手番 <select id="scanSide"><option>先手</option><option>後手</option></select></label>
+      <p id="scanNote" aria-live="polite"></p>
+      <div id="whiteHand" class="hand handEditor"><b>△後手</b></div>
+      <div id="scanFiles" class="board-files"></div>
+      <div class="board-grid">
+        <div id="scanBoard" class="squares" aria-label="編集盤"></div>
+        <div id="scanRanks" class="board-ranks"></div>
       </div>
-      <div id="blackHand" class="handEditor">先手（自分）</div>
-      <div id="whiteHand" class="handEditor">後手（相手）</div>
+      <div id="blackHand" class="hand handEditor"><b>▲先手</b></div>
       <div id="scanError" role="alert"></div>
-      <button class="primary" id="startScan">この局面で検討</button>
+      <div class="row" id="scanActions">
+        <label>手番 <select id="scanSide"><option>先手</option><option>後手</option></select></label>
+        <button class="primary" id="startScan">この局面で検討</button>
+      </div>
     </div>
   </dialog>
   <dialog id="piecePicker" aria-labelledby="squareName">
@@ -1168,6 +1170,17 @@
     }
     $("undo").onclick = () => go(ply, variation.slice(0, -1))
     $("reset").onclick = () => go(ply)
+    function makeCell(piece, flipped = false) {
+      const cell = document.createElement("button")
+      cell.className = "cell"
+      if (piece && piece !== ".") {
+        cell.dataset.piece = piece.toUpperCase()
+        cell.append(span(names[cell.dataset.piece]))
+        cell.classList.toggle("away", (piece === piece.toLowerCase()) !== flipped)
+        cell.classList.toggle("promoted", piece.startsWith("+"))
+      }
+      return cell
+    }
     function draw() {
       const [diagram, side, hand] = current.split(" ")
       $("turn").textContent = myTurn() ? "自分の番" : "相手の番"
@@ -1215,20 +1228,10 @@
         .replace(/[1-9]/g, (n) => ".".repeat(+n))
         .match(/\+?./g)
         .map((piece, i) => {
-          const cell = document.createElement("button")
-          cell.className = "cell"
+          const cell = makeCell(piece, reverse)
           cell.dataset.square =
             String(9 - (i % 9)) + "abcdefghi"[Math.floor(i / 9)]
           if (cell.dataset.square === from) cell.classList.add("last-from")
-          if (piece !== ".") {
-            cell.dataset.piece = piece.toUpperCase()
-            cell.append(span(names[cell.dataset.piece]))
-            cell.classList.toggle(
-              "away",
-              (piece === piece.toLowerCase()) !== reverse,
-            )
-            cell.classList.toggle("promoted", piece.startsWith("+"))
-          }
           const other =
             piece !== "." && (piece === piece.toLowerCase()) !== (side === "w")
           cell.dataset.from = (other ? "!" : "") + cell.dataset.square
@@ -1857,7 +1860,7 @@
         $("endgame").disabled = $("load").disabled = $("demo").disabled = false
       }
     }
-    setupScan(names, text => load(text, "dojo"))
+    setupScan(names, makeCell, text => load(text, "dojo"))
     $("open").onclick = () => {
       $("err").textContent = ""
       $("modal").showModal()

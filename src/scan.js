@@ -107,19 +107,35 @@ export function toKif(board, hands, side, names) {
   ].join("\n")
 }
 
-export function setupScan(names, start) {
+export function setupScan(names, makeCell, start) {
   const $ = (id) => document.getElementById(id)
   const dialog = $("scan"),
     picker = $("piecePicker")
   let result,
     selected,
+    moving,
     sequence = 0
+  for (const [id, labels] of [
+    ["scanFiles", files],
+    ["scanRanks", ranks],
+  ]) {
+    for (const text of labels) {
+      const label = document.createElement("span")
+      label.textContent = text
+      $(id).append(label)
+    }
+  }
   const hands = new Map()
   for (const w of [false, true]) {
     const row = document.createElement("div")
+    row.className = "tray"
     for (const t of handTypes) {
       const label = document.createElement("label")
-      label.textContent = names[t]
+      label.dataset.piece = t
+      const face = document.createElement("span")
+      face.textContent = names[t]
+      const count = document.createElement("small")
+      label.append(face, count)
       const input = document.createElement("select")
       input.setAttribute(
         "aria-label",
@@ -127,6 +143,11 @@ export function setupScan(names, start) {
       )
       for (let n = 0; n <= limits[t]; n++)
         input.add(new Option(String(n), String(n)))
+      input.onchange = () => {
+        count.textContent = input.value
+        count.hidden = input.value === "0"
+        face.style.opacity = count.hidden ? ".42" : "1"
+      }
       hands.set(w ? t.toLowerCase() : t, input)
       label.append(input)
       row.append(label)
@@ -192,30 +213,49 @@ export function setupScan(names, start) {
         crop.height,
       )
   }
+  function tapManual(i) {
+    const cells = result.cells
+    if (moving === undefined) {
+      if (!cells[i].code) return edit(i)
+      moving = i
+      gridButton(i).classList.add("chosen")
+      gridButton(i).setAttribute("aria-pressed", "true")
+      return
+    }
+    const from = moving
+    if (from === i) {
+      paint()
+      return edit(i)
+    }
+    const code = cells[from].code
+    cells[from].code = cells[i].code
+    cells[i].code = code
+    paint()
+    gridButton(i).focus({ preventScroll: true })
+  }
+
   function paint() {
+    moving = undefined
     const grid = $("scanBoard")
     grid.replaceChildren()
     let count = 0
     result.cells.forEach(({ code, unsure }, i) => {
-      const button = document.createElement("button")
-      button.textContent = names[code.toUpperCase()] || ""
-      button.classList.toggle("opposite", white(code))
-      button.classList.toggle("promoted", code.startsWith("+"))
-      button.classList.toggle("uncertain", unsure)
+      const button = makeCell(code)
+      button.classList.toggle("uncertain", Boolean(unsure))
       button.setAttribute(
         "aria-label",
         coord(i) +
           (code ? owner(code) + pieces[code.toUpperCase()] : "空欄") +
           (unsure ? " 要確認" : ""),
       )
-      button.onclick = () => edit(i)
+      button.onclick = () => (result.source ? edit(i) : tapManual(i))
       grid.append(button)
       if (unsure) count++
     })
     showKings()
     $("scanNote").textContent = count
-      ? "橙の" + count + "マスは特に要確認。タップで修正できます。"
-      : "駒を確認し、違うマスをタップして修正してください。"
+      ? "橙の点は要確認（" + count + "マス）"
+      : ""
     $("scanError").textContent = ""
   }
   function edit(i) {
@@ -259,12 +299,11 @@ export function setupScan(names, start) {
     gridButton(selected).focus({ preventScroll: true })
   }
   for (const w of [false, true]) {
-    for (const [key, label] of Object.entries(names)) {
-      const button = document.createElement("button")
-      button.textContent = label
-      button.dataset.code = w ? key.toLowerCase() : key
+    for (const key of Object.keys(names)) {
+      const code = w ? key.toLowerCase() : key
+      const button = makeCell(code)
+      button.dataset.code = code
       button.setAttribute("aria-label", (w ? "後手" : "先手") + pieces[key])
-      if (key.startsWith("+")) button.className = "promoted"
       button.onclick = () => choose(button.dataset.code)
       $(w ? "whiteChoices" : "blackChoices").append(button)
     }
@@ -275,7 +314,7 @@ export function setupScan(names, start) {
   $("scanOpen").onclick = () => {
     $("scanError").textContent = ""
     $("scanStatus").textContent = ""
-    $("scanForm").hidden = true
+    startManual()
     $("scanFile").value = ""
     dialog.showModal()
     dialog.scrollTop = 0
@@ -295,18 +334,35 @@ export function setupScan(names, start) {
     result = next
     $("startScan").disabled = false
     $("scanStatus").textContent = ""
-    $("scanForm").hidden = false
     $("original").replaceChildren()
     $("originalDetails").open = false
     $("originalDetails").hidden = !next.source
     if (next.source) $("original").append(next.source)
-    for (const input of hands.values()) input.value = "0"
+    for (const input of hands.values()) {
+      input.value = "0"
+      input.onchange()
+    }
     $("scanSide").value = "先手"
     paint()
   }
-  $("blankBoard").onclick = () => {
+  function startManual() {
     sequence++
-    show({ cells: Array.from({ length: 81 }, () => ({ code: "" })) })
+    const rows = [
+      "lnsgkgsnl",
+      ".r.....b.",
+      "ppppppppp",
+      ".........",
+      ".........",
+      ".........",
+      "PPPPPPPPP",
+      ".B.....R.",
+      "LNSGKGSNL",
+    ]
+    show({
+      cells: Array.from(rows.join(""), (code) => ({
+        code: code === "." ? "" : code,
+      })),
+    })
   }
   $("scanFile").onchange = async (event) => {
     const file = event.target.files[0]
@@ -344,10 +400,7 @@ export function setupScan(names, start) {
         names,
       )
       button.disabled = true
-      $("cancelScan").disabled =
-        $("blankBoard").disabled =
-        $("scanFile").disabled =
-          true
+      $("cancelScan").disabled = $("scanFile").disabled = true
       if (await start(kif)) {
         rememberCorrections(result.cells)
         dialog.close()
@@ -359,10 +412,7 @@ export function setupScan(names, start) {
       if (error.message.includes("の玉") && $("kingHints").childElementCount)
         $("kingHints").scrollIntoView({ block: "center" })
     } finally {
-      $("cancelScan").disabled =
-        $("blankBoard").disabled =
-        $("scanFile").disabled =
-          false
+      $("cancelScan").disabled = $("scanFile").disabled = false
       button.disabled = false
     }
   }
