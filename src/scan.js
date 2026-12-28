@@ -256,7 +256,10 @@ export function setupScan(names, makeCell, start) {
     const cells = result.cells
     const target = cells[i].code
     if (moving === undefined) {
-      if (!target) return edit(i)
+      if (!target) {
+        if (result.source) edit(i)
+        return
+      }
       moving = i
       gridButton(i).classList.add("chosen")
       gridButton(i).setAttribute("aria-pressed", "true")
@@ -402,6 +405,7 @@ export function setupScan(names, makeCell, start) {
     $("scanFile").value = ""
     $("original").replaceChildren()
     $("originalDetails").open = false
+    $("editHands").hidden = !next.source
     $("originalDetails").hidden = !next.source
     if (next.source) $("original").append(next.source)
     for (const input of hands.values()) {
