@@ -230,6 +230,7 @@
       max-width: 31px;
       height: 85%;
     }
+    .compareFar .tray [data-piece] span,
     #far .tray [data-piece] span,
     #whiteHand .tray [data-piece] span,
     .cell.away span {
@@ -844,6 +845,26 @@
       header:has(#scanOpen:not([hidden])) #open {font-size:0}
       header:has(#scanOpen:not([hidden])) #open::after {content:"棋譜"; font-size:13px}
     }
+    .compareOpen {width:100%;color:#155146;font-weight:bold;padding:7px}
+    #compareDialog {width:min(96vw,490px);max-height:95dvh;padding:12px;background:#f6f5ef;overscroll-behavior:contain}
+    #compareTitle {font-size:18px}
+    #compareClose {font-size:22px;line-height:1;padding:8px 12px}
+    #compareDialog .primary, #compareAgain {width:100%;margin-top:8px}
+    #compareBoard .reference {box-shadow:inset 0 0 0 3px #155146}
+    #compareBoard .alternative {box-shadow:inset 0 0 0 3px #286ca5;background:#c3e5ff}
+    #compareChoices {display:flex;gap:5px;flex-wrap:wrap}
+    #compareChoices button {font-size:14px;padding:7px 9px}
+    #compareChoices [aria-pressed=true] {background:#e2f2ff;color:#174777;border-color:#286ca5}
+    #compareChoices .base {background:#155146;color:white;border-color:#155146}
+    #compareOptions small {display:block;margin:5px 0}
+    #compareStatus {color:#974619;font-size:14px}
+    #compareResults {font-size:14px;margin-top:10px}
+    #compareResults section {background:white;border:1px solid #cdd5cf;border-radius:10px;padding:10px 12px;margin:8px 0}
+    #compareResults section:first-of-type {border-color:#196456;background:#edf5ef}
+    #compareResults b {color:#155146}
+    #compareResults p {margin:4px 0}
+    #compareResults .pv {line-height:1.75;margin:6px 0 0}
+    #compareResults .pv span:first-of-type {font-weight:bold}
   </style>
   <main>
     <header>
@@ -929,6 +950,18 @@
       </section>
     </article>
   </main>
+  <dialog id="compareDialog" aria-labelledby="compareTitle" closedby="any">
+    <div class="row"><b id="compareTitle"></b><button id="compareClose" aria-label="比較を閉じる">×</button></div>
+    <div id="compareOptions">
+      <div id="compareBoard"></div>
+      <small>盤上か候補から２〜３手を選択。×で外せます。</small>
+      <div id="compareChoices"></div>
+      <div id="compareStatus" role="status"></div>
+      <button class="primary" id="compareRun"></button>
+    </div>
+    <div id="compareResults" aria-live="polite" hidden></div>
+    <button id="compareAgain" hidden>手を選び直す</button>
+  </dialog>
   <dialog id="promotion" aria-labelledby="promotionTitle">
     <form method="dialog">
       <div class="row">
@@ -988,6 +1021,7 @@
     </div>
   </dialog>
   <script type="module">
+    import { openComparison } from "./comparison.js"
     import { setupEditor } from "./editor.js"
     import { assess, displayScore, isMatedScore, outlook, scoreText } from "/feedback.js"
     const $ = (id) => document.getElementById(id)
@@ -1071,22 +1105,25 @@
         )
       }
     }
+    function promote(piece, done) {
+      const dialog = $("promotion")
+      const [plain, promoted] = promotionNames[piece]
+      $("plainPiece").textContent = plain
+      $("promotedPiece").textContent = promoted
+      dialog.returnValue = "cancel"
+      dialog.onclose = () => {
+        if (dialog.returnValue !== "cancel")
+          done(dialog.returnValue === "+" ? "+" : "")
+      }
+      dialog.showModal()
+    }
     function choose(from, to) {
       if (source && to) {
         const moves = legal.filter((m) => m.startsWith(source + to))
         if (moves.length === 1) return play(moves[0])
         if (moves.length === 2) {
-          const dialog = $("promotion")
           const piece = $("board").querySelector(".chosen").dataset.piece
-          const [plain, promoted] = promotionNames[piece]
-          $("plainPiece").textContent = plain
-          $("promotedPiece").textContent = promoted
-          dialog.returnValue = "cancel"
-          dialog.onclose = () => {
-            if (dialog.returnValue !== "cancel")
-              play(source + to + (dialog.returnValue === "+" ? "+" : ""))
-          }
-          dialog.showModal()
+          promote(piece, plus => play(source + to + plus))
           return
         }
       }
@@ -1748,6 +1785,21 @@
             detail.append(reason)
           }
           detail.append(pv)
+          if (legal.some(m => !m.startsWith("!") && m !== c.move)) {
+            const compare = document.createElement("button")
+            compare.className = "compareOpen"
+            compare.textContent = "他の手と比較"
+            compare.onclick = event => {
+              event.stopPropagation()
+              openComparison({
+                base: c, candidates: data.candidates, legal, mine: myTurn(),
+                positionName, names, promote,
+                analyze: move => analysis(n, [...moves, move], token),
+                describe: compareLines => api(kif, n, token, { variation: moves, compareLines }),
+              })
+            }
+            detail.append(compare)
+          }
           btn.setAttribute("aria-controls", detail.id)
           function setExpanded(open) {
             detail.hidden = !open
