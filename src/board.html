@@ -579,7 +579,8 @@
     #load { width: 100%; }
     #debugExamples { margin-top: 16px; border-top: 1px solid #d4d9d2; }
     #debugExamples summary { color: #52645d; font-size: 14px; }
-    #debugExamples button { flex: auto; }
+    #debugExamples .row { gap: 6px; }
+    #debugExamples button { flex: 1; padding-inline: 4px; font-size: 14px; white-space: nowrap; }
     .purpose { font-size: 12px; background: #e7efe8; color: #175043; padding: 2px 6px; border-radius: 5px; }
     @media (max-width: 400px) {
       .choice .pick div { gap: 4px; }
@@ -965,6 +966,7 @@
       <summary>デバッグ用</summary>
       <div class="row">
         <button id="demo">序盤の例題</button>
+        <button id="middlegame">中盤の例題</button>
         <button id="endgame">終盤の例題</button>
       </div>
     </details>
@@ -976,6 +978,53 @@
     const $ = (id) => document.getElementById(id)
     const example =
       "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ８四歩(83)\n3 ２六歩(27)\n4 中断"
+    const middlegame = `手合割：平手
+手数----指手---------消費時間--
+1 ７六歩(77)
+2 ８四歩(83)
+3 ２六歩(27)
+4 ８五歩(84)
+5 ７七角(88)
+6 ３四歩(33)
+7 ８八銀(79)
+8 ３二金(41)
+9 ２二角成(77)
+10 同　銀(31)
+11 ７七銀(88)
+12 ３三銀(22)
+13 ２五歩(26)
+14 ６二銀(71)
+15 ４六歩(47)
+16 ６四歩(63)
+17 ４八銀(39)
+18 ６三銀(62)
+19 ４七銀(48)
+20 ５四銀(63)
+21 ５六銀(47)
+22 ４二玉(51)
+23 ６八玉(59)
+24 ３一玉(42)
+25 ７八金(69)
+26 ５二金(61)
+27 ３六歩(37)
+28 ７四歩(73)
+29 ６六歩(67)
+30 ４二金(52)
+31 ５八金(49)
+32 ７三桂(81)
+33 ３七桂(29)
+34 ９四歩(93)
+35 ９六歩(97)
+36 １四歩(13)
+37 １六歩(17)
+38 ２二玉(31)
+39 ７九玉(68)
+40 ８一飛(82)
+41 ２九飛(28)
+42 ７五歩(74)
+43 同　歩(76)
+44 ８六歩(85)
+45 中断`
     const endgame = `後手の持駒：銀　
   ９ ８ ７ ６ ５ ４ ３ ２ １
 +---------------------------+
@@ -1828,7 +1877,7 @@
     }
     async function load(raw, side = playerSide(raw)) {
       $("mySide").disabled = $("scanOpen").disabled = true
-      $("endgame").disabled = $("load").disabled = $("demo").disabled = true
+      $("middlegame").disabled = $("endgame").disabled = $("load").disabled = $("demo").disabled = true
       $("err").textContent = ""
       try {
         const text = raw
@@ -1864,7 +1913,7 @@
         if (!frames.length) $("modal").showModal()
       } finally {
         $("mySide").disabled = $("scanOpen").disabled = false
-        $("endgame").disabled = $("load").disabled = $("demo").disabled = false
+        $("middlegame").disabled = $("endgame").disabled = $("load").disabled = $("demo").disabled = false
       }
     }
     setupEditor(names, makeCell, load)
@@ -1877,6 +1926,7 @@
     $("close").onclick = () => $("modal").close()
     $("load").onclick = () => load($("input").value)
     $("demo").onclick = () => load(example, "w")
+    $("middlegame").onclick = () => load(middlegame)
     $("endgame").onclick = () => load(endgame)
     $("ply").onchange = (e) => go(Number(e.target.value))
     $("first").onclick = () => go(0)
@@ -1887,7 +1937,8 @@
     if (params.get("example") === "opening") {
       $("record").hidden = false
       load(example, "w")
-    } else if (params.get("example") === "endgame" || params.get("mode") === "dojo") load(endgame)
+    } else if (params.get("example") === "middlegame") load(middlegame)
+    else if (params.get("example") === "endgame" || params.get("mode") === "dojo") load(endgame)
     else load("手合割：平手\n手数----指手---------消費時間--")
   </script>
 </html>
