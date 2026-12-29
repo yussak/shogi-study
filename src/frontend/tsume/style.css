@@ -41,6 +41,8 @@ header {
   padding-inline: max(5%, (100vw - 1120px)/2);
 }
 .brand {
+  color: inherit;
+  text-decoration: none;
   font: 700 1.4rem var(--serif);
   letter-spacing: 0.09em;
 }
@@ -117,19 +119,19 @@ main {
 #files {
   width: 100%;
   height: 8cqw;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(9, 1fr);
   top: -8cqw;
 }
 #ranks {
   height: 105cqw;
   width: 8cqw;
-  grid-template-rows: repeat(5, 1fr);
+  grid-template-rows: repeat(9, 1fr);
   left: 100%;
 }
 #board {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  grid-template-rows: repeat(5, 1fr);
+  grid-template-columns: repeat(9, 1fr);
+  grid-template-rows: repeat(9, 1fr);
   aspect-ratio: 1/1.05;
   border: 2px solid #563d23;
   box-shadow:
@@ -160,13 +162,13 @@ main {
   place-items: center;
   position: relative;
 }
-#board > div:not(:nth-child(5n)) {
+#board > div:not(:nth-child(9n)) {
   border-right: 1.4px solid #654521;
 }
-#board > div:nth-child(-n + 20) {
+#board > div:nth-child(-n + 72) {
   border-bottom: 1.4px solid #654521;
 }
-#board > div:nth-child(12):after {
+#board > div:is(:nth-child(21), :nth-child(24), :nth-child(48), :nth-child(51)):after {
   content: "";
   position: absolute;
   right: -0.85cqw;
@@ -182,11 +184,11 @@ main {
 .piece {
   position: relative;
   display: inline-block;
-  width: 15.4cqw;
-  height: 17.6cqw;
+  width: 8.7cqw;
+  height: 9.7cqw;
   filter: drop-shadow(0 2px 0 #90511d) drop-shadow(1px 3px 2px #663c2370);
   color: #241a10;
-  font: 900 10.3cqw/19cqw var(--serif);
+  font: 900 5.85cqw/10.4cqw var(--serif);
   text-align: center;
 }
 .piece:before,
@@ -434,7 +436,7 @@ dialog form button {
     font-size: 1rem;
   }
   #diagram {
-    width: min(88%, 41vh);
+    width: min(93%, 49vh);
     margin-right: 3%;
   }
   #hand {

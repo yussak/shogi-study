@@ -10,13 +10,6 @@ for (const [i, puzzle] of puzzles.entries()) {
     const first = after(p, puzzle.miss[0])
     expect(first.checked).toBe(true)
     expect(mates(after(first, puzzle.miss[1]))).toEqual([])
-    for (const line of [puzzle.line, puzzle.miss]) {
-      let q = p
-      for (const usi of line) {
-        expect(usi.slice(2, 4)).toMatch(/^[1-5][a-e]$/)
-        q = after(q, usi)
-      }
-    }
   })
 }
 test("1手詰、複数の初手、複数の最終手を除外", () => {

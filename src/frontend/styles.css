@@ -815,3 +815,15 @@ textarea {
 #compareResults .pv span:first-of-type {font-weight:bold}
 .tsume-link { white-space:nowrap; color:#174e44; font-weight:700; text-underline-offset:4px; }
 @media(max-width:520px){ header {flex-wrap:wrap} header .row {flex:1; justify-content:flex-end} }
+dialog.practice {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  margin: 0;
+}
+.practice iframe { display:block; border:none; width:100%; height:100%; }
+body:has(.practice[open]) { overflow:hidden; }

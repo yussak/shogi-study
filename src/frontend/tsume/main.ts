@@ -25,15 +25,13 @@ function diagram(sfen: string, dest: string) {
   const [board, , hand] = sfen.split(" ")
   const cells = board
     .split("/")
-    .slice(0, 5)
     .flatMap((rank, y) =>
       rank
         .replace(/\d/g, (n) => ".".repeat(+n))
         .match(/\+?./g)!
-        .slice(-5)
         .map((code, x) => {
-          const pos = 5 - x + "abcde"[y]
-          const label = 5 - x + "一二三四五"[y]
+          const pos = 9 - x + "abcdefghi"[y]
+          const label = 9 - x + "一二三四五六七八九"[y]
           return `<div class="${pos === dest ? "active" : ""}" aria-label="${label}${code === "." ? "空き" : (code === code.toUpperCase() ? "先手" : "後手") + names[code.toUpperCase()]}">${code === "." ? "" : piece(code)}</div>`
         }),
     )
@@ -108,7 +106,7 @@ el("scene").innerHTML = landscape()
 el("list").onclick = () => list()
 el("help").onclick = () => {
   el("modal").innerHTML =
-    `<h2>使い方</h2><p>盤の右上５×５を表示しています。枠の外も盤上で、玉方の持ち駒は残り全部です。</p><p>先手の王手、玉方の応手、詰めの一手を頭の中で考えます。迷ったら２段階のヒントを使えます。</p><p>「解答を見る」で初手を表示します。手順の各ボタンで局面を確認し、失敗例と比べてください。</p><p>自己評価とヒントの使用状況は、このページを開いている間だけ記録します。</p>`
+    `<h2>使い方</h2><p>９×９の盤面で先手が攻めます。玉方の持ち駒は残り全部です。</p><p>先手の王手、玉方の応手、詰めの一手を頭の中で考えます。迷ったら２段階のヒントを使えます。</p><p>「解答を見る」で初手を表示します。手順の各ボタンで局面を確認し、失敗例と比べてください。</p><p>自己評価とヒントの使用状況は、このページを開いている間だけ記録します。</p>`
   modal.showModal()
 }
 document.addEventListener("click", (event) => {
@@ -140,3 +138,10 @@ document.addEventListener("click", (event) => {
   render()
 })
 render()
+
+if (window.parent !== window) {
+  document.querySelector(".brand")!.addEventListener("click", (event) => {
+    event.preventDefault()
+    window.parent.postMessage("close-tsume", "*")
+  })
+}
