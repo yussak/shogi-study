@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test"
 
 test.use({ hasTouch: true, timezoneId: "Asia/Tokyo" })
 async function openArchive(page: Page) {
-  await page.goto("/?example=opening")
+  await page.goto("/")
   await page.getByRole("button", { name: "詰め将棋" }).click()
   await page.locator("#three-moves").click()
   const f = page.frameLocator(".practice iframe")
@@ -47,7 +47,7 @@ test("固定盤で誤答を修正し、明示操作で解答を開く", async ({
     "歩18",
   ])
   await expect(black.locator(".stock")).toHaveText("金")
-  await expect(page.locator("header .tsume-link")).toBeVisible()
+  await expect(page.locator("#home")).toBeHidden()
   const initial = await f.locator("#diagram").innerHTML()
   await f.locator("#board .piece").first().click()
   await f.locator("#hand .piece").tap()
@@ -73,8 +73,9 @@ test("固定盤で誤答を修正し、明示操作で解答を開く", async ({
   await expect(f.locator(".steps button")).toHaveCount(3)
   await f.getByText("初形").click()
   expect(await f.locator("#diagram").innerHTML()).toBe(initial)
-  await page.locator("#study").click()
-  await expect(page.locator("#ply")).toHaveValue("3")
+  await f.locator("#list").click()
+  await f.locator("[data-action=back]").click()
+  await page.click("#selection .home-link")
   await expect(page.locator("#scanOpen")).toBeVisible()
 })
 test("ヒント利用と閲覧を問題別に保存し、解き直しで書き換えない", async ({
@@ -134,7 +135,9 @@ test("誤答を含む最短タイムだけを問題別に保存し、別の問�
   await f.locator("#list").click()
   await f.locator('[data-action="pick#1"]').click()
   await time(5000)
-  await page.locator("#study").click()
+  await f.locator("#list").click()
+  await f.locator("[data-action=back]").click()
+  await page.click("#selection .home-link")
   await time(65000)
   await page.getByRole("button", { name: "詰め将棋" }).click()
   await page.locator("#three-moves").click()
@@ -180,9 +183,11 @@ test("失敗例の合駒で後手の歩が減り、初形で元に戻る", async
   }
 })
 
-test("共通ヘッダーで手数を選び、練習中にも検討に戻れる", async ({ page }) => {
+test("ホームから手数を選び、一覧から手数選択とホームに戻れる", async ({
+  page,
+}) => {
   await page.goto("/")
-  const trigger = page.locator("header .tsume-link")
+  const trigger = page.locator(".tsume-link")
   const menu = page.locator("#tsume-menu")
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 })
@@ -202,12 +207,17 @@ test("共通ヘッダーで手数を選び、練習中にも検討に戻れる",
     ).toBe(true)
     await page.locator("#three-moves").click()
     await expect(menu).toBeHidden()
-    await expect(page.locator("header #scanOpen")).toBeHidden()
+    await expect(page.locator("#scanOpen")).toBeHidden()
     const box = await page.locator(".practice iframe").boundingBox()
     expect(box!.height).toBeGreaterThan(600)
     await expect(
       page.frameLocator(".practice iframe").locator("#catalog h1"),
     ).toContainText("3手詰")
+    await page
+      .frameLocator(".practice iframe")
+      .locator("[data-action=back]")
+      .click()
+    await page.click("#selection .home-link")
   }
   await page.locator("#open").click()
   await expect(page.locator("#modal")).toBeVisible()
@@ -303,7 +313,7 @@ test("一覧の閲覧時間を計測せず、手数を選び直すと一覧へ�
   page,
 }) => {
   await page.clock.install({ time: new Date("2026-12-27T10:00:00+09:00") })
-  await page.goto("/?example=opening")
+  await page.goto("/")
   const f = page.frameLocator(".practice iframe")
   const choose = async () => {
     await page.locator(".tsume-link").click()
@@ -317,6 +327,9 @@ test("一覧の閲覧時間を計測せず、手数を選び直すと一覧へ�
   await expect(f.locator("#clock")).toHaveCount(0)
   await f.locator('[data-action="pick#1"]').click()
   await expect(f.locator("#clock")).toHaveText("00:00")
+  await f.locator("#list").click()
+  await f.locator("[data-action=back]").click()
+  await page.click("#selection .home-link")
   await choose()
   await expect(f.locator('[data-action="pick#1"]')).toContainText("中断中")
 })
@@ -325,7 +338,7 @@ test("番号別に30問を選べて、ランダムでは一巡まで重複しな
   page,
 }) => {
   test.setTimeout(100000)
-  await page.goto("/?example=opening")
+  await page.goto("/")
   await page.locator(".tsume-link").click()
   await page.locator("#three-moves").click()
   const f = page.frameLocator(".practice iframe")
