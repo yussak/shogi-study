@@ -218,7 +218,7 @@ h1 {
   font-size: 17px;
   color: #174e44;
 }
-.heading time {
+.heading #date {
   font-weight: 650;
   font-size: clamp(14px, 4vw, 17px);
 }
@@ -498,4 +498,12 @@ form button {
   #content:has(.steps) {
     gap: 5px;
   }
+}
+
+.modes {
+  margin-top: 10px;
+}
+.modes [aria-pressed="true"] {
+  background: #e1eee7;
+  border-color: #679482;
 }

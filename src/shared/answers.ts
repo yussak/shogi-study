@@ -52,5 +52,10 @@ export function dayKey(date = new Date()) {
   ].join("-")
 }
 export function dailyIndex(day: string, count: number) {
-  return (Date.parse(day + "T00:00:00Z") / 86400000) % count
+  // 旧版の6問分の割り当てを変えず、次の周から第7問以降に続ける。
+  const days = Date.parse(day + "T00:00:00Z") / 86400000
+  const firstNew = Date.UTC(2027, 0, 2) / 86400000
+  return days < firstNew
+    ? days % Math.min(6, count)
+    : (days - firstNew + 6) % count
 }

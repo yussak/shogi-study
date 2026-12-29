@@ -1,3 +1,4 @@
+import { formatMove, Position } from "tsshogi"
 import { expect, test } from "vitest"
 import {
   blank,
@@ -42,4 +43,38 @@ test("日付ごとに１問、年をまたいでも順番を保つ", () => {
   expect(dailyIndex("2027-01-01", 6)).toBe(
     (dailyIndex("2026-12-31", 6) + 1) % 6,
   )
+})
+
+test("全問の手順を入力欄から回答できる", () => {
+  for (const puzzle of puzzles) {
+    const pos = Position.newBySFEN(puzzle.sfen)!
+    const answers = puzzle.line.map((usi) => {
+      const move = pos.createMoveByUSI(usi)!
+      const name = formatMove(pos, move, { compatible: true }).slice(1)
+      pos.doMove(move)
+      expect(name).toMatch(
+        /^[１２３４５６７８９][一二三四五六七八九][玉飛角金銀桂香歩龍馬と杏圭全](打|成|不成|右|左|直|上|引|寄)?$/,
+      )
+      return {
+        file: name[0],
+        rank: name[1],
+        piece: name[2],
+        suffix: name.slice(3),
+      }
+    })
+    expect(prefixLength(puzzle, answers)).toBe(3)
+  }
+})
+
+test("既存の日付を維持し、拡張後は30日間で全問を出題する", () => {
+  expect(dailyIndex("2026-12-27", 30)).toBe(0)
+  expect(dailyIndex("2027-01-01", 30)).toBe(5)
+  expect(dailyIndex("2027-01-02", 30)).toBe(6)
+  const cycle = Array.from({ length: 30 }, (_, i) =>
+    dailyIndex(
+      new Date(Date.UTC(2027, 0, i + 2)).toISOString().slice(0, 10),
+      30,
+    ),
+  )
+  expect(new Set(cycle).size).toBe(30)
 })

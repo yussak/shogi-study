@@ -9,6 +9,7 @@ async function openArchive(page: Page) {
   await expect(f.locator("#catalog")).toBeVisible()
   await expect(f.locator("#puzzle")).toBeHidden()
   await expect(f.locator("#clock")).toHaveCount(0)
+  await f.locator("[data-action=daily]").click()
   return f
 }
 async function openPuzzle(page: Page) {
@@ -325,8 +326,41 @@ test("一覧の閲覧時間を計測せず、手数を選び直すと一覧へ�
   await choose()
   await page.clock.fastForward(60000)
   await expect(f.locator("#clock")).toHaveCount(0)
-  await f.locator('[aria-current="date"]').click()
+  await f.locator('[data-action="pick#1"]').click()
   await expect(f.locator("#clock")).toHaveText("00:00")
   await choose()
-  await expect(f.locator('[aria-current="date"]')).toContainText("中断中")
+  await expect(f.locator('[data-action="pick#1"]')).toContainText("中断中")
+})
+
+test("番号別に30問を選べて、ランダムでは一巡まで重複しない", async ({
+  page,
+}) => {
+  test.setTimeout(100000)
+  await page.goto("/?example=opening")
+  await page.locator(".tsume-link").click()
+  await page.locator("#three-moves").click()
+  const f = page.frameLocator(".practice iframe")
+  const rows = f.locator(".archive button")
+  await expect(rows).toHaveCount(30)
+  await expect(rows.first()).toContainText("第1問")
+  await expect(rows.last()).toContainText("第30問")
+  await rows.last().click()
+  await answer(page, ["１二銀", "同金", "２一金"])
+  await expect(f.locator("#feedback")).toHaveText("正解です！")
+  await f.locator("#list").click()
+  await expect(rows.last()).toContainText("正解済")
+  await expect(f.locator(".months")).toContainText("正解 1 / 30")
+  await f.locator("[data-action=daily]").click()
+  await expect(rows.first()).toContainText("未挑戦")
+  await f.locator("[data-action=book]").click()
+  await f.locator("[data-action=random]").click()
+  const seen = new Set<string>()
+  for (let i = 0; i < 30; i++) {
+    await expect(f.locator("#answers")).toBeVisible()
+    seen.add(await f.locator("#date").innerText())
+    await f.locator("[data-action=show]").click()
+    await expect(f.locator(".steps button")).toHaveCount(4)
+    if (i < 29) await f.locator("[data-action=next]").click()
+  }
+  expect(seen.size).toBe(30)
 })

@@ -35,3 +35,13 @@ test("玉の逃げと合駒を列挙する", () => {
     "P*1b",
   )
 })
+
+test("問題集の初形と正解手順が重複しない", () => {
+  expect(puzzles).toHaveLength(30)
+  expect(new Set(puzzles.map((p) => p.sfen.split(" ")[0])).size).toBe(
+    puzzles.length,
+  )
+  expect(new Set(puzzles.map((p) => p.line.join(" "))).size).toBe(
+    puzzles.length,
+  )
+})
