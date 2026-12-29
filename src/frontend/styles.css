@@ -855,3 +855,9 @@ header button {white-space:nowrap}
  header button {padding-inline:7px}
  header #open span {display:none}
 }
+@media(max-width:660px){
+ body:not(:has(.practice[open])) header {padding-block:0}
+ header .study-tools :is(button,select) {min-height:36px;padding-block:4px}
+ #surface .hand {padding-block:2px}
+ #record :is(button,select) {padding-block:5px}
+}
