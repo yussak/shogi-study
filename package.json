@@ -21,7 +21,7 @@
     "test": "vitest run src",
     "check": "tsc --noEmit && tsc -p src/frontend",
     "e2e": "playwright test",
-    "build": "vite build src/frontend --outDir ../../dist --emptyOutDir",
+    "build": "vite build src/frontend --outDir ../../dist --emptyOutDir && vite build src/frontend/tsume --outDir ../../../dist/tsume --base ./ --emptyOutDir",
     "prestart": "npm run build",
     "pretest": "npm run build"
   },

@@ -9,6 +9,7 @@ const assets = serveStatic({
 })
 app.get("/", assets)
 app.get("/assets/*", assets)
+app.get("/tsume/*", assets)
 
 app.route("/api", api)
 

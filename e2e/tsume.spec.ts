@@ -1,0 +1,32 @@
+import { test, expect } from "@playwright/test"
+
+test.use({ hasTouch: true })
+test("3手詰の盤は固定し、答え合わせでのみ局面を進める", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("link", { name: "3手詰" }).click()
+  const diagram = page.locator("#diagram")
+  const board = page.locator("#board")
+  await expect(board.locator(".piece")).toHaveCount(4)
+  const initial = await diagram.innerHTML()
+  await diagram.locator(".piece").first().click()
+  await diagram.locator("#hand .piece").tap()
+  await page.keyboard.press("ArrowRight")
+  await page.getByText("ヒント", { exact: true }).click()
+  await page.getByText("次のヒント").click()
+  expect(await diagram.innerHTML()).toBe(initial)
+  await expect(diagram.locator("button,[tabindex]")).toHaveCount(0)
+  for (let i = 1; i <= 6; i++) {
+    await page.getByText("解答を見る").click()
+    await expect(board.locator(".active")).toHaveCount(1)
+    await page.locator(".steps button").last().click()
+    await page.getByText("失敗例").click()
+    await expect(page.locator(".steps button")).toHaveCount(3)
+    await page.getByText("初形").click()
+    if (i === 1) expect(await diagram.innerHTML()).toBe(initial)
+    await page.getByText("最後まで読めた").click()
+    await page.getByText(i === 6 ? "結果を見る" : "次の問題").click()
+  }
+  await expect(page.locator("dialog")).toContainText("6 / 6")
+  await page.getByText("最初から練習する").click()
+  await expect(page.locator("#progress")).toContainText("第 1 問")
+})
