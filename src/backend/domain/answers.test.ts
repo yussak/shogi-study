@@ -1,12 +1,6 @@
 import { formatMove, Position } from "tsshogi"
 import { expect, test } from "vitest"
-import {
-  blank,
-  complete,
-  prefixLength,
-  dailyIndex,
-  dayKey,
-} from "../../shared/answers.ts"
+import { blank, complete, prefixLength } from "../../shared/answers.ts"
 import { puzzles } from "../../shared/tsume.ts"
 
 const moves = [
@@ -37,12 +31,8 @@ for (const [i, line] of moves.entries())
     answers[0].file = "９"
     expect(prefixLength(puzzles[i], answers)).toBe(0)
   })
-test("日付ごとに１問、年をまたいでも順番を保つ", () => {
+test("未入力のままでは回答できない", () => {
   expect(complete(blank())).toBe(false)
-  expect(dayKey(new Date(2026, 0, 1))).toBe("2026-01-01")
-  expect(dailyIndex("2027-01-01", 6)).toBe(
-    (dailyIndex("2026-12-31", 6) + 1) % 6,
-  )
 })
 
 test("全問の手順を入力欄から回答できる", () => {
@@ -64,17 +54,4 @@ test("全問の手順を入力欄から回答できる", () => {
     })
     expect(prefixLength(puzzle, answers)).toBe(3)
   }
-})
-
-test("既存の日付を維持し、拡張後は30日間で全問を出題する", () => {
-  expect(dailyIndex("2026-12-27", 30)).toBe(0)
-  expect(dailyIndex("2027-01-01", 30)).toBe(5)
-  expect(dailyIndex("2027-01-02", 30)).toBe(6)
-  const cycle = Array.from({ length: 30 }, (_, i) =>
-    dailyIndex(
-      new Date(Date.UTC(2027, 0, i + 2)).toISOString().slice(0, 10),
-      30,
-    ),
-  )
-  expect(new Set(cycle).size).toBe(30)
 })

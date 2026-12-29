@@ -9,12 +9,11 @@ async function openArchive(page: Page) {
   await expect(f.locator("#catalog")).toBeVisible()
   await expect(f.locator("#puzzle")).toBeHidden()
   await expect(f.locator("#clock")).toHaveCount(0)
-  await f.locator("[data-action=daily]").click()
   return f
 }
-async function openPuzzle(page: Page) {
+async function openPuzzle(page: Page, number = 1) {
   const f = await openArchive(page)
-  await f.locator('[aria-current="date"]').click()
+  await f.locator(`[data-action="pick#${number}"]`).click()
   await expect(f.locator("#board > div")).toHaveCount(81)
   return f
 }
@@ -31,7 +30,6 @@ async function answer(page: Page, line: string[]) {
   await f.locator("[data-action=submit]").click()
 }
 test("固定盤で誤答を修正し、明示操作で解答を開く", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-27T10:00:00+09:00"))
   const f = await openPuzzle(page)
   const white = f.locator("#whiteHand")
   const black = f.locator("#hand")
@@ -79,10 +77,9 @@ test("固定盤で誤答を修正し、明示操作で解答を開く", async ({
   await expect(page.locator("#ply")).toHaveValue("3")
   await expect(page.locator("#scanOpen")).toBeVisible()
 })
-test("ヒント利用と閲覧を日付別に保存し、解き直しで書き換えない", async ({
+test("ヒント利用と閲覧を問題別に保存し、解き直しで書き換えない", async ({
   page,
 }) => {
-  await page.clock.setFixedTime(new Date("2026-12-27T23:59:00+09:00"))
   const f = await openPuzzle(page)
   await answer(page, ["４一龍", "同玉", "１二金"])
   for (let i = 0; i < 3; i++) await f.locator("[data-action=hint]").click()
@@ -90,28 +87,24 @@ test("ヒント利用と閲覧を日付別に保存し、解き直しで書き�
   await openPuzzle(page)
   await answer(page, ["４一龍", "４一玉", "４二金"])
   await expect(f.locator(".result")).toContainText("ヒントあり正解")
-  await page.clock.setFixedTime(new Date("2026-12-28T00:01:00+09:00"))
-  await openPuzzle(page)
-  await expect(f.locator("#progress")).toContainText("2026年12月28日")
+  await openPuzzle(page, 2)
+  await expect(f.locator("#progress")).toContainText("第2問")
   await f.getByText("解答を見る").click()
   await f.getByText("もう一度").click()
   await answer(page, ["１二銀", "同銀", "３一飛成"])
   await expect(f.locator("#feedback")).toHaveText("正解です！")
   await openArchive(page)
   await expect(f.locator(".archive small")).toHaveCount(2)
-  await expect(f.locator('[data-action="pick2026-12-28"]')).toContainText(
-    "解答閲覧",
-  )
-  await expect(f.locator('[data-action="pick2026-12-27"]')).toContainText(
+  await expect(f.locator('[data-action="pick#2"]')).toContainText("解答閲覧")
+  await expect(f.locator('[data-action="pick#1"]')).toContainText(
     "ヒントあり正解",
   )
 })
 
-test("誤答を含む最短タイムだけを日付別に保存し、過去の問題に再挑戦できる", async ({
+test("誤答を含む最短タイムだけを問題別に保存し、別の問題に再挑戦できる", async ({
   page,
 }) => {
   test.setTimeout(90000)
-  await page.clock.setFixedTime(new Date("2026-12-27T10:00:00+09:00"))
   await page.addInitScript(() => {
     if (window === window.top) return
     Object.defineProperty(performance, "now", {
@@ -135,12 +128,11 @@ test("誤答を含む最短タイムだけを日付別に保存し、過去の�
   await answer(page, line)
   await expect(f.locator("#clock")).toHaveText("00:33")
   await expect(f.locator("#best")).toHaveText("00:23")
-  await page.clock.setFixedTime(new Date("2026-12-28T10:00:00+09:00"))
-  await openPuzzle(page)
+  await openPuzzle(page, 2)
   await f.getByText("解答を見る").click()
   await expect(f.locator("#best")).toHaveText("未記録")
   await f.locator("#list").click()
-  await f.locator('[data-action="pick2026-12-27"]').click()
+  await f.locator('[data-action="pick#1"]').click()
   await time(5000)
   await page.locator("#study").click()
   await time(65000)
@@ -148,7 +140,7 @@ test("誤答を含む最短タイムだけを日付別に保存し、過去の�
   await page.locator("#three-moves").click()
   await expect(f.locator("#catalog")).toBeVisible()
   await time(85000)
-  await f.locator('[data-action="pick2026-12-27"]').click()
+  await f.locator('[data-action="pick#1"]').click()
   await time(90120)
   await f.locator("[data-action=hint]").click()
   await f.locator("[data-action=resume]").click()
@@ -161,19 +153,14 @@ test("誤答を含む最短タイムだけを日付別に保存し、過去の�
   await expect(f.locator("#clock")).toHaveText("00:10")
   await expect(f.locator("#best")).toHaveText("00:10（ヒントあり）")
   await openArchive(page)
-  await expect(f.locator('[data-action="pick2026-12-28"]')).toContainText(
-    "未記録",
-  )
-  await expect(f.locator('[data-action="pick2026-12-27"]')).toContainText(
-    "00:10",
-  )
+  await expect(f.locator('[data-action="pick#2"]')).toContainText("未記録")
+  await expect(f.locator('[data-action="pick#1"]')).toContainText("00:10")
 })
 
 test("失敗例の合駒で後手の歩が減り、初形で元に戻る", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-31T10:00:00+09:00"))
   const f = await openPuzzle(page)
   await f.locator("#list").click()
-  await f.locator('[data-action="pick2026-12-30"]').click()
+  await f.locator('[data-action="pick#4"]').click()
   const pawns = f.locator("#whiteHand .stock").last()
   await expect(pawns).toHaveText("歩17")
   await f.getByText("解答を見る").click()
@@ -230,26 +217,28 @@ test("共通ヘッダーで手数を選び、練習中にも検討に戻れる",
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
 })
 
-test("日付で未挑戦の過去問を選択し、正解済みの日と区別する", async ({
-  page,
-}) => {
-  await page.clock.setFixedTime(new Date("2026-12-29T10:00:00+09:00"))
-  const f = await openPuzzle(page)
-  await expect(f.locator("#progress")).toContainText("2026年12月29日")
-  await expect(f.locator("#progress")).not.toContainText("第3問")
-  await f.locator("#list").click()
-  await expect(f.locator(".archive button")).toHaveCount(29)
-  await expect(f.locator('[data-action="newer"]')).toBeDisabled()
-  await f.getByText("前月").click()
-  await expect(f.locator(".archive button").first()).toContainText("11月30日")
-  await f.getByText("翌月").click()
-  const past = f.locator('[data-action="pick2026-12-27"]')
-  await expect(past).toContainText("未挑戦")
-  await past.click()
-  await answer(page, ["４一龍", "同玉", "４二金"])
-  await openArchive(page)
-  await expect(past).toContainText("正解済")
+test("問題一覧は番号のみで既存の番号別記録を引き継ぐ", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window === window.top) return
+    const result = JSON.stringify({
+      result: "自力正解",
+      attempts: 1,
+      hints: 0,
+      bestMs: 17000,
+    })
+    localStorage.setItem("shogi-study:daily:v1:2026-12-27", result)
+    localStorage.setItem("shogi-study:daily:v1:#2", result)
+  })
+  const f = await openArchive(page)
+  await expect(f.locator("#catalog")).not.toContainText(/日付|前月|翌月|今日/)
+  await expect(f.locator(".summary")).toContainText("正解 1 / 30")
   await expect(f.locator(".archive button").first()).toContainText("未挑戦")
+  await expect(f.locator(".archive button").nth(1)).toContainText("00:17")
+  await f.locator(".archive button").first().click()
+  await f.locator("[data-action=show]").click()
+  await f.getByText("次の問題").click()
+  await expect(f.locator("#problemNumber")).toHaveText("第2問")
+  await expect(f.locator("#best")).toHaveText("00:17")
 })
 test("モーダル内のタップでは閉じず外側のタップで閉じて回答を保持する", async ({
   page,
@@ -271,7 +260,7 @@ test("モーダル内のタップでは閉じず外側のタップで閉じて�
   const box = (await page.locator(".practice iframe").boundingBox())!
   await page.touchscreen.tap(box.x + 3, box.y + 3)
   await expect(f.locator("dialog")).not.toBeVisible()
-  await f.locator('[aria-current="date"]').tap()
+  await f.locator('[data-action="pick#1"]').tap()
   await expect(field).toHaveValue("４")
 })
 
@@ -349,15 +338,13 @@ test("番号別に30問を選べて、ランダムでは一巡まで重複しな
   await expect(f.locator("#feedback")).toHaveText("正解です！")
   await f.locator("#list").click()
   await expect(rows.last()).toContainText("正解済")
-  await expect(f.locator(".months")).toContainText("正解 1 / 30")
-  await f.locator("[data-action=daily]").click()
+  await expect(f.locator(".summary")).toContainText("正解 1 / 30")
   await expect(rows.first()).toContainText("未挑戦")
-  await f.locator("[data-action=book]").click()
   await f.locator("[data-action=random]").click()
   const seen = new Set<string>()
   for (let i = 0; i < 30; i++) {
     await expect(f.locator("#answers")).toBeVisible()
-    seen.add(await f.locator("#date").innerText())
+    seen.add(await f.locator("#problemNumber").innerText())
     await f.locator("[data-action=show]").click()
     await expect(f.locator(".steps button")).toHaveCount(4)
     if (i < 29) await f.locator("[data-action=next]").click()

@@ -43,19 +43,3 @@ export function prefixLength(
   }
   return puzzle.line.length
 }
-
-export function dayKey(date = new Date()) {
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-")
-}
-export function dailyIndex(day: string, count: number) {
-  // 旧版の6問分の割り当てを変えず、次の周から第7問以降に続ける。
-  const days = Date.parse(day + "T00:00:00Z") / 86400000
-  const firstNew = Date.UTC(2027, 0, 2) / 86400000
-  return days < firstNew
-    ? days % Math.min(6, count)
-    : (days - firstNew + 6) % count
-}

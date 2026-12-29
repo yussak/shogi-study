@@ -200,7 +200,7 @@ main {
 .actions,
 .tabs,
 .steps,
-.months,
+.summary,
 .hand,
 .stock-list,
 .stock {
@@ -218,7 +218,7 @@ h1 {
   font-size: 17px;
   color: #174e44;
 }
-.heading #date {
+.heading #problemNumber {
   font-weight: 650;
   font-size: clamp(14px, 4vw, 17px);
 }
@@ -372,10 +372,10 @@ form button {
 .catalog-head h1 {
   font-size: 20px;
 }
-.months {
+.summary {
   margin: 10px 0;
 }
-.months button,
+.summary button,
 .catalog-head .heading button {
   padding-inline: 14px;
 }
@@ -404,10 +404,6 @@ form button {
 }
 .archive button:hover {
   background: #f0f5ee;
-}
-.archive [aria-current] {
-  background: #fff3da;
-  box-shadow: inset 3px 0 #bd8028;
 }
 .columns span:last-child,
 .archive b {
@@ -498,12 +494,4 @@ form button {
   #content:has(.steps) {
     gap: 5px;
   }
-}
-
-.modes {
-  margin-top: 10px;
-}
-.modes [aria-pressed="true"] {
-  background: #e1eee7;
-  border-color: #679482;
 }
