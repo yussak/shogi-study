@@ -1,4 +1,7 @@
 type Controls = {
+  library: HTMLDialogElement
+  "save-dialog": HTMLDialogElement
+  "position-name": HTMLInputElement
   scan: HTMLDialogElement
   modal: HTMLDialogElement
   promotion: HTMLDialogElement

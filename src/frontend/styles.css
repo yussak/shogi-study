@@ -894,7 +894,7 @@ header h1, #modal strong {margin:0;color:#174e44;font-size:19px;letter-spacing:0
 #selection div button:enabled::after {content:"›";font:24px/1 system-ui}
 #selection div button:disabled {opacity:1;background:#eeeee8;color:#66716b;box-shadow:none}
 #selection small {font-size:14px;font-weight:400}
-#dojo-error {color:#a43925}
+#source-error, #save-error {color:#a43925}
 dialog.practice {
   position:fixed;
   inset:0;
@@ -913,3 +913,23 @@ dialog.practice {
   .side-picker {gap:3px;font-size:12px}
   .side-picker select {padding:4px}
 }
+
+#position-actions, #pick-position, #position-message {
+  margin: 12px auto;
+  text-align: center;
+}
+#position-actions {justify-content:center;flex-wrap:wrap}
+#pick-position button {display:block;margin:8px auto}
+#library, #save-dialog {width:min(92vw,440px)}
+#library .row {justify-content:space-between}
+#positions button, #position-name {
+  display:block;
+  width:100%;
+  margin:12px 0;
+  padding:12px;
+  text-align:left;
+  overflow-wrap:anywhere;
+  font:inherit;
+}
+#positions small {display:block;margin-top:4px;color:#50655f}
+#save-form .row {justify-content:flex-end}

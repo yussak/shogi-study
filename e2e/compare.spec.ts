@@ -22,6 +22,7 @@ test("６一飛打と７一・８一を元の盤を変えず比較し、選び�
 }) => {
   test.setTimeout(60000)
   await page.goto("/")
+  await page.click("#study")
   await page.click("#open")
   await page.fill("#input", kif)
   await page.click("#load")

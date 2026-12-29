@@ -76,7 +76,7 @@ test("固定盤で誤答を修正し、明示操作で解答を開く", async ({
   await f.locator("#list").click()
   await f.locator("[data-action=back]").click()
   await page.click("#selection .home-link")
-  await expect(page.locator("#scanOpen")).toBeVisible()
+  await expect(page.locator("#study")).toBeVisible()
 })
 test("ヒント利用と閲覧を問題別に保存し、解き直しで書き換えない", async ({
   page,
@@ -218,6 +218,7 @@ test("ホームから手数を選び、一覧から手数選択とホームに�
       .click()
     await page.click("#selection .home-link")
   }
+  await page.click("#study")
   await page.locator("#open").click()
   await expect(page.locator("#modal")).toBeVisible()
   await page.keyboard.press("Escape")
