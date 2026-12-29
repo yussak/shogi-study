@@ -612,3 +612,34 @@ dialog form button {
     top: 8px;
   }
 }
+.timing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  margin: 10px 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: #53675e;
+}
+.timing b,
+#modal li span {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+#modal li button {
+  flex: none;
+  width: auto;
+  padding: 7px 10px;
+}
+#modal li {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#modal li div {
+  text-align: left;
+}
+#modal li div span {
+  font-weight: 650;
+}

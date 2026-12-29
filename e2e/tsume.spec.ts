@@ -73,3 +73,52 @@ test("ヒント利用と閲覧を日付別に保存し、解き直しで書き�
   await expect(f.locator("li").first()).toContainText("解答閲覧")
   await expect(f.locator("li").last()).toContainText("ヒントあり正解")
 })
+
+test("誤答を含む最短タイムだけを日付別に保存し、過去の問題に再挑戦できる", async ({
+  page,
+}) => {
+  test.setTimeout(90000)
+  await page.clock.setFixedTime(new Date("2026-12-27T10:00:00+09:00"))
+  await page.addInitScript(() => {
+    if (window === window.top) return
+    Object.defineProperty(performance, "now", {
+      value: () => Number(document.documentElement?.dataset.testMs ?? 0),
+    })
+  })
+  const f = await openPuzzle(page)
+  const time = async (ms: number) =>
+    f.locator("html").evaluate((doc, t) => {
+      doc.dataset.testMs = String(t)
+    }, ms)
+  const line = ["４一龍", "同玉", "４二金"]
+  await time(10000)
+  await answer(page, ["４一龍", "同玉", "３二金"])
+  await expect(f.locator("#best")).toHaveText("未記録")
+  await time(23000)
+  await answer(page, line)
+  await expect(f.locator("#best")).toHaveText("00:23.00")
+  await f.getByText("再挑戦", { exact: true }).click()
+  await time(56000)
+  await answer(page, line)
+  await expect(f.locator("#clock")).toHaveText("00:33.00")
+  await expect(f.locator("#best")).toHaveText("00:23.00")
+  await page.clock.setFixedTime(new Date("2026-12-28T10:00:00+09:00"))
+  await openPuzzle(page)
+  await f.getByText("解答を見る").click()
+  await expect(f.locator("#best")).toHaveText("未記録")
+  await f.getByText("学習記録").click()
+  await f.locator("li").last().getByText("再挑戦").click()
+  await time(5000)
+  await f.getByText("検討に戻る").click()
+  await time(65000)
+  await page.getByRole("link", { name: "3手詰" }).click()
+  await time(70120)
+  await f.locator("[data-action=hint]").click()
+  await answer(page, line)
+  await expect(f.locator("#best")).toHaveText("00:10.12（ヒントあり）")
+  await expect(f.locator(".result")).toContainText("自力正解")
+  await openPuzzle(page)
+  await f.getByText("学習記録").click()
+  await expect(f.locator("li").first()).toContainText("未記録")
+  await expect(f.locator("li").last()).toContainText("00:10.12")
+})
