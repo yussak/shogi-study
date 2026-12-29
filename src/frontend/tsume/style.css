@@ -279,6 +279,14 @@ select {
   text-align: center;
   padding-inline: 2px;
 }
+select[name="rank"]:disabled {
+  appearance: none;
+  background: #e3e5e4;
+  border-color: #c9cecb;
+  color: #636a66;
+  opacity: 1;
+  cursor: not-allowed;
+}
 #feedback {
   color: #a03722;
   font-size: 14px;

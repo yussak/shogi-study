@@ -469,3 +469,22 @@ test("途中に誤答があっても飛成の後に龍を入力できる", async
   await f.getByLabel("3手目の補足").selectOption("不成")
   await expect(f.getByLabel("5手目の駒")).toHaveValue("")
 })
+
+for (const depth of [3, 5]) {
+  test(`${depth}手詰で「同」を選んだ行の段だけグレーアウトする`, async ({ page }) => {
+    await page.goto(`/?tsume=${depth}&problem=1`)
+    const f = page.frameLocator(".practice iframe")
+    const file = f.getByLabel("2手目の筋")
+    const rank = f.getByLabel("2手目の段")
+    await rank.selectOption("二")
+    await file.selectOption("同")
+    await expect(rank).toBeDisabled()
+    await expect(rank).toHaveValue("")
+    await expect(rank).toHaveCSS("background-color", "rgb(227, 229, 228)")
+    await expect(f.getByLabel("3手目の段")).toBeEnabled()
+    await file.selectOption("２")
+    await expect(rank).toBeEnabled()
+    await expect(rank).toHaveCSS("background-color", "rgb(255, 255, 255)")
+    await rank.selectOption("一")
+  })
+}
