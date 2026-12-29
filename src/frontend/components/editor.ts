@@ -268,7 +268,7 @@ export function setupEditor(
       startedOutside = false
     }
   }
-  $("scanOpen").onclick = () => {
+  function openEditor() {
     $("scanError").textContent = ""
     side.value = $("mySide").value
     startManual()
@@ -329,4 +329,5 @@ export function setupEditor(
       button.disabled = false
     }
   }
+  return openEditor
 }

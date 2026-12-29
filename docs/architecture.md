@@ -41,6 +41,7 @@ flowchart TB
 
 | 処理 | 実装 |
 | --- | --- |
+| 画面遷移 | [navigation.ts](../src/frontend/navigation.ts) がホームと各機能の表示を切り替え、URLとブラウザの履歴を管理する。詰め将棋の問題番号は [練習画面](../src/frontend/tsume/main.ts) と共有する。 |
 | 画面・操作 | [main.ts](../src/frontend/main.ts) が局面移動と解析を制御し、[board.ts](../src/frontend/components/board.ts) が盤面を描画する。[候補手](../src/frontend/components/candidates.ts) と [形勢](../src/frontend/components/balance.ts) も個別に描画する。 |
 | 解析と状態管理 | [解析サービス](../src/frontend/services/analysis.ts) が探索を順番に実行し、[キャッシュ](../src/frontend/state/state.ts) が局面ごとの解析結果と比較用の着手を保持する。 |
 | 通信と型 | [api.ts](../src/frontend/services/api.ts) が棋譜と解析のリクエストを送り、サーバーと [contracts.ts](../src/shared/types/contracts.ts) の型を共有する。 |
