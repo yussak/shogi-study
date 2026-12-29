@@ -168,7 +168,13 @@ main {
 #board > div:nth-child(-n + 72) {
   border-bottom: 1.4px solid #654521;
 }
-#board > div:is(:nth-child(21), :nth-child(24), :nth-child(48), :nth-child(51)):after {
+#board
+  > div:is(
+    :nth-child(21),
+    :nth-child(24),
+    :nth-child(48),
+    :nth-child(51)
+  ):after {
   content: "";
   position: absolute;
   right: -0.85cqw;
@@ -469,5 +475,140 @@ dialog form button {
   }
   #scene {
     margin-top: 18px;
+  }
+}
+#progress button {
+  font-size: 0.88rem;
+  padding: 5px 12px;
+  border-color: var(--line);
+}
+#lesson h1 {
+  font-size: 2.45rem;
+  margin: 12px 0 6px;
+}
+.instruction {
+  color: #53675e;
+  font-size: 0.95rem;
+}
+#answers {
+  display: grid;
+  gap: 9px;
+  margin-top: 16px;
+}
+.move {
+  display: grid;
+  grid-template-columns: 4.6em 1fr 1fr 1.1fr 1.35fr;
+  gap: 7px;
+  align-items: center;
+}
+.move b {
+  font-size: 0.94rem;
+  white-space: nowrap;
+}
+.move select {
+  font: 600 1rem system-ui;
+  appearance: none;
+  min-width: 0;
+  width: 100%;
+  color: inherit;
+  border: 1px solid #a6b7a9;
+  border-radius: 7px;
+  padding: 10px 15px 10px 2px;
+  text-align: center;
+  background: white
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath fill='none' stroke='%23596b5b' stroke-width='1.5' d='M1 1l4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 6px center;
+}
+.move select:disabled {
+  background: #eceee6;
+  color: #677b70;
+  opacity: 1;
+  padding: 10px 0;
+}
+#feedback:not(:empty),
+.result {
+  display: block;
+  margin-top: 10px;
+}
+#feedback {
+  font-weight: 650;
+  color: #ac4026;
+}
+#feedback.good {
+  color: #17623d;
+}
+#content .actions {
+  margin-top: 15px;
+}
+.tools {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.tools button {
+  border: 0;
+  font-size: 0.96rem;
+  padding: 8px;
+}
+.tools button:last-child {
+  margin-left: auto;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#scene {
+  margin: 0 auto;
+  width: 76%;
+}
+#modal ul {
+  padding: 0;
+}
+#modal li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+#modal li span:last-child {
+  text-align: right;
+  font-weight: 650;
+}
+#modal li small {
+  display: block;
+}
+#modal .primary {
+  justify-content: center;
+  margin-top: 1rem;
+}
+@media (max-width: 800px) {
+  #lesson h1 {
+    font-size: 1.6rem;
+    margin: 0;
+  }
+  #answers {
+    margin-top: 10px;
+    gap: 6px;
+  }
+  .move {
+    gap: 4px;
+    grid-template-columns: 4em 1fr 1fr 1fr 1.35fr;
+  }
+  .move b,
+  .instruction {
+    font-size: 0.875rem;
+  }
+  .move select {
+    padding: 9px 12px 9px 0;
+    background-position: right 3px center;
+  }
+  main {
+    gap: 12px;
+  }
+  #diagram {
+    width: min(92%, 43vh);
+  }
+  #progress {
+    top: 8px;
   }
 }
