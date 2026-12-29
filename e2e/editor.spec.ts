@@ -310,7 +310,7 @@ test.describe("盤面編集の外側タップ", () => {
     const study = page.locator("#board, #far, #near, #turn")
     const before = await study.allTextContents()
     await page.tap("#workspace .home-link")
-    await page.tap("#dojo")
+    await page.tap("#study")
     await page.tap("#scanOpen")
     const dialog = page.locator("#scan")
     await expect(dialog.getByRole("button", { name: "閉じる" })).toHaveCount(0)

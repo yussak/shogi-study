@@ -8,32 +8,30 @@
 
 | PC版 | スマホ版 |
 | :---: | :---: |
-| [<img src="docs/images/home.png" width="640" alt="PC版のホーム。検討する、終盤道場、詰め将棋の3項目">](docs/images/home.png) | [<img src="docs/images/mobile/home.png" width="260" alt="スマホ版のホーム。検討する、終盤道場、詰め将棋の3項目">](docs/images/mobile/home.png) |
+| [<img src="docs/images/home.png" width="640" alt="PC版のホーム。検討する、詰め将棋の2項目">](docs/images/home.png) | [<img src="docs/images/mobile/home.png" width="260" alt="スマホ版のホーム。検討する、詰め将棋の2項目">](docs/images/mobile/home.png) |
 
 | メニュー | できること |
 | --- | --- |
 | **検討する** | 平手の初期局面や自分の対局から、候補手を調べたり、気になる手を比較したりできます。 |
-| **終盤道場** | 第1問や自分で選んだ局面から、繰り返し練習できます。 |
 | **詰め将棋** | 1手詰・3手詰・5手詰を各30問、盤を動かさずに解けます。 |
 
-検討と終盤道場のどちらでも、「棋譜を読み込む」「盤面を編集する」「保存した局面から」を選べます。ページを開いている間は、それぞれの「続きから」で直前の局面に戻れます。
+### 局面を選んで検討する
 
-### 自分の対局で終盤を練習する
+「検討する」から、対局の棋譜もぴよ将棋の終盤道場の局面も同じ手順で検討できます。
 
 <details>
-<summary>終盤道場の局面選択を見る</summary>
+<summary>検討のメニューを見る</summary>
 
 | PC版 | スマホ版 |
 | :---: | :---: |
-| [<img src="docs/images/dojo-menu.png" width="640" alt="PC版の終盤道場のメニュー">](docs/images/dojo-menu.png) | [<img src="docs/images/mobile/dojo-menu.png" width="260" alt="スマホ版の終盤道場のメニュー">](docs/images/mobile/dojo-menu.png) |
+| [<img src="docs/images/study-menu.png" width="640" alt="PC版の検討メニュー">](docs/images/study-menu.png) | [<img src="docs/images/mobile/study-menu.png" width="260" alt="スマホ版の検討メニュー">](docs/images/mobile/study-menu.png) |
 
 </details>
 
-1. 「終盤道場」→「棋譜を読み込む」でKIFを貼り付け、「練習する局面を選ぶ」を押します。
-2. 盤の下の手数欄で練習したい局面を選び、「自分」の先後を確認して「この局面から練習開始」を押します。
-3. 指し直すには「開始局面に戻る」、途中で候補手を調べるには「この局面を検討する」を押します。検討からも「この局面から終盤道場」で練習に移れます。
-
-「局面を保存」で名前を付けると、盤面、持ち駒、手番、自分の側を同じブラウザに保存します。検討と終盤道場で共通です。元の棋譜や検討手順は保存しません。
+- KIFがある場合は「棋譜を読み込む」で貼り付け、盤の下の手数欄から検討したい局面を選びます。
+- 盤面を手元で再現する場合は「盤面を編集する」で駒の配置、持ち駒、先後を設定します。
+- 同じページでホームに戻った場合は「続きから」で直前の検討を再開できます。
+- 後日開くには「局面を保存」で名前を付け、「保存した局面から」で選びます。盤面、持ち駒、手番、自分の側を同じブラウザに保存します。元の棋譜や検討手順は保存しません。
 
 別の機能を使うときは、左上の「ホーム」で戻ります。詰め将棋の回答中は「一覧に戻る」→「戻る」→「ホーム」の順に押します。ブラウザの「戻る」「進む」も使えます。ホームを開いただけでは解析は始まりません。
 
@@ -83,16 +81,7 @@
 
 ### 終盤の例題を開く
 
-「終盤道場」→「第1問」で検討画面を開きます。例えば５五の馬で２八の龍を取って、相手がどう返すかを確認できます。
-
-<details>
-<summary>終盤道場の画面を見る</summary>
-
-| PC版 | スマホ版 |
-| :---: | :---: |
-| [<img src="docs/images/dojo.png" width="640" alt="PC版の終盤道場の問題選択">](docs/images/dojo.png) | [<img src="docs/images/mobile/dojo.png" width="260" alt="スマホ版の終盤道場の問題選択">](docs/images/mobile/dojo.png) |
-
-</details>
+「検討する」→「棋譜を読み込む」→「デバッグ用」→「終盤の例題」を選びます。例えば５五の馬で２八の龍を取って、相手がどう返すかを確認できます。
 
 ### 棋譜を読み込む
 
@@ -112,7 +101,7 @@ KIFに「プレイヤー」と記された側を手前にします。特定で�
 
 | PC版 | スマホ版 |
 | :---: | :---: |
-| [<img src="docs/images/kif.png" width="640" alt="PC版の棋譜読み込み。デバッグ用を開くと序盤と中盤の例題が並ぶ">](docs/images/kif.png) | [<img src="docs/images/mobile/kif.png" width="260" alt="スマホ版の棋譜読み込み。デバッグ用を開くと序盤と中盤の例題が並ぶ">](docs/images/mobile/kif.png) |
+| [<img src="docs/images/kif.png" width="640" alt="PC版の棋譜読み込み。デバッグ用を開くと序盤・中盤・終盤の例題が並ぶ">](docs/images/kif.png) | [<img src="docs/images/mobile/kif.png" width="260" alt="スマホ版の棋譜読み込み。デバッグ用を開くと序盤・中盤・終盤の例題が並ぶ">](docs/images/mobile/kif.png) |
 
 ### 2. 候補手の狙いを読む
 

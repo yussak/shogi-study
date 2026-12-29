@@ -1,5 +1,5 @@
-import { positionKif, setupPositions } from "./components/positions.ts"
-import { forDojo, setupNavigation } from "./navigation.ts"
+import { setupPositions } from "./components/positions.ts"
+import { setupNavigation } from "./navigation.ts"
 import { showEvidence } from "./components/evidence.ts"
 import {
   drawBoard,
@@ -399,31 +399,6 @@ async function requestReply(n: number, moves: string[], token: number) {
     $("replyError").textContent = message(e) + " もう一度お試しください。"
   }
 }
-type Mode = "study" | "dojo" | "pick"
-type Session = { text: string; side: string; n: number; moves: string[] }
-const sessions = new Map<Mode, Session>()
-let mode: Mode = "study"
-function remember() {
-  if (mode === "pick") return
-  sessions.set(mode, {
-    text: kif,
-    side: $("mySide").value,
-    n: ply,
-    moves: variation,
-  })
-}
-
-function showMode() {
-  const title = mode === "dojo" ? "終盤道場" : mode === "pick" ? "局面選択" : "検討"
-  $("mode-title").textContent = title
-  document.title = title + "｜将棋研究室"
-  $("pick-position").hidden = mode !== "pick"
-  for (const id of ["position-actions", "branch", "overview"])
-    $(id).hidden = mode === "pick"
-  $("switch-mode").textContent =
-    mode === "dojo" ? "この局面を検討する" : "この局面から終盤道場"
-}
-
 async function go(
   n: number,
   moves: string[] = [],
@@ -436,7 +411,7 @@ async function go(
   deferredBalance = undefined
   $("mySide").disabled = true
   const token = ++version
-  $("position-actions").inert = $("pick-position").inert = true
+  $("position-actions").inert = true
   $("position-message").textContent = ""
   source = ""
   legal = []
@@ -469,15 +444,13 @@ async function go(
     legal = position.legal
     variation = moves
     ply = n
-    remember()
-    $("position-actions").inert = $("pick-position").inert = false
-    $("surface").inert = mode === "pick"
+    $("position-actions").inert = false
+    $("surface").inert = false
     $("record").inert = moves.length > 0
     $("record").hidden = frames.length === 1
     $("record").style.visibility = moves.length ? "hidden" : ""
     $("mySide").onchange = () => {
       reverse = $("mySide").value === "w"
-      remember()
       if ($("surface").inert) return go(n, moves)
       source = ""
       draw()
@@ -495,10 +468,6 @@ async function go(
     $("prev").disabled = $("first").disabled = n === 0
     $("next").disabled = $("last").disabled = n === frames.length - 1
     draw()
-    if (mode === "pick") {
-      $("list").replaceChildren()
-      return
-    }
     if (moves.length >= 256) {
       legal = []
       $("list").textContent =
@@ -637,13 +606,10 @@ function playerSide(raw: string) {
   ]
   return players.length === 1 && players[0][1] === "後手" ? "w" : "b"
 }
-function destination() {
-  return forDojo() ? "dojo" : "study"
-}
 function setLoading(pending: boolean) {
   $("mySide").disabled = pending
   for (const button of document.querySelectorAll<HTMLButtonElement>(
-    "#sources button, #load, #demo, #middlegame",
+    "#sources button, #load, #debugExamples button",
   ))
     button.disabled = pending
 }
@@ -651,8 +617,6 @@ let loading = 0
 async function load(
   raw: string,
   side: string = playerSide(raw),
-  target: Mode = destination(),
-  resume?: Session,
 ) {
   const request = ++loading
   const page = location.href
@@ -676,8 +640,7 @@ async function load(
     cache.clear()
     kif = text
     frames = game.frames
-    mode = target === "pick" && frames.length === 1 ? "dojo" : target
-    const n = resume?.n ?? (game.result && game.result !== "中断" ? 0 : frames.length - 1)
+    const n = game.result && game.result !== "中断" ? 0 : frames.length - 1
     reverse = side === "w"
     $("mySide").value = side
     $("ply").replaceChildren(
@@ -687,9 +650,8 @@ async function load(
     )
     deferredBalance = undefined
     if ($("workspace").hidden) enterStudy()
-    else showMode()
     $("input").value = ""
-    await go(n, resume?.moves)
+    await go(n)
     return true
   } catch (e) {
     if (request !== loading || page !== location.href) return false
@@ -702,24 +664,12 @@ async function load(
   }
 }
 setupPositions(() => ({ sfen: current, side: $("mySide").value }), load)
-function transfer(target: Mode) {
-  return load(positionKif(current), $("mySide").value, target)
-}
-$("switch-mode").onclick = () => transfer(mode === "dojo" ? "study" : "dojo")
-$("practice-here").onclick = () => transfer("dojo")
-$("resume").onclick = () => {
-  const session = sessions.get(destination())
-  if (session) load(session.text, session.side, destination(), session)
-}
 const initial = "手合割：平手\n手数----指手---------消費時間--"
 $("initial").onclick = () => load(initial)
 const openEditor = setupEditor(names, makeCell, load)
-function importGame(raw: string, side = playerSide(raw)) {
-  return load(raw, side, forDojo() ? "pick" : "study")
-}
-$("load").onclick = () => importGame($("input").value)
-$("demo").onclick = () => importGame(example, "w")
-$("middlegame").onclick = () => importGame(middlegame)
+$("load").onclick = () => load($("input").value)
+$("demo").onclick = () => load(example, "w")
+$("middlegame").onclick = () => load(middlegame)
 $("endgame").onclick = () => load(endgame)
 $("ply").onchange = () => go(Number($("ply").value))
 $("first").onclick = () => go(0)
@@ -728,7 +678,6 @@ $("next").onclick = () => go(ply + 1)
 $("prev").onclick = () => go(ply - 1)
 const enterStudy = setupNavigation(openEditor, () => {
   if (frames.length) {
-    showMode()
     deferredBalance?.()
     deferredBalance = undefined
     return
@@ -739,6 +688,6 @@ const enterStudy = setupNavigation(openEditor, () => {
     load(example, "w")
   } else if (params.get("example") === "middlegame") load(middlegame)
   else if (params.get("example") === "endgame" || params.get("mode") === "dojo")
-    load(endgame, "b", params.get("mode") === "dojo" ? "dojo" : "study")
+    load(endgame)
   else load(initial)
-}, (dojo) => sessions.has(dojo ? "dojo" : "study"))
+}, () => frames.length > 0)

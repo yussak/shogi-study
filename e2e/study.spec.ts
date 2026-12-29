@@ -296,7 +296,7 @@ test("後手プレイヤーを自動判別し、相手番から読み込んで�
   await expect(page.locator("#undo")).toBeDisabled()
 })
 
-test("終盤道場では盤面の問いや駒の増減を出さず、着手後に手動で評価を確認する", async ({
+test("終盤の例題では盤面の問いや駒の増減を出さず、着手後に手動で評価を確認する", async ({
   page,
 }) => {
   await page.goto("/?example=opening")
@@ -304,7 +304,9 @@ test("終盤道場では盤面の問いや駒の増減を出さず、着手後�
   await expect(page.locator(".choice")).toHaveCount(3)
   await expect(page.locator(".purpose")).toHaveCount(0)
   await page.click("#workspace .home-link")
-  await page.click("#dojo")
+  await page.click("#study")
+  await page.click("#open")
+  await page.click("#debugExamples summary")
   await page.locator("#endgame").click()
   await expect(page.locator("#mySide")).toHaveValue("b")
   await expect(page.locator("#notes")).toBeHidden()
@@ -400,7 +402,9 @@ test("棋譜の読み込み、移動、着手では形勢だけを自動解析�
 
 test("終盤の例題も同じ画面で検討し、自分側を変えても局面を維持する", async ({ page }) => {
   await page.goto("/")
-  await page.click("#dojo")
+  await page.click("#study")
+  await page.click("#open")
+  await page.click("#debugExamples summary")
   await page.click("#endgame")
   await expect(page.locator("#near b")).toContainText("先手")
   await page.click("#analyze")
@@ -507,7 +511,7 @@ test("自動応手中は手番欄だけに進行を表示し、候補手ボタ�
   await expect(page.locator("#turn")).toHaveText("相手の番")
 })
 
-test("終盤道場は開始時から戻る操作を無効表示し、着手後も候補手の位置が変わらない", async ({ page }) => {
+test("終盤の例題は開始時から戻る操作を無効表示し、着手後も候補手の位置が変わらない", async ({ page }) => {
   await page.goto("/?mode=dojo")
   const title = page.locator("#branchTitle")
   const buttons = page.locator("#branch button:disabled")
@@ -598,7 +602,7 @@ test("一手戻って後手を自分で選んでも、次の先手着手で自�
   await expect(page.locator("#turn")).toHaveText("自分の番")
 })
 
-test("終盤道場の形勢の理由は要求時だけ調べ、再表示で探索しない", async ({ page }) => {
+test("終盤の例題の形勢の理由は要求時だけ調べ、再表示で探索しない", async ({ page }) => {
   test.setTimeout(60000)
   const requests: any[] = []
   page.on("request", request => {
@@ -639,7 +643,7 @@ test("終盤道場の形勢の理由は要求時だけ調べ、再表示で探�
   await expect(page.locator("#whyButton")).toBeVisible()
 })
 
-test("終盤道場で相手番まで戻しても形勢の理由と点差は自分視点", async ({ page }) => {
+test("終盤の例題で相手番まで戻しても形勢の理由と点差は自分視点", async ({ page }) => {
   test.setTimeout(60000)
   await page.goto("/?mode=dojo")
   await page.click('[data-square="5e"]')
@@ -715,7 +719,7 @@ test("棋譜の手番と自分の側は独立し、名前は解析に送信し�
   await page.goto("/?view=study")
   await expect(page.locator("#mySide")).toHaveValue("b")
   await expect(page.locator("#record")).toBeHidden()
-  await expect(page.locator("#dojo")).toBeHidden()
+  await expect(page.locator("#dojo")).toHaveCount(0)
   for (const names of ["先手：プレイヤー\n後手：ピヨ馬", "先手：甲\n後手：乙"]) {
     await page.selectOption("#mySide", "w")
     await page.click("#workspace .home-link")
@@ -741,7 +745,7 @@ test("中盤の例題は角換わりの44手目から検討し、待ったで戻
   await page.click("#open")
   await expect(page.locator("#middlegame")).toBeHidden()
   await page.click("#debugExamples summary")
-  await expect(page.locator("#debugExamples button")).toHaveText(["序盤の例題", "中盤の例題"])
+  await expect(page.locator("#debugExamples button")).toHaveText(["序盤の例題", "中盤の例題", "終盤の例題"])
   await page.click("#middlegame")
   await expect(page.locator("#ply")).toHaveValue("44")
   await expect(page.locator("#turn")).toHaveText("自分の番")

@@ -571,8 +571,8 @@ summary {
 #load { width: 100%; }
 #debugExamples { margin-top: 16px; border-top: 1px solid #d4d9d2; }
 #debugExamples summary { color: #52645d; font-size: 14px; }
-#debugExamples .row { gap: 6px; }
-#debugExamples button { flex: 1; padding-inline: 4px; font-size: 14px; white-space: nowrap; }
+#debugExamples .row { gap: 6px; flex-wrap: wrap; }
+#debugExamples button { flex: 1 0 6em; padding-inline: 4px; font-size: 14px; white-space: nowrap; }
 .purpose { font-size: 12px; background: #e7efe8; color: #175043; padding: 2px 6px; border-radius: 5px; }
 @media (max-width: 400px) {
   .choice .pick div { gap: 4px; }
@@ -825,7 +825,7 @@ textarea {
 .launcher .logo {font-size:.65em;letter-spacing:0}
 .tiles {
   display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-columns:1fr;
   gap:clamp(10px,3.5vw,16px);
 }
 .tiles button, #selection div button {
@@ -837,12 +837,11 @@ textarea {
   box-shadow:0 3px 0 #163e3410,0 6px 16px #163e3406;
 }
 .tiles button {
-  flex-direction:column;
   justify-content:center;
-  gap:10px;
-  min-height:clamp(98px,16dvh,140px);
+  gap:16px;
+  min-height:clamp(72px,12dvh,100px);
   padding:12px 4px;
-  font-size:clamp(16px,4.5vw,20px);
+  font-size:22px;
 }
 .tiles svg {
   height:clamp(32px,5dvh,42px);
@@ -853,14 +852,9 @@ textarea {
   stroke-linejoin:round;
 }
 #study {
-  grid-column:1/-1;
-  flex-direction:row;
-  min-height:clamp(72px,12dvh,100px);
   background:#174e44;
   border-color:#174e44;
   color:white;
-  font-size:22px;
-  gap:16px;
 }
 #study svg {color:#ffe1a5}
 #study:hover {background:#216658}
@@ -914,12 +908,11 @@ dialog.practice {
   .side-picker select {padding:4px}
 }
 
-#position-actions, #pick-position, #position-message {
+#position-actions, #position-message {
   margin: 12px auto;
   text-align: center;
 }
 #position-actions {justify-content:center;flex-wrap:wrap}
-#pick-position button {display:block;margin:8px auto}
 #library, #save-dialog {width:min(92vw,440px)}
 #library .row {justify-content:space-between}
 #positions button, #position-name {

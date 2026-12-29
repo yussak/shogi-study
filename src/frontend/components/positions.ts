@@ -11,7 +11,7 @@ function read(): Saved[] {
   return items
 }
 
-export function positionKif(sfen: string) {
+function positionKif(sfen: string) {
   const position = Position.newBySFEN(sfen)
   if (!position) throw Error("局面を復元できません。")
   return exportKIF(new Record(position))
@@ -68,7 +68,7 @@ export function setupPositions(
         list.append(button)
       }
       if (!list.childElementCount)
-        list.textContent = "検討や終盤道場で「局面を保存」を押すと、ここから開けます。"
+        list.textContent = "検討画面で「局面を保存」を押すと、ここから開けます。"
     } catch {
       list.textContent = "保存した局面を読み込めません。"
     }
