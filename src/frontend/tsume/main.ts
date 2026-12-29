@@ -1,6 +1,7 @@
 import "../dismiss.ts"
 import { Color, Position, formatMove, pieceTypeToSFEN } from "tsshogi"
-import { puzzles } from "../../shared/tsume.ts"
+import { fivePuzzles } from "../../shared/tsumeFive.ts"
+import { puzzles as threePuzzles } from "../../shared/tsume.ts"
 import { names } from "../components/board.ts"
 import { createTimer, duration } from "./timer.ts"
 
@@ -13,6 +14,10 @@ import {
 } from "../../shared/answers.ts"
 
 const el = (id: string) => document.getElementById(id)!
+const depth = new URLSearchParams(location.search).get("tsume") === "5" ? 5 : 3
+const puzzles = depth === 5 ? fivePuzzles : threePuzzles
+document.body.dataset.depth = String(depth)
+el("title").textContent = depth + "手詰"
 const modal = document.querySelector("dialog")!
 type RecordState = {
   hints: number
@@ -24,7 +29,8 @@ type RecordState = {
 const fresh = (): RecordState => ({ hints: 0, attempts: 0, result: "挑戦中" })
 const bookKeys = puzzles.map((_, i) => "#" + (i + 1))
 // 既存の問題番号別の記録と互換性を保つ。
-const storageKey = "shogi-study:daily:v1:"
+const storageKey =
+  depth === 3 ? "shogi-study:daily:v1:" : "shogi-study:five:v1:"
 const cache = new Map<string, RecordState>()
 let temporary = false
 function readRecords() {
@@ -82,7 +88,7 @@ let step = -1
 let failed = false
 let feedback = ""
 let correct = false
-let answers = blank()
+let answers = blank(depth)
 let showHints = false
 let hints = 0
 const record = () => cache.get(playKey)
@@ -262,7 +268,7 @@ function fields(a: Answer, i: number) {
   function field(name: keyof Answer, label: string, values: string[]) {
     return `<select data-row="${i}" aria-label="${i + 1}手目の${label}" name="${name}"><option value="">${name === "suffix" ? "―" : label}</option>${values.map((value) => `<option ${a[name] === value ? "selected" : ""}>${value}</option>`).join("")}</select>`
   }
-  return `<div class="move"><b>${i + 1}手目 ${i === 1 ? "△" : "▲"}</b>${field("file", "筋", Array.from("１２３４５６７８９" + (i ? "同" : "")))}${field("rank", "段", Array.from("一二三四五六七八九"))}${field("piece", "駒", [])}${field("suffix", "補足", ["打", "成", "不成", "右", "左", "直", "上", "引", "寄"])}</div>`
+  return `<div class="move"><b>${i + 1}手目 ${i % 2 ? "△" : "▲"}</b>${field("file", "筋", Array.from("１２３４５６７８９" + (i ? "同" : "")))}${field("rank", "段", Array.from("一二三四五六七八九"))}${field("piece", "駒", [])}${field("suffix", "補足", ["打", "成", "不成", "右", "左", "直", "上", "引", "寄"])}</div>`
 }
 let started = false
 const canResume = (problemKey: string) =>
@@ -287,7 +293,7 @@ function start(problemKey: string) {
   index = bookKeys.indexOf(problemKey)
   step = -1
   failed = correct = false
-  answers = blank()
+  answers = blank(depth)
   lastPrefix = null
   feedback = ""
   showHints = false
@@ -314,7 +320,7 @@ function archive() {
     })
     .join("")
   el("catalog").innerHTML = `<div class="catalog-head">
-    <div class="heading"><h1>3手詰　問題一覧</h1>${button("help", "使い方")}</div>
+    <div class="heading"><h1>${depth}手詰　問題一覧</h1>${button("help", "使い方")}</div>
     <div class="summary"><b>正解 ${bookKeys.filter((k) => cache.get(k)?.bestMs !== undefined).length} / ${bookKeys.length}</b>${button("random", "ランダムに解く", "primary")}</div>
     <div class="columns"><span>問題番号</span><span>状態</span><span>最短タイム</span></div></div>
     <div class="archive">${rows}</div>
@@ -357,11 +363,12 @@ document.addEventListener("click", (event) => {
       ? pickRandom()
       : start(bookKeys[(index + 1) % bookKeys.length])
   if (a === "submit") {
-    if (!complete(answers)) {
-      feedback = "３手すべての筋・段・駒を入力してください。"
+    if (!complete(answers, depth)) {
+      feedback =
+        (depth === 5 ? "５" : "３") + "手すべての筋・段・駒を入力してください。"
     } else {
       lastPrefix = prefixLength(puzzles[index], answers)
-      correct = lastPrefix === 3
+      correct = lastPrefix === depth
       if (correct) finishedMs = timer.stop()
       feedback = correct
         ? "正解です！"
@@ -393,7 +400,7 @@ document.addEventListener("click", (event) => {
 })
 archive()
 if (window.parent === window) {
-  location.replace("../?tsume=3")
+  location.replace("../?tsume=" + depth)
 } else {
   document.addEventListener("pointerdown", () =>
     window.parent.postMessage("dismiss-menu", "*"),

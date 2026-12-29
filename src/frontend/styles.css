@@ -827,8 +827,8 @@ header {position:relative;z-index:5}
 #tsume-menu button {display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px;font-size:16px;border:0}
 #tsume-menu button:disabled {opacity:1;color:#69766f;cursor:default}
 #tsume-menu small {font-size:14px}
-#three-moves {background:white;font-weight:700}
-#three-moves:focus-visible {outline:2px solid #174e44}
+#tsume-menu button:enabled {background:white;font-weight:700}
+#tsume-menu button:enabled:focus-visible {outline:2px solid #174e44}
 @media(max-width:620px){
  header {flex-wrap:wrap}
  header .row {flex:1;justify-content:flex-end}
@@ -839,7 +839,7 @@ dialog.practice {
   position:static;width:100%;max-width:none;max-height:none;
   margin:0;flex:1;min-height:0;padding:0;border:none;border-radius:0
 }
-.practice iframe {display:block;border:none;width:100%;height:100%}
+.practice iframe:not([hidden]) {display:block;border:none;width:100%;height:100%}
 body:has(.practice[open]) {display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 body:has(.practice[open]) > main {width:100%;margin:0 auto}
 body:has(.practice[open]) article, body:has(.practice[open]) > footer {display:none}

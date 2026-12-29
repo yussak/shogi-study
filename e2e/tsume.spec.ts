@@ -191,9 +191,9 @@ test("共通ヘッダーで手数を選び、練習中にも検討に戻れる",
       "background-color",
       "rgb(255, 255, 255)",
     )
-    await expect(menu.locator("button:disabled")).toHaveCount(2)
+    await expect(menu.locator("button:disabled")).toHaveCount(1)
     await expect(menu).toContainText("1手詰今後対応予定")
-    await expect(menu).toContainText("5手詰今後対応予定")
+    await expect(menu.locator("#five-moves")).toBeEnabled()
     await expect(menu).not.toContainText("後手番")
     expect(
       await page
@@ -389,4 +389,58 @@ test("駒の候補は手番ごとに重複を除き、成りや同玉を反映�
   await second.selectOption("玉")
   await expect(third.locator("option")).toHaveText(["駒", "金", "角"])
   await expect(f.locator("#diagram")).toHaveJSProperty("innerHTML", initial)
+})
+
+test("5手詰の再回答、解説と手数別の記録", async ({ page }) => {
+  await page.goto("/?tsume=5")
+  const five = page.frameLocator('iframe[data-depth="5"]')
+  await expect(five.locator("#catalog h1")).toContainText("5手詰")
+  await expect(five.locator(".archive button")).toHaveCount(30)
+  await five.locator('[data-action="pick#1"]').click()
+  await expect(five.locator(".move")).toHaveCount(5)
+  await expect(five.locator(".move").nth(3)).toContainText("△")
+  await five.locator("[data-action=submit]").click()
+  await expect(five.locator("#feedback")).toContainText("５手")
+  await answer(page, ["２三桂", "２一玉", "３一桂成", "１一玉", "１三香"])
+  await expect(five.locator("#feedback")).toContainText("不正解")
+  for (let i = 0; i < 3; i++) await five.locator("[data-action=hint]").click()
+  await expect(five.locator(".hints")).toContainText("4 手")
+  await five.locator("[data-action=resume]").click()
+  await five.getByLabel("5手目の段").selectOption("二")
+  await five.locator("[data-action=submit]").click()
+  await expect(five.locator("#feedback")).toContainText("正解です！")
+  await five.locator("[data-action=show]").click()
+  await five.locator("[data-action=step5]").click()
+  await expect(five.locator("#board .active")).toHaveAccessibleName("1二先手香")
+  await five.locator("[data-action=miss]").click()
+  await expect(five.locator(".steps button")).toHaveCount(3)
+  await five.locator("[data-action=next]").click()
+  await five.getByLabel("1手目の筋").selectOption("２")
+  await page.locator(".tsume-link").click()
+  await page.locator("#three-moves").click()
+  const three = page.frameLocator('iframe[data-depth="3"]')
+  await expect(three.locator(".summary")).toContainText("正解 0 / 30")
+  await page.locator(".tsume-link").click()
+  await page.locator("#five-moves").click()
+  await expect(five.locator(".summary")).toContainText("正解 1 / 30")
+  await five.locator('[data-action="pick#2"]').click()
+  await expect(five.getByLabel("1手目の筋")).toHaveValue("２")
+})
+
+test("5手詰の盤と回答欄が一画面に収まる", async ({ page }) => {
+  await page.goto("/?tsume=5")
+  const f = page.frameLocator(".practice iframe")
+  await f.locator('[data-action="pick#1"]').click()
+  for (const [width, height] of [
+    [375, 667],
+    [390, 844],
+    [430, 932],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect(f.locator(".actions button").last()).toBeInViewport({
+      ratio: 1,
+    })
+    await expect(f.locator("#board")).toBeInViewport({ ratio: 1 })
+  }
 })

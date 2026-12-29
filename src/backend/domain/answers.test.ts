@@ -6,6 +6,7 @@ import {
   pieceChoices,
   prefixLength,
 } from "../../shared/answers.ts"
+import { fivePuzzles } from "../../shared/tsumeFive.ts"
 import { puzzles } from "../../shared/tsume.ts"
 
 const moves = [
@@ -41,7 +42,7 @@ test("未入力のままでは回答できない", () => {
 })
 
 test("全問の手順を入力欄から回答できる", () => {
-  for (const puzzle of puzzles) {
+  for (const puzzle of [...puzzles, ...fivePuzzles]) {
     const pos = Position.newBySFEN(puzzle.sfen)!
     const answers = puzzle.line.map((usi) => {
       const move = pos.createMoveByUSI(usi)!
@@ -64,7 +65,8 @@ test("全問の手順を入力欄から回答できる", () => {
       expect(choices[i].has(pieceTypeToSFEN(move.pieceType))).toBe(true)
       initial.doMove(move)
     }
-    expect(prefixLength(puzzle, answers)).toBe(3)
+    expect(complete(answers, puzzle.line.length)).toBe(true)
+    expect(prefixLength(puzzle, answers)).toBe(puzzle.line.length)
   }
 })
 

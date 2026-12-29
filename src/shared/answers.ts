@@ -13,15 +13,15 @@ export type Answer = {
   piece: string
   suffix: string
 }
-export const blank = (): Answer[] =>
-  Array.from({ length: 3 }, () => ({
+export const blank = (depth = 3): Answer[] =>
+  Array.from({ length: depth }, () => ({
     file: "",
     rank: "",
     piece: "",
     suffix: "",
   }))
-export const complete = (answers: Answer[]) =>
-  answers.length === 3 &&
+export const complete = (answers: Answer[], depth = 3) =>
+  answers.length === depth &&
   answers.every(
     (a, i) => a.piece && (a.file === "同" ? i > 0 : a.file && a.rank),
   )
