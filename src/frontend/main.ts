@@ -1,4 +1,4 @@
-import "./practice.ts"
+import { setupNavigation } from "./navigation.ts"
 import { showEvidence } from "./components/evidence.ts"
 import {
   drawBoard,
@@ -167,6 +167,7 @@ function myTurn() {
   return (current.split(" ")[1] === "w") === reverse
 }
 
+let deferredBalance: (() => void) | undefined
 let latest: Balance | undefined,
   reviewState: Review | undefined,
   balanceTimer: number | undefined
@@ -406,6 +407,7 @@ async function go(
   }: { expandMove?: string; afterMove?: boolean } = {},
 ) {
   clearTimeout(balanceTimer)
+  deferredBalance = undefined
   $("mySide").disabled = true
   const token = ++version
   source = ""
@@ -502,7 +504,11 @@ async function go(
     const cached = cache.balance(key)
     if (cached) updateBalance(cached)
     else if (!(afterMove && !reply.hidden)) {
-      balanceTimer = setTimeout(async () => {
+      balanceTimer = setTimeout(async function evaluateWhenVisible() {
+        if ($("workspace").hidden) {
+          deferredBalance = evaluateWhenVisible
+          return
+        }
         try {
           const result = await evaluate(n, moves, token)
           if (token !== version || full) return
@@ -597,6 +603,8 @@ function playerSide(raw: string) {
   return players.length === 1 && players[0][1] === "後手" ? "w" : "b"
 }
 async function load(raw: string, side: string = playerSide(raw)) {
+  const page = location.href
+  $("dojo-error").textContent = ""
   $("mySide").disabled = $("scanOpen").disabled = true
   $("middlegame").disabled =
     $("endgame").disabled =
@@ -617,6 +625,7 @@ async function load(raw: string, side: string = playerSide(raw)) {
       )
       .join("\n")
     const game = await api(text)
+    if (page !== location.href) return false
     cache.clear()
     kif = text
     frames = game.frames
@@ -628,13 +637,15 @@ async function load(raw: string, side: string = playerSide(raw)) {
         (f, i) => new Option((i ? i + "手目　" : "") + f.label, String(i)),
       ),
     )
-    $("modal").close()
+    deferredBalance = undefined
+    if ($("workspace").hidden) enterStudy()
     $("input").value = ""
     await go(n)
     return true
   } catch (e) {
     $("err").textContent = message(e)
-    if (!frames.length) $("modal").showModal()
+    if (!$("dojo-menu").hidden) $("dojo-error").textContent = message(e)
+    if (!$("workspace").hidden && !frames.length) $("modal").showModal()
   } finally {
     $("mySide").disabled = $("scanOpen").disabled = false
     $("middlegame").disabled =
@@ -644,14 +655,7 @@ async function load(raw: string, side: string = playerSide(raw)) {
         false
   }
 }
-setupEditor(names, makeCell, load)
-$("open").onclick = () => {
-  $("debugExamples").open = false
-  $("err").textContent = ""
-  $("modal").showModal()
-  $("input").focus()
-}
-$("close").onclick = () => $("modal").close()
+const openEditor = setupEditor(names, makeCell, load)
 $("load").onclick = () => load($("input").value)
 $("demo").onclick = () => load(example, "w")
 $("middlegame").onclick = () => load(middlegame)
@@ -661,11 +665,18 @@ $("first").onclick = () => go(0)
 $("last").onclick = () => go(frames.length - 1)
 $("next").onclick = () => go(ply + 1)
 $("prev").onclick = () => go(ply - 1)
-const params = new URLSearchParams(location.search)
-if (params.get("example") === "opening") {
-  $("record").hidden = false
-  load(example, "w")
-} else if (params.get("example") === "middlegame") load(middlegame)
-else if (params.get("example") === "endgame" || params.get("mode") === "dojo")
-  load(endgame)
-else load("手合割：平手\n手数----指手---------消費時間--")
+const enterStudy = setupNavigation(openEditor, () => {
+  if (frames.length) {
+    deferredBalance?.()
+    deferredBalance = undefined
+    return
+  }
+  const params = new URLSearchParams(location.search)
+  if (params.get("example") === "opening") {
+    $("record").hidden = false
+    load(example, "w")
+  } else if (params.get("example") === "middlegame") load(middlegame)
+  else if (params.get("example") === "endgame" || params.get("mode") === "dojo")
+    load(endgame)
+  else load("手合割：平手\n手数----指手---------消費時間--")
+})

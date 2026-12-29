@@ -279,6 +279,7 @@ function openProblem(problemKey: string) {
   window.scrollTo(0, 0)
   if (canResume(problemKey)) {
     timer.resume()
+    reportProblem()
     render()
     return
   }
@@ -291,6 +292,7 @@ function start(problemKey: string) {
   improved = false
   timer.start()
   index = bookKeys.indexOf(problemKey)
+  reportProblem()
   step = -1
   failed = correct = false
   answers = blank(depth)
@@ -320,14 +322,14 @@ function archive() {
     })
     .join("")
   el("catalog").innerHTML = `<div class="catalog-head">
-    <div class="heading"><h1>${depth}手詰　問題一覧</h1>${button("help", "使い方")}</div>
+    <div class="heading">${button("back", "戻る")}<h1>${depth}手詰</h1>${button("help", "使い方")}</div>
     <div class="summary"><b>正解 ${bookKeys.filter((k) => cache.get(k)?.bestMs !== undefined).length} / ${bookKeys.length}</b>${button("random", "ランダムに解く", "primary")}</div>
     <div class="columns"><span>問題番号</span><span>状態</span><span>最短タイム</span></div></div>
     <div class="archive">${rows}</div>
     <small>${temporary ? "記録はこの画面内のみです。" : "記録はこのブラウザに保存されます。"}</small>`
   window.scrollTo(0, 0)
 }
-el("list").onclick = archive
+el("list").onclick = () => window.parent.postMessage("list", "*")
 function help() {
   el("modal").innerHTML = `<h2>使い方</h2>
     <p>直前の手と同じマスに指すときは、筋で「同」を選べます。盤上の同じ種類の駒もそのマスに動けるときは、持ち駒を打つ手に「打」を付けます。</p>
@@ -349,6 +351,7 @@ function pickRandom() {
 document.addEventListener("click", (event) => {
   const a = (event.target as Element).closest("button")?.dataset.action
   if (!a) return
+  if (a === "back") return window.parent.postMessage("back", "*")
   if (a === "random") return pickRandom()
   if (a === "help") return help()
   if (a.startsWith("pick")) {
@@ -398,25 +401,22 @@ document.addEventListener("click", (event) => {
   if (a.startsWith("step")) step = Number(a.slice(4))
   render()
 })
-archive()
+function reportProblem() {
+  window.parent.postMessage({ type: "problem", number: index + 1 }, "*")
+}
 if (window.parent === window) {
   location.replace("../?tsume=" + depth)
 } else {
-  document.addEventListener("pointerdown", () =>
-    window.parent.postMessage("dismiss-menu", "*"),
-  )
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !modal.open)
-      window.parent.postMessage("close-tsume", "*")
+      window.parent.postMessage(el("puzzle").hidden ? "back" : "list", "*")
   })
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.data?.type !== "show") return
+    const key = "#" + event.data.problem
+    if (!bookKeys.includes(key)) return archive()
+    randomOrder = false
+    openProblem(key)
+  })
+  window.parent.postMessage("ready", "*")
 }
-window.addEventListener("message", (event) => {
-  if (event.source === window.parent && event.data === "show-archive")
-    return archive()
-  if (
-    event.source === window.parent &&
-    event.data === "dismiss-dialog" &&
-    modal.open
-  )
-    modal.close()
-})
