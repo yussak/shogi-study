@@ -1,17 +1,30 @@
 import { expect, test } from "vitest"
 import { puzzles } from "../../shared/tsume.ts"
-import { after, initialPosition, mates, solveThree } from "./tsume.ts"
+import { fivePuzzles } from "../../shared/tsumeFive.ts"
+import { after, initialPosition, solve, winningLine } from "./tsume.ts"
 import { legalMoves } from "./kif.ts"
 
-for (const [i, puzzle] of puzzles.entries()) {
-  test(`第${i + 1}問の正解と失敗例`, () => {
-    expect(solveThree(puzzle.sfen)).toEqual(puzzle.line)
-    const p = initialPosition(puzzle.sfen)
-    const first = after(p, puzzle.miss[0])
-    expect(first.checked).toBe(true)
-    expect(mates(after(first, puzzle.miss[1]))).toEqual([])
-  })
+for (const [depth, book] of [
+  [3, puzzles],
+  [5, fivePuzzles],
+] as const) {
+  for (const [i, puzzle] of book.entries()) {
+    test(`${depth}手詰 第${i + 1}問の正解と失敗例`, () => {
+      expect(solve(puzzle.sfen, depth)).toEqual(puzzle.line)
+      const p = initialPosition(puzzle.sfen)
+      const first = after(p, puzzle.miss[0])
+      expect(first.checked).toBe(true)
+      expect(
+        winningLine(after(first, puzzle.miss[1]), depth === 5 ? 3 : 1),
+      ).toBeNull()
+    })
+  }
 }
+test("3手で詰む問題を5手詰に含めない", () => {
+  expect(() => solve(puzzles[0].sfen, 5)).toThrow()
+})
+
+const solveThree = (sfen: string) => solve(sfen, 3)
 test("1手詰、複数の初手、複数の最終手を除外", () => {
   expect(() => solveThree("8k/6+R2/9/9/9/9/9/9/9 b Sr2b4g3s4n4l18p 1")).toThrow(
     "1手詰",
@@ -37,11 +50,9 @@ test("玉の逃げと合駒を列挙する", () => {
 })
 
 test("問題集の初形と正解手順が重複しない", () => {
+  expect(fivePuzzles).toHaveLength(30)
   expect(puzzles).toHaveLength(30)
-  expect(new Set(puzzles.map((p) => p.sfen.split(" ")[0])).size).toBe(
-    puzzles.length,
-  )
-  expect(new Set(puzzles.map((p) => p.line.join(" "))).size).toBe(
-    puzzles.length,
-  )
+  const all = [...puzzles, ...fivePuzzles]
+  expect(new Set(all.map((p) => p.sfen.split(" ")[0])).size).toBe(all.length)
+  expect(new Set(all.map((p) => p.line.join(" "))).size).toBe(all.length)
 })

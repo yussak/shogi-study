@@ -907,7 +907,7 @@ dialog.practice {
   border:none;
   border-radius:0;
 }
-.practice iframe {display:block;border:none;width:100%;height:100%}
+.practice iframe:not([hidden]) {display:block;border:none;width:100%;height:100%}
 @media(max-width:400px){
   header, #scan > .row {padding-block:3px}
   .side-picker {gap:3px;font-size:12px}
