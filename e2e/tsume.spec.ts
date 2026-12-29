@@ -479,6 +479,7 @@ for (const depth of [3, 5]) {
     await rank.selectOption("二")
     await file.selectOption("同")
     await expect(rank).toBeDisabled()
+    await expect(rank).toHaveCSS("appearance", "auto")
     await expect(rank).toHaveValue("")
     await expect(rank).toHaveCSS("background-color", "rgb(227, 229, 228)")
     await expect(f.getByLabel("3手目の段")).toBeEnabled()

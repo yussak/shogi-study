@@ -280,7 +280,6 @@ select {
   padding-inline: 2px;
 }
 select[name="rank"]:disabled {
-  appearance: none;
   background: #e3e5e4;
   border-color: #c9cecb;
   color: #636a66;
