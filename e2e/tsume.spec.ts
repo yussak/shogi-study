@@ -66,7 +66,7 @@ test("固定盤で誤答を修正し、明示操作で解答を開く", async ({
   await expect(f.locator(".steps button")).toHaveCount(3)
   await f.getByText("初形").click()
   expect(await f.locator("#diagram").innerHTML()).toBe(initial)
-  await f.getByText("検討に戻る").click()
+  await page.locator("#study").click()
   await expect(page.locator("#ply")).toHaveValue("3")
   await expect(page.locator("#scanOpen")).toBeVisible()
 })
@@ -89,10 +89,14 @@ test("ヒント利用と閲覧を日付別に保存し、解き直しで書き�
   await answer(page, ["１二銀", "同銀", "３一飛成"])
   await expect(f.locator("#feedback")).toHaveText("正解です！")
   await openPuzzle(page)
-  await f.getByText("学習記録").click()
-  await expect(f.locator("li")).toHaveCount(2)
-  await expect(f.locator("li").first()).toContainText("解答閲覧")
-  await expect(f.locator("li").last()).toContainText("ヒントあり正解")
+  await f.locator("#list").click()
+  await expect(f.locator(".archive small")).toHaveCount(2)
+  await expect(f.locator('[data-action="pick2026-12-28"]')).toContainText(
+    "解答閲覧",
+  )
+  await expect(f.locator('[data-action="pick2026-12-27"]')).toContainText(
+    "ヒントあり正解",
+  )
 })
 
 test("誤答を含む最短タイムだけを日付別に保存し、過去の問題に再挑戦できる", async ({
@@ -127,15 +131,16 @@ test("誤答を含む最短タイムだけを日付別に保存し、過去の�
   await openPuzzle(page)
   await f.getByText("解答を見る").click()
   await expect(f.locator("#best")).toHaveText("未記録")
-  await f.getByText("学習記録").click()
-  await f.locator("li").last().getByText("再挑戦").click()
+  await f.locator("#list").click()
+  await f.locator('[data-action="pick2026-12-27"]').click()
   await time(5000)
-  await f.getByText("検討に戻る").click()
+  await page.locator("#study").click()
   await time(65000)
   await page.getByRole("button", { name: "詰め将棋" }).click()
   await page.locator("#three-moves").click()
   await time(70120)
   await f.locator("[data-action=hint]").click()
+  await f.locator("[data-action=resume]").click()
   await answer(page, line)
   await expect(f.locator("#best")).toHaveText("00:10（ヒントあり）")
   await expect(f.locator(".result")).toContainText("自力正解")
@@ -145,9 +150,13 @@ test("誤答を含む最短タイムだけを日付別に保存し、過去の�
   await expect(f.locator("#clock")).toHaveText("00:10")
   await expect(f.locator("#best")).toHaveText("00:10（ヒントあり）")
   await openPuzzle(page)
-  await f.getByText("学習記録").click()
-  await expect(f.locator("li").first()).toContainText("未記録")
-  await expect(f.locator("li").last()).toContainText("00:10")
+  await f.locator("#list").click()
+  await expect(f.locator('[data-action="pick2026-12-28"]')).toContainText(
+    "未記録",
+  )
+  await expect(f.locator('[data-action="pick2026-12-27"]')).toContainText(
+    "00:10",
+  )
 })
 
 test("失敗例の合駒で後手の歩が減り、初形で元に戻る", async ({ page }) => {
@@ -192,13 +201,16 @@ test("共通ヘッダーで手数を選び、練習中にも検討に戻れる",
     ).toBe(true)
     await page.locator("#three-moves").click()
     await expect(menu).toBeHidden()
-    await expect(page.locator("header #scanOpen")).toBeVisible()
+    await expect(page.locator("header #scanOpen")).toBeHidden()
     const box = await page.locator(".practice iframe").boundingBox()
     expect(box!.height).toBeGreaterThan(600)
     await expect(
       page.frameLocator(".practice iframe").locator("h1"),
-    ).toContainText("３手詰")
+    ).toContainText("3手詰")
   }
+  await page.locator("#open").click()
+  await expect(page.locator("#modal")).toBeVisible()
+  await page.keyboard.press("Escape")
   await page.locator("#scanOpen").click()
   await expect(page.locator(".practice")).toBeHidden()
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
@@ -234,13 +246,49 @@ test("モーダル内のタップでは閉じず外側のタップで閉じて�
   const f = await openPuzzle(page)
   const field = f.locator("[name=file]").first()
   await field.selectOption("４")
-  for (const selector of ["#list", "[data-action=history]", "#help"]) {
-    await f.locator(selector).tap()
+  for (const help of [false, true]) {
+    await f.locator("#list").tap()
+    if (help) await f.locator("[data-action=help]").tap()
     await f.locator("dialog h2").tap()
     await expect(f.locator("dialog")).toBeVisible()
     const box = (await page.locator(".practice iframe").boundingBox())!
     await page.touchscreen.tap(box.x + 3, box.y + 3)
     await expect(f.locator("dialog")).not.toBeVisible()
     await expect(field).toHaveValue("４")
+  }
+})
+
+test("盤と回答欄が一画面に収まり、ヒントの前後で位置と入力を保つ", async ({
+  page,
+}) => {
+  const f = await openPuzzle(page)
+  for (const [width, height] of [
+    [375, 667],
+    [390, 844],
+    [430, 932],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const board = f.locator("#board")
+    const initial = await board.boundingBox()
+    const field = f.locator("[name=file]").first()
+    await field.selectOption("４")
+    await f.locator("[data-action=submit]").click()
+    await expect(f.locator("select")).toHaveCount(12)
+    const bounds = await f
+      .locator("html")
+      .evaluate((e) => [
+        e.scrollHeight - e.clientHeight,
+        e.scrollWidth - e.clientWidth,
+      ])
+    expect(bounds).toEqual([0, 0])
+    await expect(f.locator(".actions button").last()).toBeInViewport({
+      ratio: 1,
+    })
+    await f.locator("[data-action=hint]").click()
+    expect(await board.boundingBox()).toEqual(initial)
+    await f.locator("[data-action=resume]").click()
+    await expect(field).toHaveValue("４")
+    expect(await board.boundingBox()).toEqual(initial)
   }
 })

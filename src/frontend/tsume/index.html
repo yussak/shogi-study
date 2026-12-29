@@ -4,23 +4,15 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>詰め将棋｜将棋研究室</title>
   <link rel="stylesheet" href="./style.css" />
-  <div class="practice-tools">
-    <a class="brand" href="../">検討に戻る</a>
-    <nav>
-      <button id="list">
-        <svg viewBox="0 0 24 24">
-          <path d="M3 5h2M3 12h2M3 19h2M9 5h12M9 12h12M9 19h12" /></svg
-        >問題一覧
-      </button>
-      <button id="help">
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9.5" />
-          <path d="M9 9a3 3 0 1 1 4 3q-1 .4-1 2M12 17v.3" /></svg
-        >使い方
-      </button>
-    </nav>
-  </div>
   <main>
+    <section id="progress">
+      <div class="heading">
+        <h1>3手詰</h1>
+        <time id="date"></time>
+        <button id="list">問題一覧</button>
+      </div>
+      <div id="timing"></div>
+    </section>
     <section id="diagram" aria-label="詰将棋の局面">
       <div class="hand" id="whiteHand" role="group" aria-label="後手の持ち駒"></div>
       <div class="board-wrap">
@@ -38,11 +30,7 @@
       </div>
       <div class="hand" id="hand" role="group" aria-label="先手の持ち駒"></div>
     </section>
-    <section id="lesson">
-      <div id="progress"></div>
-      <div id="content" aria-live="polite"></div>
-      <div id="scene"></div>
-    </section>
+    <section id="content" aria-live="polite"></section>
   </main>
   <dialog closedby="any">
     <form method="dialog"><button aria-label="閉じる">×</button></form>

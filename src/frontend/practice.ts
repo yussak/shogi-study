@@ -1,6 +1,7 @@
 import "./dismiss.ts"
 // 検討のヘッダーを共有し、棋譜と練習中の回答を切り替えても保持する。
 const trigger = document.querySelector<HTMLButtonElement>(".tsume-link")!
+const study = document.getElementById("study")!
 const menu = document.getElementById("tsume-menu")!
 const practice = document.createElement("dialog")
 practice.className = "practice"
@@ -18,11 +19,13 @@ function openPractice() {
   toggleMenu(false)
   if (!frame.src && !frame.srcdoc) frame.src = "./tsume/"
   if (!practice.open) practice.show()
+  study.classList.remove("selected")
   trigger.classList.add("selected")
   frame.focus()
 }
 function returnToStudy() {
   practice.close()
+  study.classList.add("selected")
   trigger.classList.remove("selected")
 }
 trigger.onclick = () => toggleMenu(!!menu.hidden)
@@ -37,9 +40,8 @@ document.addEventListener("keydown", (event) => {
     trigger.focus()
   } else if (practice.open) returnToStudy()
 })
-for (const id of ["scanOpen", "open", "mySide"]) {
-  document.getElementById(id)!.addEventListener("click", returnToStudy)
-}
+study.onclick = returnToStudy
+document.getElementById("open")!.addEventListener("click", returnToStudy)
 window.addEventListener("blur", () => toggleMenu(false))
 window.addEventListener("message", (event) => {
   if (event.source !== frame.contentWindow) return
