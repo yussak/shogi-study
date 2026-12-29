@@ -246,9 +246,15 @@ test("モーダル内のタップでは閉じず外側のタップで閉じて�
   const f = await openPuzzle(page)
   const field = f.locator("[name=file]").first()
   await field.selectOption("４")
+  const redundant = /駒を動かさずに|最後の一手まで|[9９]\s*[xX×ｘ]\s*[9９]|盤の上に後手/
+  await expect(f.locator("main")).not.toContainText(redundant)
   for (const help of [false, true]) {
     await f.locator("#list").tap()
-    if (help) await f.locator("[data-action=help]").tap()
+    if (help) {
+      await f.locator("[data-action=help]").tap()
+      await expect(f.locator("#modal")).toContainText("「同」")
+      await expect(f.locator("#modal")).not.toContainText(redundant)
+    }
     await f.locator("dialog h2").tap()
     await expect(f.locator("dialog")).toBeVisible()
     const box = (await page.locator(".practice iframe").boundingBox())!
