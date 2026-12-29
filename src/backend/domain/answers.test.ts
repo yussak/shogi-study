@@ -1,6 +1,11 @@
-import { formatMove, Position } from "tsshogi"
+import { formatMove, Position, pieceTypeToSFEN } from "tsshogi"
 import { expect, test } from "vitest"
-import { blank, complete, prefixLength } from "../../shared/answers.ts"
+import {
+  blank,
+  complete,
+  pieceChoices,
+  prefixLength,
+} from "../../shared/answers.ts"
 import { puzzles } from "../../shared/tsume.ts"
 
 const moves = [
@@ -52,6 +57,28 @@ test("全問の手順を入力欄から回答できる", () => {
         suffix: name.slice(3),
       }
     })
+    const choices = pieceChoices(puzzle.sfen, answers)
+    const initial = Position.newBySFEN(puzzle.sfen)!
+    for (const [i, usi] of puzzle.line.entries()) {
+      const move = initial.createMoveByUSI(usi)!
+      expect(choices[i].has(pieceTypeToSFEN(move.pieceType))).toBe(true)
+      initial.doMove(move)
+    }
     expect(prefixLength(puzzle, answers)).toBe(3)
   }
+})
+
+test("成駒を取ると元の種類が手駒になり、同玉で取られた駒は消える", () => {
+  const answers = blank()
+  answers[0] = { file: "２", rank: "二", piece: "飛", suffix: "成" }
+  answers[1] = { file: "同", rank: "", piece: "玉", suffix: "" }
+  const sfen = "7k1/7+s1/7R1/9/9/9/9/9/9 b G 1"
+  const choices = pieceChoices(sfen, answers)
+  expect(choices).toEqual([
+    new Set(["R", "G"]),
+    new Set(["K"]),
+    new Set(["G", "S"]),
+  ])
+  answers[1].piece = ""
+  expect(pieceChoices(sfen, answers)[2]).toEqual(new Set(["+R", "G", "S"]))
 })

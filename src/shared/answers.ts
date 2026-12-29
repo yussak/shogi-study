@@ -1,4 +1,11 @@
-import { Position, formatMove } from "tsshogi"
+import {
+  Position,
+  formatMove,
+  Color,
+  parseMoves,
+  pieceTypeToSFEN,
+  type Move,
+} from "tsshogi"
 
 export type Answer = {
   file: string
@@ -18,6 +25,34 @@ export const complete = (answers: Answer[]) =>
   answers.every(
     (a, i) => a.piece && (a.file === "同" ? i > 0 : a.file && a.rank),
   )
+
+// 初形のコピーに入力済みの手だけを反映する。入力途中なら直前までの局面を使う。
+export function pieceChoices(sfen: string, answers: Answer[]) {
+  const pos = Position.newBySFEN(sfen)!
+  let last: Move | undefined
+  let replay = true
+  return answers.map(({ file, rank, piece, suffix }, i) => {
+    const side = i % 2 === 0 ? Color.BLACK : Color.WHITE
+    const codes = new Set<string>()
+    for (const square of pos.board.listSquaresByColor(side))
+      codes.add(pieceTypeToSFEN(pos.board.at(square)!.type))
+    for (const { type, count } of pos.hand(side).counts)
+      if (count) codes.add(pieceTypeToSFEN(type))
+    if (replay && i < answers.length - 1) {
+      if (!piece || !file || (file !== "同" && !rank)) replay = false
+      else {
+        const [[move], error] = parseMoves(
+          pos,
+          file + rank + piece + suffix,
+          last,
+        )
+        if (error || !move || !pos.doMove(move)) replay = false
+        else last = move
+      }
+    }
+    return codes
+  })
+}
 
 // 棋譜の「同」を直前の着手先に戻す。打の省略は盤上からも動ける場合には認めない。
 export function prefixLength(

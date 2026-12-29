@@ -351,3 +351,42 @@ test("番号別に30問を選べて、ランダムでは一巡まで重複しな
   }
   expect(seen.size).toBe(30)
 })
+
+test("駒の候補は手番ごとに重複を除き、成りや同玉を反映しても初形を保つ", async ({
+  page,
+}) => {
+  const f = await openPuzzle(page)
+  const initial = await f.locator("#diagram").innerHTML()
+  const pieces = f.locator("select[name=piece]")
+  const first = pieces.nth(0),
+    second = pieces.nth(1),
+    third = pieces.nth(2)
+  await expect(first.locator("option")).toHaveText(["駒", "金", "角", "龍"])
+  await expect(second.locator("option")).toHaveText([
+    "駒",
+    "歩",
+    "香",
+    "桂",
+    "銀",
+    "金",
+    "角",
+    "飛",
+    "玉",
+  ])
+  await expect(third.locator("option")).toHaveText(["駒", "金", "角", "龍"])
+  const row = f.locator(".move").first()
+  await row.locator("[name=file]").selectOption("４")
+  await row.locator("[name=rank]").selectOption("二")
+  await first.selectOption("角")
+  await row.locator("[name=suffix]").selectOption("成")
+  await expect(third.locator("option")).toHaveText(["駒", "金", "馬", "龍"])
+  await third.selectOption("馬")
+  await row.locator("[name=suffix]").selectOption("")
+  await expect(third).toHaveValue("")
+  await row.locator("[name=rank]").selectOption("一")
+  await first.selectOption("龍")
+  await f.locator(".move").nth(1).locator("[name=file]").selectOption("同")
+  await second.selectOption("玉")
+  await expect(third.locator("option")).toHaveText(["駒", "金", "角"])
+  await expect(f.locator("#diagram")).toHaveJSProperty("innerHTML", initial)
+})

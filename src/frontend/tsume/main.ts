@@ -7,6 +7,7 @@ import { createTimer, duration } from "./timer.ts"
 import {
   blank,
   complete,
+  pieceChoices,
   prefixLength,
   type Answer,
 } from "../../shared/answers.ts"
@@ -209,13 +210,38 @@ function render() {
     `<div id="answers">${answers.map(fields).join("")}</div>
   <div id="feedback" role="status">${feedback}</div>${notice}
   <div class="actions">${button("hint", bulb + "ヒント")}${button("submit", lastPrefix !== null ? "再回答する" : "回答する", "primary")}${reveal}</div>`
+  function refreshPieces(from: number) {
+    const choices = pieceChoices(p.sfen, answers)
+    const selects = document.querySelectorAll<HTMLSelectElement>(
+      '#answers [name="piece"]',
+    )
+    for (let i = from; i < answers.length; i++) {
+      const values = Object.keys(names)
+        .filter((code) => choices[i].has(code))
+        .map((code) => names[code])
+      const select = selects[i]
+      select.replaceChildren(
+        new Option("駒", ""),
+        ...values.map((value) => new Option(value, value)),
+      )
+      if (answers[i].piece && !values.includes(answers[i].piece)) {
+        answers[i].piece = answers[i].suffix = ""
+        select.parentElement!.querySelector<HTMLSelectElement>(
+          '[name="suffix"]',
+        )!.value = ""
+      }
+      select.value = answers[i].piece
+    }
+  }
+  refreshPieces(0)
   for (const field of document.querySelectorAll<HTMLSelectElement>(
     "#answers select",
   )) {
     field.disabled =
       field.name === "rank" && answers[Number(field.dataset.row)].file === "同"
     field.onchange = () => {
-      const a = answers[Number(field.dataset.row)]
+      const row = Number(field.dataset.row)
+      const a = answers[row]
       a[field.name as keyof Answer] = field.value
       if (field.name === "file") {
         const rank =
@@ -225,6 +251,7 @@ function render() {
         rank.disabled = a.file === "同"
         if (rank.disabled) rank.value = a.rank = ""
       }
+      if (row + 1 < answers.length) refreshPieces(row + 1)
       feedback = ""
       el("feedback").textContent = ""
     }
@@ -235,7 +262,7 @@ function fields(a: Answer, i: number) {
   function field(name: keyof Answer, label: string, values: string[]) {
     return `<select data-row="${i}" aria-label="${i + 1}手目の${label}" name="${name}"><option value="">${name === "suffix" ? "―" : label}</option>${values.map((value) => `<option ${a[name] === value ? "selected" : ""}>${value}</option>`).join("")}</select>`
   }
-  return `<div class="move"><b>${i + 1}手目 ${i === 1 ? "△" : "▲"}</b>${field("file", "筋", Array.from("１２３４５６７８９" + (i ? "同" : "")))}${field("rank", "段", Array.from("一二三四五六七八九"))}${field("piece", "駒", Object.values(names))}${field("suffix", "補足", ["打", "成", "不成", "右", "左", "直", "上", "引", "寄"])}</div>`
+  return `<div class="move"><b>${i + 1}手目 ${i === 1 ? "△" : "▲"}</b>${field("file", "筋", Array.from("１２３４５６７８９" + (i ? "同" : "")))}${field("rank", "段", Array.from("一二三四五六七八九"))}${field("piece", "駒", [])}${field("suffix", "補足", ["打", "成", "不成", "右", "左", "直", "上", "引", "寄"])}</div>`
 }
 let started = false
 const canResume = (problemKey: string) =>
