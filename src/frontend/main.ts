@@ -112,7 +112,10 @@ let variation: string[] = [],
   legal: string[] = [],
   source = "",
   current = ""
-function renderBranch(n: number, moves: string[], labels: string[]) {
+type StudyLine = { moves: string[]; labels: string[] }
+let line: StudyLine | undefined
+
+function renderBranch(n: number, moves: string[]) {
   // A study line can contain consecutive moves by the same player.
   let white = frames[n].sfen.split(" ")[1] === "w"
   let ownMove = -1
@@ -123,17 +126,33 @@ function renderBranch(n: number, moves: string[], labels: string[]) {
   })
   $("matta").disabled = ownMove < 0
   $("matta").onclick = () => go(n, moves.slice(0, ownMove))
-  $("undo").disabled = $("reset").disabled = !moves.length
-  const last =
-    moves.length &&
-    moveLabel(moves.at(-1)!, labels.at(-1)!)
-      .replace(/^☗/, "▲")
-      .replace(/^☖/, "△")
-  $("branchTitle").textContent = last
-    ? n + moves.length + " " + last
-    : n
-      ? "開始局面（" + n + "手目）"
-      : "開始局面"
+  $("undo").disabled = !moves.length
+  $("reset").disabled = !line
+}
+
+function recordLabel(i: number) {
+  return (i ? i + "手目　" : "") + frames[i].label
+}
+
+function renderRecord(n: number, depth: number) {
+  const single = frames.length === 1
+  $("record").hidden = single
+  $("branchTitle").hidden = !single
+  if (single) {
+    $("branchTitle").textContent = line?.labels.at(-1) ?? "開始局面"
+    return
+  }
+  // During review the arrows follow the study line, including its starting position.
+  const labels = line
+    ? [recordLabel(n), ...line.labels]
+    : frames.map((_, i) => recordLabel(i))
+  const index = line ? depth : n
+  $("ply").replaceChildren(
+    ...labels.map((label, i) => new Option(label, String(i))),
+  )
+  $("ply").selectedIndex = index
+  $("prev").disabled = $("first").disabled = index === 0
+  $("next").disabled = $("last").disabled = index === labels.length - 1
 }
 function play(move: string) {
   if (!legal.includes(move)) return
@@ -405,7 +424,8 @@ async function go(
   {
     expandMove,
     afterMove = false,
-  }: { expandMove?: string; afterMove?: boolean } = {},
+    review,
+  }: { expandMove?: string; afterMove?: boolean; review?: StudyLine } = {},
 ) {
   clearTimeout(balanceTimer)
   deferredBalance = undefined
@@ -446,15 +466,24 @@ async function go(
     ply = n
     $("position-actions").inert = false
     $("surface").inert = false
-    $("record").inert = moves.length > 0
-    $("record").hidden = frames.length === 1
-    $("record").style.visibility = moves.length ? "hidden" : ""
+    $("record").inert = false
+    line = review
+    if (!line && moves.length) {
+      const labels = moves.map((move, i) => {
+        const label = moveLabel(move, position.labels[i])
+          .replace(/^☗/, "▲")
+          .replace(/^☖/, "△")
+        return n + i + 1 + "手目 " + label
+      })
+      line = { moves, labels }
+    }
+    renderRecord(n, moves.length)
     $("mySide").onchange = () => {
       reverse = $("mySide").value === "w"
       if ($("surface").inert) return go(n, moves)
       source = ""
       draw()
-      renderBranch(n, moves, position.labels)
+      renderBranch(n, moves)
       reply.hidden = myTurn() || !legal.some((move) => !move.startsWith("!"))
       $("replyError").textContent = ""
       renderBalance(latest, myTurn())
@@ -463,10 +492,7 @@ async function go(
       if (latest?.evidence && !whyPanel.hidden)
         showEvidence(latest.evidence, latest.candidates[0], myTurn(), reverse)
     }
-    renderBranch(n, moves, position.labels)
-    $("ply").value = String(n)
-    $("prev").disabled = $("first").disabled = n === 0
-    $("next").disabled = $("last").disabled = n === frames.length - 1
+    renderBranch(n, moves)
     draw()
     if (moves.length >= 256) {
       legal = []
@@ -534,9 +560,10 @@ async function go(
   } catch (e) {
     if (token !== version) return
     $("record").inert = false
+    $("ply").selectedIndex = line ? variation.length : ply
     const retry = document.createElement("button")
     retry.textContent = "再読み込み"
-    retry.onclick = () => go(n, moves, { expandMove, afterMove })
+    retry.onclick = () => go(n, moves, { expandMove, afterMove, review })
     $("list").replaceChildren(message(e) + " ", retry)
   }
 }
@@ -643,11 +670,6 @@ async function load(
     const n = game.result && game.result !== "中断" ? 0 : frames.length - 1
     reverse = side === "w"
     $("mySide").value = side
-    $("ply").replaceChildren(
-      ...frames.map(
-        (f, i) => new Option((i ? i + "手目　" : "") + f.label, String(i)),
-      ),
-    )
     deferredBalance = undefined
     if ($("workspace").hidden) enterStudy()
     $("input").value = ""
@@ -670,11 +692,15 @@ $("load").onclick = () => load($("input").value)
 $("demo").onclick = () => load(example, "w")
 $("middlegame").onclick = () => load(middlegame)
 $("endgame").onclick = () => load(endgame)
-$("ply").onchange = () => go(Number($("ply").value))
-$("first").onclick = () => go(0)
-$("last").onclick = () => go(frames.length - 1)
-$("next").onclick = () => go(ply + 1)
-$("prev").onclick = () => go(ply - 1)
+function navigateRecord(index: number) {
+  if (line) return go(ply, line.moves.slice(0, index), { review: line })
+  return go(index)
+}
+$("ply").onchange = () => navigateRecord($("ply").selectedIndex)
+$("first").onclick = () => navigateRecord(0)
+$("last").onclick = () => navigateRecord($("ply").length - 1)
+$("next").onclick = () => navigateRecord($("ply").selectedIndex + 1)
+$("prev").onclick = () => navigateRecord($("ply").selectedIndex - 1)
 const enterStudy = setupNavigation(openEditor, () => {
   if (frames.length) {
     deferredBalance?.()
