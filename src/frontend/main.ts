@@ -1,3 +1,4 @@
+import { readSession, saveSession, type StudySession } from "./state/session.ts"
 import { setupPositions } from "./components/positions.ts"
 import { setupNavigation } from "./navigation.ts"
 import { showEvidence } from "./components/evidence.ts"
@@ -114,6 +115,18 @@ let variation: string[] = [],
   current = ""
 type StudyLine = { moves: string[]; labels: string[] }
 let line: StudyLine | undefined
+
+function checkpoint() {
+  const saved = saveSession({
+    kif,
+    ply,
+    side: reverse ? "w" : "b",
+    moves: line?.moves ?? [],
+    depth: variation.length,
+    example: exampleRoute(),
+  })
+  if (!saved) $("position-message").textContent = "このブラウザでは検討を自動保存できません。"
+}
 
 function renderBranch(n: number, moves: string[]) {
   // A study line can contain consecutive moves by the same player.
@@ -425,7 +438,13 @@ async function go(
     expandMove,
     afterMove = false,
     review,
-  }: { expandMove?: string; afterMove?: boolean; review?: StudyLine } = {},
+    restoreLine,
+  }: {
+    expandMove?: string
+    afterMove?: boolean
+    review?: StudyLine
+    restoreLine?: string[]
+  } = {},
 ) {
   clearTimeout(balanceTimer)
   deferredBalance = undefined
@@ -458,6 +477,11 @@ async function go(
       positionOnly: true,
     })
     if (token !== version) return
+    // Rebuild labels for moves ahead of the cursor without playing them.
+    const linePosition = restoreLine
+      ? await api(kif, n, token, { variation: restoreLine, positionOnly: true })
+      : position
+    if (token !== version) return
     $("mySide").disabled = false
     current = position.sfen
     renderBalance(latest, myTurn())
@@ -468,19 +492,22 @@ async function go(
     $("surface").inert = false
     $("record").inert = false
     line = review
-    if (!line && moves.length) {
-      const labels = moves.map((move, i) => {
-        const label = moveLabel(move, position.labels[i])
+    const steps = restoreLine ?? moves
+    if (!line && steps.length) {
+      const labels = steps.map((move, i) => {
+        const label = moveLabel(move, linePosition.labels[i])
           .replace(/^☗/, "▲")
           .replace(/^☖/, "△")
         return n + i + 1 + "手目 " + label
       })
-      line = { moves, labels }
+      line = { moves: steps, labels }
     }
+    checkpoint()
     renderRecord(n, moves.length)
     $("mySide").onchange = () => {
       reverse = $("mySide").value === "w"
-      if ($("surface").inert) return go(n, moves)
+      checkpoint()
+      if ($("surface").inert) return go(n, moves, { review: line })
       source = ""
       draw()
       renderBranch(n, moves)
@@ -563,7 +590,7 @@ async function go(
     $("ply").selectedIndex = line ? variation.length : ply
     const retry = document.createElement("button")
     retry.textContent = "再読み込み"
-    retry.onclick = () => go(n, moves, { expandMove, afterMove, review })
+    retry.onclick = () => go(n, moves, { expandMove, afterMove, review, restoreLine })
     $("list").replaceChildren(message(e) + " ", retry)
   }
 }
@@ -644,6 +671,7 @@ let loading = 0
 async function load(
   raw: string,
   side: string = playerSide(raw),
+  session?: StudySession,
 ) {
   const request = ++loading
   const page = location.href
@@ -664,6 +692,7 @@ async function load(
       .join("\n")
     const game = await api(text)
     if (request !== loading || page !== location.href) return false
+    if (session && !game.frames[session.ply]) throw Error("保存した手数を復元できません。")
     cache.clear()
     kif = text
     frames = game.frames
@@ -673,7 +702,12 @@ async function load(
     deferredBalance = undefined
     if ($("workspace").hidden) enterStudy()
     $("input").value = ""
-    await go(n)
+    if (session) {
+      const { ply, moves, depth } = session
+      await go(ply, moves.slice(0, depth), {
+        restoreLine: depth < moves.length ? moves : undefined,
+      })
+    } else await go(n)
     return true
   } catch (e) {
     if (request !== loading || page !== location.href) return false
@@ -701,18 +735,30 @@ $("first").onclick = () => navigateRecord(0)
 $("last").onclick = () => navigateRecord($("ply").length - 1)
 $("next").onclick = () => navigateRecord($("ply").selectedIndex + 1)
 $("prev").onclick = () => navigateRecord($("ply").selectedIndex - 1)
+function exampleRoute() {
+  const params = new URLSearchParams(location.search)
+  return params.get("example") ?? (params.get("mode") === "dojo" ? "endgame" : null)
+}
+
 const enterStudy = setupNavigation(openEditor, () => {
   if (frames.length) {
     deferredBalance?.()
     deferredBalance = undefined
     return
   }
-  const params = new URLSearchParams(location.search)
-  if (params.get("example") === "opening") {
+  const route = exampleRoute()
+  const session = readSession()
+  // A newly opened example starts fresh. Reloading that example resumes it.
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined
+  if (session && (!route || (route === session.example && navigation?.type === "reload"))) {
+    load(session.kif, session.side, session)
+    return
+  }
+  if (route === "opening") {
     $("record").hidden = false
     load(example, "w")
-  } else if (params.get("example") === "middlegame") load(middlegame)
-  else if (params.get("example") === "endgame" || params.get("mode") === "dojo")
+  } else if (route === "middlegame") load(middlegame)
+  else if (route === "endgame")
     load(endgame)
   else load(initial)
-}, () => frames.length > 0)
+}, () => frames.length > 0 || !!readSession())
