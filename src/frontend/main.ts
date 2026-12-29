@@ -665,7 +665,6 @@ async function load(
 }
 setupPositions(() => ({ sfen: current, side: $("mySide").value }), load)
 const initial = "手合割：平手\n手数----指手---------消費時間--"
-$("initial").onclick = () => load(initial)
 const openEditor = setupEditor(names, makeCell, load)
 $("load").onclick = () => load($("input").value)
 $("demo").onclick = () => load(example, "w")

@@ -55,11 +55,14 @@ test("検討中の棋譜と手番をホーム経由で再開する", async ({ pa
   await expect(page.locator("#ply")).toHaveValue("2")
   await page.click("#workspace .home-link")
   await page.click("#study")
+  await expect(page.locator("#sources button:visible").first()).toHaveText("続きから")
   await page.click("#scanOpen")
   await page.click("#scan .home-link")
   await page.click("#resume")
   await expect(page.locator("#ply")).toHaveValue("2")
   await expect(page.locator("#mySide")).toHaveValue("w")
+  await page.goto("/?view=choose")
+  await expect(page.locator("#resume")).toBeHidden()
 })
 
 test("問題URLから開いても一覧、手数選択、ホームの順で戻れる", async ({
@@ -79,7 +82,7 @@ test("棋譜の途中から局面を保存し、再読み込み後も同じ盤�
   await page.goto("/")
   await page.click("#study")
   await expect(page.locator("#sources button:visible")).toHaveText([
-    "初期局面から", "棋譜を読み込む", "盤面を編集する", "保存した局面から",
+    "棋譜を読み込む", "盤面を編集する", "保存した局面から",
   ])
   await page.click("#open")
   await page.fill("#input", "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ３四歩(33)\n3 中断")

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-test("初期配置から編集でき、キャンセルしても元の盤を保つ", async ({ page }) => {
+test("編集をキャンセルした後も、平手のまま検討を開始できる", async ({ page }) => {
   await page.goto("/")
   await expect(page.locator("#modes")).toHaveCount(0)
   await page.click("#study")
@@ -7,7 +7,8 @@ test("初期配置から編集でき、キャンセルしても元の盤を保�
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
   await page.mouse.click(2, 2)
   await expect(page.locator("#scan")).toBeHidden()
-  await page.click("#initial")
+  await page.click("#scanOpen")
+  await page.click("#startScan")
   await page.waitForSelector("#board .cell")
   await expect(page.locator('[data-square="5e"]')).toBeEmpty()
 })
@@ -37,7 +38,8 @@ test("編集を開くと平手が表示され、対局と同じ駒を選んで�
 }) => {
   await page.goto("/")
   await page.click("#study")
-  await page.click("#initial")
+  await page.click("#scanOpen")
+  await page.click("#startScan")
   await page.waitForSelector("#board .away span")
   const style = (id: string) =>
     page.locator(id).evaluate((el) => {
