@@ -23,6 +23,20 @@ async function answer(page: Page, line: string[]) {
 test("固定盤で誤答を修正し、明示操作で解答を開く", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-27T10:00:00+09:00"))
   const f = await openPuzzle(page)
+  const white = f.locator("#whiteHand")
+  const black = f.locator("#hand")
+  await expect(white).toContainText("後手の持ち駒")
+  await expect(black).toContainText("先手の持ち駒")
+  await expect(white.locator(".stock")).toHaveText([
+    "飛1",
+    "角1",
+    "金2",
+    "銀4",
+    "桂4",
+    "香4",
+    "歩18",
+  ])
+  await expect(black.locator(".stock")).toHaveText("金1")
   const initial = await f.locator("#diagram").innerHTML()
   await f.locator("#board .piece").first().click()
   await f.locator("#hand .piece").tap()
@@ -41,6 +55,8 @@ test("固定盤で誤答を修正し、明示操作で解答を開く", async ({
   await expect(f.locator(".steps")).toHaveCount(0)
   await f.getByText("解答を見る").click()
   await f.locator(".steps button").last().click()
+  await expect(white.locator(".stock").first()).toHaveText("飛2")
+  await expect(black).toContainText("なし")
   await f.getByText("失敗例").click()
   await expect(f.locator(".steps button")).toHaveCount(3)
   await f.getByText("初形").click()
@@ -121,4 +137,27 @@ test("誤答を含む最短タイムだけを日付別に保存し、過去の�
   await f.getByText("学習記録").click()
   await expect(f.locator("li").first()).toContainText("未記録")
   await expect(f.locator("li").last()).toContainText("00:10.12")
+})
+
+test("失敗例の合駒で後手の歩が減り、初形で元に戻る", async ({ page }) => {
+  const f = await openPuzzle(page)
+  await f.getByText("問題一覧").click()
+  await f.locator('[data-action="go3"]').click()
+  const pawns = f.locator("#whiteHand .stock").last()
+  await expect(pawns).toHaveText("歩17")
+  await f.getByText("解答を見る").click()
+  await f.getByText("失敗例").click()
+  await f.locator(".steps button").last().click()
+  await expect(pawns).toHaveText("歩16")
+  await f.getByText("初形").click()
+  await expect(pawns).toHaveText("歩17")
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    const upper = await f.locator("#whiteHand").boundingBox()
+    const files = await f.locator("#files").boundingBox()
+    expect(upper!.y + upper!.height).toBeLessThanOrEqual(files!.y)
+    expect(
+      await f.locator("html").evaluate((e) => e.scrollWidth <= e.clientWidth),
+    ).toBe(true)
+  }
 })

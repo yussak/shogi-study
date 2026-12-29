@@ -1,4 +1,4 @@
-import { Position, formatMove } from "tsshogi"
+import { Color, Position, formatMove, pieceTypeToSFEN } from "tsshogi"
 import { puzzles } from "../../shared/tsume.ts"
 import { names } from "../components/board.ts"
 import { createTimer, duration } from "./timer.ts"
@@ -111,8 +111,20 @@ const button = (id: string, label: string, cls = "") =>
   `<button class="${cls}" data-action="${id}">${label}</button>`
 const piece = (code: string) =>
   `<span class="piece ${code === code.toLowerCase() ? "away" : ""} ${code.startsWith("+") ? "red" : ""}"><i>${names[code.toUpperCase()]}</i></span>`
-function diagram(sfen: string, dest: string) {
-  const [board, , hand] = sfen.split(" ")
+function handRow(position: Position, color: Color) {
+  const side = color === Color.BLACK ? "▲先手" : "△後手"
+  const pieces = position
+    .hand(color)
+    .counts.filter(({ count }) => count > 0)
+    .map(({ type, count }) => {
+      const code = pieceTypeToSFEN(type)
+      return `<span class="stock" aria-label="${names[code]}${count}枚">${piece(code)}<b>${count}</b></span>`
+    })
+    .join("")
+  return `<span class="hand-label">${side}の持ち駒</span><span class="stock-list">${pieces || "なし"}</span>`
+}
+function diagram(position: Position, dest: string) {
+  const [board] = position.sfen.split(" ")
   const cells = board.split("/").flatMap((rank, y) =>
     rank
       .replace(/\d/g, (n) => ".".repeat(+n))
@@ -124,20 +136,19 @@ function diagram(sfen: string, dest: string) {
       }),
   )
   el("board").innerHTML = cells.join("")
-  el("hand").innerHTML =
-    "<span>持ち駒</span>" +
-    (hand.match(/[A-Z]/g)?.map(piece).join("") || "なし")
+  el("whiteHand").innerHTML = handRow(position, Color.WHITE)
+  el("hand").innerHTML = handRow(position, Color.BLACK)
 }
 function render() {
   const p = puzzles[index]
   const pos = Position.newBySFEN(p.sfen)!
   const moves = failed ? p.miss : p.line
-  let shown = pos.sfen
+  let shown = pos.clone()
   const notation = moves.map((usi, i) => {
     const move = pos.createMoveByUSI(usi)!
     const name = formatMove(pos, move).replace("☗", "▲").replace("☖", "△")
     pos.doMove(move)
-    if (i + 1 === step) shown = pos.sfen
+    if (i + 1 === step) shown = pos.clone()
     return name
   })
   diagram(shown, step > 0 ? moves[step - 1].slice(2, 4) : "")
@@ -256,7 +267,7 @@ el("list").onclick = () => {
 }
 el("help").onclick = () => {
   el("modal").innerHTML =
-    `<h2>使い方</h2><p>先手の王手、玉方の応手、詰めの一手を入力します。玉方の持ち駒は残り全部です。</p><p>同じ場所へ指すときは筋で「同」を選べます。最後の欄は「打」「成」などの指定です。盤上の駒と区別が必要な場合は「打」を選びます。</p><p>不正解でも答えは出ません。ヒントは着眼点、狙いの順で、誤答後はさらに何手目まで合っていたか確認できます。</p><p>毎日、端末の午前０時に全６問から順に出題します。初回結果は最初の正解か解答閲覧で確定します。</p><p>問題を開いてから正解するまでを計測します。誤答やヒントでも計測は続きます。検討画面に戻るかタブを隠すと一時停止します。学習記録から過去の問題にも再挑戦でき、日付ごとに最短タイムだけが残ります。</p>`
+    `<h2>使い方</h2><p>先手の王手、玉方の応手、詰めの一手を入力します。盤の上に後手（玉方）、下に先手の持ち駒と枚数を表示します。</p><p>同じ場所へ指すときは筋で「同」を選べます。最後の欄は「打」「成」などの指定です。盤上の駒と区別が必要な場合は「打」を選びます。</p><p>不正解でも答えは出ません。ヒントは着眼点、狙いの順で、誤答後はさらに何手目まで合っていたか確認できます。</p><p>毎日、端末の午前０時に全６問から順に出題します。初回結果は最初の正解か解答閲覧で確定します。</p><p>問題を開いてから正解するまでを計測します。誤答やヒントでも計測は続きます。検討画面に戻るかタブを隠すと一時停止します。学習記録から過去の問題にも再挑戦でき、日付ごとに最短タイムだけが残ります。</p>`
   modal.showModal()
 }
 function changeDay() {
