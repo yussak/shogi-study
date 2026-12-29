@@ -813,3 +813,51 @@ textarea {
 #compareResults p {margin:4px 0}
 #compareResults .pv {line-height:1.75;margin:6px 0 0}
 #compareResults .pv span:first-of-type {font-weight:bold}
+header {position:relative;z-index:5}
+.tsume-link {white-space:nowrap;color:#174e44;font-weight:700}
+.tsume-link::after {content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-3px) rotate(45deg);margin-left:8px}
+.tsume-link[aria-expanded="true"],#study.selected,.tsume-link.selected {background:#e2eee7;border-color:#639381}
+.tsume-picker {position:relative}
+#tsume-menu {
+  position:absolute;top:calc(100% + 6px);right:0;width:268px;
+  background:white;box-shadow:0 12px 32px #183d3326;border:1px solid #cdd5cf;
+  border-radius:12px;padding:10px;color:#174e44;text-align:left
+}
+#tsume-menu b {display:block;padding:3px 9px;font-size:14px}
+#tsume-menu button {display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px;font-size:16px;border:0}
+#tsume-menu button:disabled {opacity:1;color:#69766f;cursor:default}
+#tsume-menu small {font-size:14px}
+#three-moves {background:white;font-weight:700}
+#three-moves:focus-visible {outline:2px solid #174e44}
+@media(max-width:620px){
+ header {flex-wrap:wrap}
+ header .row {flex:1;justify-content:flex-end}
+ .tsume-picker {position:static}
+ #tsume-menu {top:100%;right:auto;left:50%;transform:translateX(-50%);max-width:100%}
+}
+dialog.practice {
+  position:static;width:100%;max-width:none;max-height:none;
+  margin:0;flex:1;min-height:0;padding:0;border:none;border-radius:0
+}
+.practice iframe {display:block;border:none;width:100%;height:100%}
+body:has(.practice[open]) {display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+body:has(.practice[open]) > main {width:100%;margin:0 auto}
+body:has(.practice[open]) article, body:has(.practice[open]) > footer {display:none}
+
+body:has(.practice[open]) .study-tools {display:none}
+body:has(.practice[open]) header {padding-block:4px}
+header button {white-space:nowrap}
+@media(max-width:980px){header strong {display:none}}
+@media(max-width:660px){
+ header {flex-wrap:wrap;gap:4px}
+ header .row {width:100%;justify-content:space-between;gap:4px}
+ header .study-tools {order:1;justify-content:flex-start}
+ header button {padding-inline:7px}
+ header #open span {display:none}
+}
+@media(max-width:660px){
+ body:not(:has(.practice[open])) header {padding-block:0}
+ header .study-tools :is(button,select) {min-height:36px;padding-block:4px}
+ #surface .hand {padding-block:2px}
+ #record :is(button,select) {padding-block:5px}
+}

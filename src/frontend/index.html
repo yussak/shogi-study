@@ -12,13 +12,25 @@
   <main>
     <header>
       <strong><span class="logo">歩</span>将棋研究室</strong>
-      <label class="side-picker">自分
-        <select id="mySide" aria-label="自分の側">
-          <option value="b">先手</option><option value="w">後手</option>
-        </select>
-      </label>
-      <div class="row">
+      <div class="row study-tools">
         <button id="scanOpen">盤面編集</button>
+        <label class="side-picker">自分
+          <select id="mySide" aria-label="自分の側">
+            <option value="b">先手</option><option value="w">後手</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button id="study" class="selected">検討する</button>
+        <div class="tsume-picker">
+          <button class="tsume-link" aria-expanded="false" aria-controls="tsume-menu">詰め将棋</button>
+          <div id="tsume-menu" hidden>
+            <b>手数を選ぶ</b>
+            <button disabled>1手詰<small>今後対応予定</small></button>
+            <button id="three-moves">3手詰</button>
+            <button disabled>5手詰<small>今後対応予定</small></button>
+          </div>
+        </div>
         <button class="primary" id="open">
           <span>＋ </span>棋譜読み込み
         </button>
@@ -91,7 +103,7 @@
     <div id="compareResults" aria-live="polite" hidden></div>
     <button id="compareAgain" hidden>手を選び直す</button>
   </dialog>
-  <dialog id="promotion" aria-labelledby="promotionTitle">
+  <dialog closedby="any" id="promotion" aria-labelledby="promotionTitle">
     <form method="dialog">
       <div class="row">
         <b id="promotionTitle">成りますか？</b>
@@ -133,7 +145,7 @@
       </div>
     </div>
   </dialog>
-  <dialog id="modal">
+  <dialog closedby="any" id="modal">
     <div class="row">
       <strong>棋譜の読み込み</strong
       ><button id="close" aria-label="閉じる">×</button>

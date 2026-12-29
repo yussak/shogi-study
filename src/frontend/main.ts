@@ -1,3 +1,4 @@
+import "./practice.ts"
 import { showEvidence } from "./components/evidence.ts"
 import {
   drawBoard,

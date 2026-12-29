@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>詰め将棋｜将棋研究室</title>
+  <link rel="stylesheet" href="./style.css" />
+  <section id="catalog" aria-label="問題一覧"></section>
+  <main id="puzzle" hidden>
+    <section id="progress">
+      <div class="heading">
+        <h1>3手詰</h1>
+        <span id="problemNumber"></span>
+        <button id="list">一覧に戻る</button>
+      </div>
+      <div id="timing"></div>
+    </section>
+    <section id="diagram" aria-label="詰将棋の局面">
+      <div class="hand" id="whiteHand" role="group" aria-label="後手の持ち駒"></div>
+      <div class="board-wrap">
+        <div id="files">
+          <span>９</span><span>８</span><span>７</span><span>６</span
+          ><span>５</span><span>４</span><span>３</span><span>２</span
+          ><span>１</span>
+        </div>
+        <div id="ranks">
+          <span>一</span><span>二</span><span>三</span><span>四</span
+          ><span>五</span><span>六</span><span>七</span><span>八</span
+          ><span>九</span>
+        </div>
+        <div id="board"></div>
+      </div>
+      <div class="hand" id="hand" role="group" aria-label="先手の持ち駒"></div>
+    </section>
+    <section id="content" aria-live="polite"></section>
+  </main>
+  <dialog closedby="any">
+    <form method="dialog"><button aria-label="閉じる">×</button></form>
+    <div id="modal"></div>
+  </dialog>
+  <script type="module" src="./main.ts"></script>
+</html>
