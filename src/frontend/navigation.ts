@@ -8,15 +8,26 @@ const titles = {
   import: "棋譜読み込み",
   dojo: "終盤道場",
   tsume: "詰め将棋",
+  one: "1手詰",
   archive: "3手詰",
   five: "5手詰",
 }
 type View = keyof typeof titles
 
+const books = [
+  { view: "one", depth: "1" },
+  { view: "archive", depth: "3" },
+  { view: "five", depth: "5" },
+] as const
+
+function bookDepth(view: View) {
+  return books.find((book) => book.view === view)?.depth
+}
+
 function route() {
   const params = new URLSearchParams(location.search)
-  if (params.get("tsume") === "5") return "five"
-  if (params.get("tsume") === "3") return "archive"
+  const book = books.find(({ depth }) => depth === params.get("tsume"))
+  if (book) return book.view
   if (params.has("example") || params.get("mode") === "dojo") return "study"
   const view = params.get("view")
   return view && Object.hasOwn(titles, view) ? (view as View) : "home"
@@ -49,7 +60,8 @@ export function setupNavigation(
     $("dojo-menu").hidden = view !== "dojo"
     if (view !== "edit") $("scan").close()
     if (view !== "import") $("modal").close()
-    if (view !== "archive" && view !== "five") practice.close()
+    const depth = bookDepth(view)
+    if (!depth) practice.close()
     window.scrollTo(0, 0)
     if (view === "study") beginStudy()
     if (view === "edit" && !$("scan").open) openEditor()
@@ -59,8 +71,7 @@ export function setupNavigation(
       $("modal").showModal()
       $("input").focus()
     }
-    if (view === "archive" || view === "five") {
-      const depth = view === "five" ? "5" : "3"
+    if (depth) {
       if (frame && frame.dataset.depth !== depth) {
         frame.contentWindow?.postMessage({ type: "show", problem: null }, "*")
         frame.hidden = true
@@ -83,14 +94,13 @@ export function setupNavigation(
   }
 
   function navigate(view: View, replace = false) {
+    const depth = bookDepth(view)
     const url =
       view === "home"
         ? location.pathname
-        : view === "archive"
-          ? "?tsume=3"
-          : view === "five"
-            ? "?tsume=5"
-            : "?view=" + view
+        : depth
+          ? "?tsume=" + depth
+          : "?view=" + view
     if (replace) history.replaceState(history.state, "", url)
     else history.pushState({ from: route() }, "", url)
     render()
@@ -122,7 +132,9 @@ export function setupNavigation(
     if (!frame || event.source !== frame.contentWindow || !practice.open) return
     if (event.data === "ready") showProblem()
     if (event.data === "back") back("tsume")
-    const archive = frame.dataset.depth === "5" ? "five" : "archive"
+    const depth = frame.dataset.depth
+    const archive = books.find((book) => book.depth === depth)?.view
+    if (!archive) return
     if (event.data === "list") back(archive)
     if (event.data?.type === "problem" && Number.isInteger(event.data.number)) {
       const url =

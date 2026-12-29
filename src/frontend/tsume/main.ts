@@ -1,5 +1,6 @@
 import "../dismiss.ts"
 import { Color, Position, formatMove, pieceTypeToSFEN } from "tsshogi"
+import { onePuzzles } from "../../shared/tsumeOne.ts"
 import { fivePuzzles } from "../../shared/tsumeFive.ts"
 import { puzzles as threePuzzles } from "../../shared/tsume.ts"
 import { names } from "../components/board.ts"
@@ -14,8 +15,9 @@ import {
 } from "../../shared/answers.ts"
 
 const el = (id: string) => document.getElementById(id)!
-const depth = new URLSearchParams(location.search).get("tsume") === "5" ? 5 : 3
-const puzzles = depth === 5 ? fivePuzzles : threePuzzles
+const requested = Number(new URLSearchParams(location.search).get("tsume"))
+const depth = requested === 1 || requested === 5 ? requested : 3
+const puzzles = { 1: onePuzzles, 3: threePuzzles, 5: fivePuzzles }[depth]
 document.body.dataset.depth = String(depth)
 el("title").textContent = depth + "手詰"
 const modal = document.querySelector("dialog")!
@@ -29,8 +31,8 @@ type RecordState = {
 const fresh = (): RecordState => ({ hints: 0, attempts: 0, result: "挑戦中" })
 const bookKeys = puzzles.map((_, i) => "#" + (i + 1))
 // 既存の問題番号別の記録と互換性を保つ。
-const storageKey =
-  depth === 3 ? "shogi-study:daily:v1:" : "shogi-study:five:v1:"
+const bookName = { 1: "one", 3: "daily", 5: "five" }[depth]
+const storageKey = `shogi-study:${bookName}:v1:`
 const cache = new Map<string, RecordState>()
 let temporary = false
 function readRecords() {
@@ -202,7 +204,7 @@ function render() {
     return
   }
   if (showHints) {
-    const more = hints < 2 || (hints === 2 && lastPrefix !== null)
+    const more = hints < 2 || (depth > 1 && hints === 2 && lastPrefix !== null)
     el("content").innerHTML = `<div class="hints">
     ${p.hints
       .slice(0, hints)
@@ -332,8 +334,8 @@ function archive() {
 el("list").onclick = () => window.parent.postMessage("list", "*")
 function help() {
   el("modal").innerHTML = `<h2>使い方</h2>
-    <p>直前の手と同じマスに指すときは、筋で「同」を選べます。盤上の同じ種類の駒もそのマスに動けるときは、持ち駒を打つ手に「打」を付けます。</p>
-    <p>誤答後の３つ目のヒントで、何手目まで合っていたか確認できます。</p>
+    ${depth === 1 ? "<p>玉を詰ます１手の筋・段・駒を選びます。成れる駒を動かすときは、補足で「成」か「不成」を選びます。ヒントは２つあります。</p>" : `<p>直前の手と同じマスに指すときは、筋で「同」を選べます。盤上の同じ種類の駒もそのマスに動けるときは、持ち駒を打つ手に「打」を付けます。</p>
+    <p>誤答後の３つ目のヒントで、何手目まで合っていたか確認できます。</p>`}
     <p>初回結果は、最初に正解するか「解答を見る」を開いた時点で確定します。再挑戦で更新できるのは最短タイムです。</p>
     <p>ヒントを見ても計測は続きます。一覧や検討に戻るか、別のタブに切り替えると一時停止します。</p>`
   modal.showModal()
@@ -368,7 +370,9 @@ document.addEventListener("click", (event) => {
   if (a === "submit") {
     if (!complete(answers, depth)) {
       feedback =
-        (depth === 5 ? "５" : "３") + "手すべての筋・段・駒を入力してください。"
+        depth === 1
+          ? "１手目の筋・段・駒を入力してください。"
+          : (depth === 5 ? "５" : "３") + "手すべての筋・段・駒を入力してください。"
     } else {
       lastPrefix = prefixLength(puzzles[index], answers)
       correct = lastPrefix === depth
