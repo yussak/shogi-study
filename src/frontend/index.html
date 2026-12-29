@@ -18,7 +18,16 @@
         </select>
       </label>
       <div class="row">
-        <a class="tsume-link" href="/tsume/">詰め将棋</a>
+        <div class="tsume-picker">
+          <button class="tsume-link" aria-expanded="false" aria-controls="tsume-menu">詰め将棋</button>
+          <div id="tsume-menu" hidden>
+            <b>手数を選ぶ</b>
+            <button disabled>1手詰<small>今後対応予定</small></button>
+            <button id="three-moves">3手詰<small>先手番</small></button>
+            <button disabled>5手詰<small>今後対応予定</small></button>
+            <p>後手番の詰め将棋も今後対応予定です。</p>
+          </div>
+        </div>
         <button id="scanOpen">盤面編集</button>
         <button class="primary" id="open">
           <span>＋ </span>棋譜読み込み

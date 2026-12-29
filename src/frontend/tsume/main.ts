@@ -42,6 +42,7 @@ function readRecords() {
         Number.isInteger(r.hints)
       ) {
         if (!Number.isSafeInteger(r.bestMs) || r.bestMs < 0) delete r.bestMs
+        else r.bestMs = Math.floor(r.bestMs / 1000) * 1000
         cache.set(date, r)
       }
     }
@@ -61,7 +62,7 @@ let finishedMs: number | undefined
 let improved = false
 const timer = createTimer((ms) => {
   const clock = document.getElementById("clock")
-  if (clock) clock.textContent = duration(ms, false)
+  if (clock) clock.textContent = duration(ms)
 })
 function best(r?: RecordState) {
   return r?.bestMs === undefined
@@ -112,7 +113,6 @@ const button = (id: string, label: string, cls = "") =>
 const piece = (code: string) =>
   `<span class="piece ${code === code.toLowerCase() ? "away" : ""} ${code.startsWith("+") ? "red" : ""}"><i>${names[code.toUpperCase()]}</i></span>`
 function handRow(position: Position, color: Color) {
-  const side = color === Color.BLACK ? "▲先手" : "△後手"
   const pieces = position
     .hand(color)
     .counts.filter(({ count }) => count > 0)
@@ -121,7 +121,7 @@ function handRow(position: Position, color: Color) {
       return `<span class="stock" aria-label="${names[code]}${count}枚">${piece(code)}${count > 1 ? `<b>${count}</b>` : ""}</span>`
     })
     .join("")
-  return `<span class="hand-label">${side}の持ち駒</span><span class="stock-list">${pieces || "なし"}</span>`
+  return `<span class="stock-list">${pieces}</span>`
 }
 function diagram(position: Position, dest: string) {
   const [board] = position.sfen.split(" ")
@@ -163,7 +163,7 @@ function render() {
     r && r.result !== "挑戦中"
       ? `<small class="result">初回結果　${r.result} ・ ${r.attempts}回回答</small>`
       : ""
-  const timing = `<div class="timing"><span>${finishedMs !== undefined ? "今回" : step >= 0 ? "計測終了" : "経過"} <b id="clock">${finishedMs !== undefined ? duration(finishedMs) : step >= 0 ? "—" : duration(timer.elapsed(), false)}</b></span><span>最短 <b id="best">${best(r)}</b></span></div>`
+  const timing = `<div class="timing"><span>${finishedMs !== undefined ? "今回" : step >= 0 ? "計測終了" : "経過"} <b id="clock">${finishedMs !== undefined ? duration(finishedMs) : step >= 0 ? "—" : duration(timer.elapsed())}</b></span><span>最短 <b id="best">${best(r)}</b></span></div>`
   const notice = temporary
     ? "<small>保存できないため、記録は今回の画面内のみです。</small>"
     : ""
@@ -176,7 +176,6 @@ function render() {
     return
   }
   el("content").innerHTML = `<h1>３手詰<span>先手番</span></h1>
-  <small>1手詰・5手詰は今後対応予定です。</small>
   ${timing}<div class="instruction">盤を動かさずに、玉方の応手も含めて入力します。</div>
   <div id="answers">${answers.map(fields).join("")}</div>
   <div id="feedback" role="status" class="${correct ? "good" : ""}">${feedback}</div>
@@ -333,7 +332,16 @@ document.addEventListener("click", (event) => {
   render()
 })
 start(index)
-if (window.parent !== window) {
+if (window.parent === window) {
+  location.replace("../?tsume=3")
+} else {
+  document.addEventListener("pointerdown", () =>
+    window.parent.postMessage("dismiss-menu", "*"),
+  )
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !modal.open)
+      window.parent.postMessage("close-tsume", "*")
+  })
   document.querySelector(".brand")!.addEventListener("click", (event) => {
     event.preventDefault()
     window.parent.postMessage("close-tsume", "*")

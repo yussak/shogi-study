@@ -34,19 +34,14 @@ export function createTimer(onTick: (ms: number) => void) {
     stop() {
       running = false
       sync()
-      return Math.round(accumulated / 10) * 10
+      return Math.floor(accumulated / 1000) * 1000
     },
     elapsed,
   }
 }
 
-export function duration(ms: number, precise = true) {
+export function duration(ms: number) {
   const seconds = Math.floor(ms / 1000)
   const pad = (n: number) => String(n).padStart(2, "0")
-  return (
-    pad(Math.floor(seconds / 60)) +
-    ":" +
-    pad(seconds % 60) +
-    (precise ? "." + pad(Math.floor((ms % 1000) / 10)) : "")
-  )
+  return pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60)
 }

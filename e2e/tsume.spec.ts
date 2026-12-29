@@ -3,7 +3,8 @@ import { test, expect, type Page } from "@playwright/test"
 test.use({ hasTouch: true, timezoneId: "Asia/Tokyo" })
 async function openPuzzle(page: Page) {
   await page.goto("/?example=opening")
-  await page.getByRole("link", { name: "詰め将棋" }).click()
+  await page.getByRole("button", { name: "詰め将棋" }).click()
+  await page.locator("#three-moves").click()
   const f = page.frameLocator(".practice iframe")
   await expect(f.locator("#board > div")).toHaveCount(81)
   return f
@@ -25,8 +26,10 @@ test("固定盤で誤答を修正し、明示操作で解答を開く", async ({
   const f = await openPuzzle(page)
   const white = f.locator("#whiteHand")
   const black = f.locator("#hand")
-  await expect(white).toContainText("後手の持ち駒")
-  await expect(black).toContainText("先手の持ち駒")
+  await expect(white).toHaveAccessibleName("後手の持ち駒")
+  await expect(white).not.toContainText("持ち駒")
+  await expect(black).toHaveAccessibleName("先手の持ち駒")
+  await expect(black).not.toContainText("持ち駒")
   await expect(white.locator(".stock")).toHaveText([
     "飛",
     "角",
@@ -37,7 +40,7 @@ test("固定盤で誤答を修正し、明示操作で解答を開く", async ({
     "歩18",
   ])
   await expect(black.locator(".stock")).toHaveText("金")
-  await expect(f.getByText("1手詰・5手詰は今後対応予定です。")).toBeVisible()
+  await expect(page.locator("header .tsume-link")).toBeVisible()
   const initial = await f.locator("#diagram").innerHTML()
   await f.locator("#board .piece").first().click()
   await f.locator("#hand .piece").tap()
@@ -57,7 +60,8 @@ test("固定盤で誤答を修正し、明示操作で解答を開く", async ({
   await f.getByText("解答を見る").click()
   await f.locator(".steps button").last().click()
   await expect(white.locator(".stock").first()).toHaveText("飛2")
-  await expect(black).toContainText("なし")
+  await expect(black).toHaveText("")
+  await expect(black).toBeVisible()
   await f.getByText("失敗例").click()
   await expect(f.locator(".steps button")).toHaveCount(3)
   await f.getByText("初形").click()
@@ -113,12 +117,12 @@ test("誤答を含む最短タイムだけを日付別に保存し、過去の�
   await expect(f.locator("#best")).toHaveText("未記録")
   await time(23000)
   await answer(page, line)
-  await expect(f.locator("#best")).toHaveText("00:23.00")
-  await f.getByText("再挑戦", { exact: true }).click()
+  await expect(f.locator("#best")).toHaveText("00:23")
+  await f.locator("[data-action=retry]").click()
   await time(56000)
   await answer(page, line)
-  await expect(f.locator("#clock")).toHaveText("00:33.00")
-  await expect(f.locator("#best")).toHaveText("00:23.00")
+  await expect(f.locator("#clock")).toHaveText("00:33")
+  await expect(f.locator("#best")).toHaveText("00:23")
   await page.clock.setFixedTime(new Date("2026-12-28T10:00:00+09:00"))
   await openPuzzle(page)
   await f.getByText("解答を見る").click()
@@ -128,16 +132,22 @@ test("誤答を含む最短タイムだけを日付別に保存し、過去の�
   await time(5000)
   await f.getByText("検討に戻る").click()
   await time(65000)
-  await page.getByRole("link", { name: "詰め将棋" }).click()
+  await page.getByRole("button", { name: "詰め将棋" }).click()
+  await page.locator("#three-moves").click()
   await time(70120)
   await f.locator("[data-action=hint]").click()
   await answer(page, line)
-  await expect(f.locator("#best")).toHaveText("00:10.12（ヒントあり）")
+  await expect(f.locator("#best")).toHaveText("00:10（ヒントあり）")
   await expect(f.locator(".result")).toContainText("自力正解")
+  await f.locator("[data-action=retry]").click()
+  await time(80130)
+  await answer(page, line)
+  await expect(f.locator("#clock")).toHaveText("00:10")
+  await expect(f.locator("#best")).toHaveText("00:10（ヒントあり）")
   await openPuzzle(page)
   await f.getByText("学習記録").click()
   await expect(f.locator("li").first()).toContainText("未記録")
-  await expect(f.locator("li").last()).toContainText("00:10.12")
+  await expect(f.locator("li").last()).toContainText("00:10")
 })
 
 test("失敗例の合駒で後手の歩が減り、初形で元に戻る", async ({ page }) => {
@@ -161,4 +171,34 @@ test("失敗例の合駒で後手の歩が減り、初形で元に戻る", async
       await f.locator("html").evaluate((e) => e.scrollWidth <= e.clientWidth),
     ).toBe(true)
   }
+})
+
+test("共通ヘッダーで手数を選び、練習中にも検討に戻れる", async ({ page }) => {
+  await page.goto("/")
+  const trigger = page.locator("header .tsume-link")
+  const menu = page.locator("#tsume-menu")
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    await trigger.click()
+    await expect(menu.locator("button:disabled")).toHaveCount(2)
+    await expect(menu).toContainText("1手詰今後対応予定")
+    await expect(menu).toContainText("5手詰今後対応予定")
+    await expect(menu).toContainText("後手番")
+    expect(
+      await page
+        .locator("html")
+        .evaluate((e) => e.scrollWidth <= e.clientWidth),
+    ).toBe(true)
+    await page.locator("#three-moves").click()
+    await expect(menu).toBeHidden()
+    await expect(page.locator("header #scanOpen")).toBeVisible()
+    const box = await page.locator(".practice iframe").boundingBox()
+    expect(box!.height).toBeGreaterThan(600)
+    await expect(
+      page.frameLocator(".practice iframe").locator("h1"),
+    ).toContainText("３手詰")
+  }
+  await page.locator("#scanOpen").click()
+  await expect(page.locator(".practice")).toBeHidden()
+  await expect(page.locator("#scanBoard span")).toHaveCount(40)
 })

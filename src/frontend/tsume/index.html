@@ -4,8 +4,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>詰め将棋｜将棋研究室</title>
   <link rel="stylesheet" href="./style.css" />
-  <header>
-    <a class="brand" href="../"><b>歩</b>検討に戻る</a>
+  <div class="practice-tools">
+    <a class="brand" href="../">検討に戻る</a>
     <nav>
       <button id="list">
         <svg viewBox="0 0 24 24">
@@ -19,10 +19,10 @@
         >使い方
       </button>
     </nav>
-  </header>
+  </div>
   <main>
     <section id="diagram" aria-label="詰将棋の局面">
-      <div class="hand" id="whiteHand"></div>
+      <div class="hand" id="whiteHand" role="group" aria-label="後手の持ち駒"></div>
       <div class="board-wrap">
         <div id="files">
           <span>９</span><span>８</span><span>７</span><span>６</span
@@ -36,7 +36,7 @@
         </div>
         <div id="board"></div>
       </div>
-      <div class="hand" id="hand"></div>
+      <div class="hand" id="hand" role="group" aria-label="先手の持ち駒"></div>
     </section>
     <section id="lesson">
       <div id="progress"></div>
