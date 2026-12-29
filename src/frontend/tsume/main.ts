@@ -118,7 +118,7 @@ function handRow(position: Position, color: Color) {
     .counts.filter(({ count }) => count > 0)
     .map(({ type, count }) => {
       const code = pieceTypeToSFEN(type)
-      return `<span class="stock" aria-label="${names[code]}${count}枚">${piece(code)}<b>${count}</b></span>`
+      return `<span class="stock" aria-label="${names[code]}${count}枚">${piece(code)}${count > 1 ? `<b>${count}</b>` : ""}</span>`
     })
     .join("")
   return `<span class="hand-label">${side}の持ち駒</span><span class="stock-list">${pieces || "なし"}</span>`
@@ -176,6 +176,7 @@ function render() {
     return
   }
   el("content").innerHTML = `<h1>３手詰<span>先手番</span></h1>
+  <small>1手詰・5手詰は今後対応予定です。</small>
   ${timing}<div class="instruction">盤を動かさずに、玉方の応手も含めて入力します。</div>
   <div id="answers">${answers.map(fields).join("")}</div>
   <div id="feedback" role="status" class="${correct ? "good" : ""}">${feedback}</div>

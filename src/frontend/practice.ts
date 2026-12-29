@@ -3,7 +3,7 @@ const link = document.querySelector<HTMLAnchorElement>(".tsume-link")!
 const practice = document.createElement("dialog")
 practice.className = "practice"
 const frame = document.createElement("iframe")
-frame.title = "3手詰"
+frame.title = "詰め将棋"
 practice.append(frame)
 document.body.append(practice)
 link.addEventListener("click", (event) => {

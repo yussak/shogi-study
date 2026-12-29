@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test"
 test.use({ hasTouch: true, timezoneId: "Asia/Tokyo" })
 async function openPuzzle(page: Page) {
   await page.goto("/?example=opening")
-  await page.getByRole("link", { name: "3手詰" }).click()
+  await page.getByRole("link", { name: "詰め将棋" }).click()
   const f = page.frameLocator(".practice iframe")
   await expect(f.locator("#board > div")).toHaveCount(81)
   return f
@@ -28,15 +28,16 @@ test("固定盤で誤答を修正し、明示操作で解答を開く", async ({
   await expect(white).toContainText("後手の持ち駒")
   await expect(black).toContainText("先手の持ち駒")
   await expect(white.locator(".stock")).toHaveText([
-    "飛1",
-    "角1",
+    "飛",
+    "角",
     "金2",
     "銀4",
     "桂4",
     "香4",
     "歩18",
   ])
-  await expect(black.locator(".stock")).toHaveText("金1")
+  await expect(black.locator(".stock")).toHaveText("金")
+  await expect(f.getByText("1手詰・5手詰は今後対応予定です。")).toBeVisible()
   const initial = await f.locator("#diagram").innerHTML()
   await f.locator("#board .piece").first().click()
   await f.locator("#hand .piece").tap()
@@ -127,7 +128,7 @@ test("誤答を含む最短タイムだけを日付別に保存し、過去の�
   await time(5000)
   await f.getByText("検討に戻る").click()
   await time(65000)
-  await page.getByRole("link", { name: "3手詰" }).click()
+  await page.getByRole("link", { name: "詰め将棋" }).click()
   await time(70120)
   await f.locator("[data-action=hint]").click()
   await answer(page, line)
