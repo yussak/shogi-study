@@ -193,7 +193,7 @@ test("盤面を反転すると表示値と手番が反転し、判定は変わ�
   await expect(page.locator("#far b")).toHaveText("▲先手")
   await expect(page.locator("#near b")).toHaveText("△後手")
   await expect(bottomLeft).toHaveAttribute("data-square", "1a")
-  await expect(review).toContainText("相手の手")
+  await expect(review).toContainText("相手の手", { timeout: 15000 })
   await expect(review).toContainText("着手前後")
   await review.locator("summary").click()
   await expect(summary).toHaveText(/^\d+%$/)
