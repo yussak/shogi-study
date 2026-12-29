@@ -7,7 +7,6 @@ const titles = {
   study: "検討",
   edit: "盤面編集",
   import: "棋譜読み込み",
-  dojo: "終盤道場",
   tsume: "詰め将棋",
   one: "1手詰",
   archive: "3手詰",
@@ -31,17 +30,14 @@ function route() {
   if (book) return book.view
   if (params.has("example") || params.get("mode") === "dojo") return "study"
   const view = params.get("view")
+  if (view === "dojo") return "choose"
   return view && Object.hasOwn(titles, view) ? (view as View) : "home"
-}
-
-export function forDojo() {
-  return route() === "dojo" || new URLSearchParams(location.search).get("purpose") === "dojo"
 }
 
 export function setupNavigation(
   openEditor: () => void,
   beginStudy: () => void,
-  canResume: (dojo: boolean) => boolean,
+  canResume: () => boolean,
 ) {
   const practice = document.createElement("dialog")
   practice.className = "practice"
@@ -60,18 +56,13 @@ export function setupNavigation(
       view === "home" ? titles.home : titles[view] + "｜将棋研究室"
     $("home").hidden = view !== "home"
     $("workspace").hidden = view !== "study"
-    const dojo = forDojo()
-    const choosing = view === "choose" || view === "dojo"
+    const choosing = view === "choose"
     $("selection").hidden = view !== "tsume" && !choosing
     $("selection-title").textContent = titles[view]
     $("tsume-menu").hidden = view !== "tsume"
     $("sources").hidden = !choosing
-    $("endgame").hidden = !dojo
-    $("initial").hidden = dojo
-    $("resume").hidden = !canResume(dojo)
+    $("resume").hidden = !canResume()
     $("source-error").textContent = ""
-    $("startScan").textContent = dojo ? "この局面から練習開始" : "この局面で検討"
-    $("load").textContent = dojo ? "練習する局面を選ぶ" : "読み込む"
     if (!choosing) $("library").close()
     if (view !== "study") $("save-dialog").close()
     if (view !== "edit") $("scan").close()
@@ -116,8 +107,7 @@ export function setupNavigation(
         ? location.pathname
         : depth
           ? "?tsume=" + depth
-          : "?view=" + view +
-            ((view === "import" || view === "edit") && forDojo() ? "&purpose=dojo" : "")
+          : "?view=" + view
     if (replace) history.replaceState(history.state, "", url)
     else history.pushState({ from: route() }, "", url)
     render()
@@ -135,14 +125,14 @@ export function setupNavigation(
     ".home-link",
   ))
     button.onclick = () =>
-      back(button.closest("dialog") ? (forDojo() ? "dojo" : "choose") : "home")
+      back(button.closest("dialog") ? "choose" : "home")
   for (const [id, view] of [
     ["scan", "edit"],
     ["modal", "import"],
   ] as const) {
     const dialog = $(id)
     dialog.onclose = () => {
-      if (route() === view && !dialog.open) back(forDojo() ? "dojo" : "choose")
+      if (route() === view && !dialog.open) back("choose")
     }
   }
   window.addEventListener("popstate", render)
