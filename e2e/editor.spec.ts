@@ -2,11 +2,12 @@ import { expect, test } from "@playwright/test"
 test("初期配置から編集でき、キャンセルしても元の盤を保つ", async ({ page }) => {
   await page.goto("/")
   await expect(page.locator("#modes")).toHaveCount(0)
+  await page.click("#study")
   await page.click("#scanOpen")
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
   await page.mouse.click(2, 2)
   await expect(page.locator("#scan")).toBeHidden()
-  await page.click("#study")
+  await page.click("#initial")
   await page.waitForSelector("#board .cell")
   await expect(page.locator('[data-square="5e"]')).toBeEmpty()
 })
@@ -15,6 +16,7 @@ test("手動配置は初期の40枚だけを使い、初期値は先手番で開
   page,
 }) => {
   await page.goto("/")
+  await page.click("#study")
   await page.click("#scanOpen")
   const cells = page.locator("#scanBoard button")
   await cells.nth(40).click()
@@ -35,6 +37,7 @@ test("編集を開くと平手が表示され、対局と同じ駒を選んで�
 }) => {
   await page.goto("/")
   await page.click("#study")
+  await page.click("#initial")
   await page.waitForSelector("#board .away span")
   const style = (id: string) =>
     page.locator(id).evaluate((el) => {
@@ -49,6 +52,7 @@ test("編集を開くと平手が表示され、対局と同じ駒を選んで�
     })
   const studyStyle = await style("#board")
   await page.click("#workspace .home-link")
+  await page.click("#study")
   await page.click("#scanOpen")
   await expect(page.locator("#initialBoard, #blankBoard")).toHaveCount(0)
   await expect(page.locator("#scanFiles")).toHaveText("９８７６５４３２１")
@@ -85,6 +89,7 @@ test("編集を開くと平手が表示され、対局と同じ駒を選んで�
   await expect(page.locator('[data-square="7e"]')).toHaveText("歩")
   await expect(page.locator("#turn")).toHaveText("自分の番")
   await page.click("#workspace .home-link")
+  await page.click("#study")
   await page.click("#scanOpen")
   await expect(cells.nth(56)).toHaveText("歩")
   await tap(10)
@@ -101,6 +106,7 @@ test("両側の駒取り、成駒の取り戻し、駒台からの配置と初�
   page,
 }) => {
   await page.goto("/")
+  await page.click("#study")
   await page.click("#scanOpen")
   const cells = page.locator("#scanBoard button")
   const tap = (i: number) => cells.nth(i).click()
@@ -161,6 +167,7 @@ test("再タップで先後を保って成・不成を切り替え、玉と金�
   page,
 }) => {
   await page.goto("/")
+  await page.click("#study")
   await page.click("#scanOpen")
   const cells = page.locator("#scanBoard button")
   for (const [i, name] of [
@@ -192,6 +199,7 @@ test("行き所がない段だけ自動で成り、そこでは不成に戻せ�
   page,
 }) => {
   await page.goto("/")
+  await page.click("#study")
   await page.click("#scanOpen")
   const cells = page.locator("#scanBoard button")
   const move = async (from: number, to: number) => {
@@ -231,6 +239,7 @@ test("行き所がない段だけ自動で成り、そこでは不成に戻せ�
 
 test("駒台からの配置や入れ替えでも行き所を判定する", async ({ page }) => {
   await page.goto("/")
+  await page.click("#study")
   await page.click("#scanOpen")
   const cells = page.locator("#scanBoard button")
   const tap = (i: number) => cells.nth(i).click()
@@ -258,6 +267,7 @@ for (const [side, from] of [
     side + "の二歩は編集を妨げず、検討開始時にだけ知らせてその場で直せる",
     async ({ page }) => {
       await page.goto("/")
+      await page.click("#study")
       await page.click("#scanOpen")
       const cells = page.locator("#scanBoard button")
       const error = page.locator("#scanError")
@@ -300,6 +310,7 @@ test.describe("盤面編集の外側タップ", () => {
     const study = page.locator("#board, #far, #near, #turn")
     const before = await study.allTextContents()
     await page.tap("#workspace .home-link")
+    await page.tap("#dojo")
     await page.tap("#scanOpen")
     const dialog = page.locator("#scan")
     await expect(dialog.getByRole("button", { name: "閉じる" })).toHaveCount(0)
@@ -322,6 +333,7 @@ test.describe("盤面編集の外側タップ", () => {
 
 test("編集で後手を選び、配置と手番を保って検討を始める", async ({ page }) => {
   await page.goto("/")
+  await page.click("#study")
   await page.click("#scanOpen")
   await page.selectOption("#editSide", "w")
   const cells = page.locator("#scanBoard button")

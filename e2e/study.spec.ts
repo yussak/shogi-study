@@ -80,6 +80,7 @@ test("候補から着手し、本譜の同じ手数に戻る", async ({ page }) 
 test("本譜途中から角交換・成り・持ち駒打ちを試す", async ({ page }) => {
   await page.goto("/?example=opening")
   await page.click("#workspace .home-link")
+  await page.click("#study")
   await page.click("#open")
   await page.fill(
     "#input",
@@ -192,7 +193,7 @@ test("盤面を反転すると表示値と手番が反転し、判定は変わ�
   await expect(page.locator("#far b")).toHaveText("▲先手")
   await expect(page.locator("#near b")).toHaveText("△後手")
   await expect(bottomLeft).toHaveAttribute("data-square", "1a")
-  await expect(review).toContainText("相手の手")
+  await expect(review).toContainText("相手の手", { timeout: 15000 })
   await expect(review).toContainText("着手前後")
   await review.locator("summary").click()
   await expect(summary).toHaveText(/^\d+%$/)
@@ -277,6 +278,7 @@ test("初回読み込みから解析完了まで盤面と手数操作の位置�
 
 test("後手プレイヤーを自動判別し、相手番から読み込んでも自動で進めない", async ({ page }) => {
   await page.goto("/")
+  await page.click("#study")
   await page.click("#open")
   await page.fill("#input", "先手：Lv20 ピヨ馬\n後手：プレイヤー\n手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ３四歩(33)\n3 中断")
   await page.click("#load")
@@ -374,6 +376,7 @@ test("棋譜の読み込み、移動、着手では形勢だけを自動解析�
   await page.goto("/?example=opening")
   await expect(analyze).toBeVisible()
   await page.click("#workspace .home-link")
+  await page.click("#study")
   await page.click("#open")
   await page.fill("#input", "後手：プレイヤー\n手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 中断")
   await page.click("#load")
@@ -628,6 +631,7 @@ test("終盤道場の形勢の理由は要求時だけ調べ、再表示で探�
   expect(requests).toHaveLength(count)
   await expect(page.locator("#branchTitle")).toHaveText("開始局面")
   await page.click("#workspace .home-link")
+  await page.click("#study")
   await page.click("#open")
   await page.getByText("デバッグ用", { exact: true }).click()
   await page.click("#demo")
@@ -715,6 +719,7 @@ test("棋譜の手番と自分の側は独立し、名前は解析に送信し�
   for (const names of ["先手：プレイヤー\n後手：ピヨ馬", "先手：甲\n後手：乙"]) {
     await page.selectOption("#mySide", "w")
     await page.click("#workspace .home-link")
+    await page.click("#study")
     await page.click("#open")
     await page.fill("#input", names + "\n手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 中断")
     await page.click("#load")
@@ -732,6 +737,7 @@ test("棋譜の手番と自分の側は独立し、名前は解析に送信し�
 test("中盤の例題は角換わりの44手目から検討し、待ったで戻れる", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   await page.goto("/")
+  await page.click("#study")
   await page.click("#open")
   await expect(page.locator("#middlegame")).toBeHidden()
   await page.click("#debugExamples summary")

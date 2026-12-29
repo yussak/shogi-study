@@ -321,7 +321,7 @@ export function setupEditor(
         dialog.close()
       } else
         $("scanError").textContent =
-          "検討を開始できません。相手玉への王手や通信状態を確認してください。"
+          "この局面から開始できません。相手玉への王手や通信状態を確認してください。"
     } catch (error) {
       $("scanError").textContent = message(error)
     } finally {
