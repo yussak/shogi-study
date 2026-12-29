@@ -3,6 +3,9 @@ import {
   formatMove,
   Color,
   parseMoves,
+  isPromotable,
+  promotedPieceType,
+  stringToPieceType,
   pieceTypeToSFEN,
   type Move,
 } from "tsshogi"
@@ -31,9 +34,10 @@ export function pieceChoices(sfen: string, answers: Answer[]) {
   const pos = Position.newBySFEN(sfen)!
   let last: Move | undefined
   let replay = true
+  const pending = [new Set<string>(), new Set<string>()]
   return answers.map(({ file, rank, piece, suffix }, i) => {
     const side = i % 2 === 0 ? Color.BLACK : Color.WHITE
-    const codes = new Set<string>()
+    const codes = new Set(pending[i % 2])
     for (const square of pos.board.listSquaresByColor(side))
       codes.add(pieceTypeToSFEN(pos.board.at(square)!.type))
     for (const { type, count } of pos.hand(side).counts)
@@ -49,6 +53,13 @@ export function pieceChoices(sfen: string, answers: Answer[]) {
         if (error || !move || !pos.doMove(move)) replay = false
         else last = move
       }
+    }
+    // 空欄や非合法手の先でも、入力した成駒を同じ手番の候補に残す。
+    // 再生できる手順では、取られた成駒も含めて実際の局面を優先する。
+    if (!replay && suffix === "成") {
+      const type = stringToPieceType(piece)
+      if (type && isPromotable(type) && codes.has(pieceTypeToSFEN(type)))
+        pending[i % 2].add(pieceTypeToSFEN(promotedPieceType(type)))
     }
     return codes
   })

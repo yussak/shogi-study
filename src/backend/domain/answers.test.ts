@@ -84,3 +84,40 @@ test("成駒を取ると元の種類が手駒になり、同玉で取られた�
   answers[1].piece = ""
   expect(pieceChoices(sfen, answers)[2]).toEqual(new Set(["+R", "G", "S"]))
 })
+
+test("途中の玉の移動が非合法でも、飛成後の自分の手で龍を選べる", () => {
+  const puzzle = fivePuzzles[0]
+  const answers = ["２三桂", "２二玉", "３一飛成", "１二玉", "１三龍"].map(
+    (s) => ({
+      file: s[0],
+      rank: s[1],
+      piece: s[2],
+      suffix: s.slice(3),
+    }),
+  )
+  const choices = pieceChoices(puzzle.sfen, answers)
+  expect(choices[3]).not.toContain("+R")
+  expect(choices[4]).toContain("+R")
+  expect(prefixLength(puzzle, answers)).toBe(1)
+  answers[1].rank = ""
+  expect(pieceChoices(puzzle.sfen, answers)[4]).toContain("+R")
+  answers[2].suffix = "不成"
+  expect(pieceChoices(puzzle.sfen, answers)[4]).not.toContain("+R")
+})
+
+test("3手詰でも入力途中の成りを次の候補に反映する", () => {
+  for (const [piece, code] of Object.entries({
+    歩: "+P",
+    香: "+L",
+    桂: "+N",
+    銀: "+S",
+    角: "+B",
+    飛: "+R",
+  })) {
+    const answers = blank()
+    answers[0] = { file: "", rank: "", piece, suffix: "成" }
+    const choices = pieceChoices("8k/9/9/9/9/9/9/9/9 b RBSNLP 1", answers)
+    expect(choices[1]).not.toContain(code)
+    expect(choices[2]).toContain(code)
+  }
+})

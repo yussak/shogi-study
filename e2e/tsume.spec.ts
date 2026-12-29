@@ -444,3 +444,14 @@ test("5手詰の盤と回答欄が一画面に収まる", async ({ page }) => {
     await expect(f.locator("#board")).toBeInViewport({ ratio: 1 })
   }
 })
+
+test("途中に誤答があっても飛成の後に龍を入力できる", async ({ page }) => {
+  await page.goto("/?tsume=5")
+  const f = page.frameLocator(".practice iframe")
+  await f.locator('[data-action="pick#1"]').click()
+  await answer(page, ["２三桂", "２二玉", "３一飛成", "１二玉", "１三龍"])
+  await expect(f.locator("#feedback")).toContainText("不正解")
+  await expect(f.getByLabel("5手目の駒")).toHaveValue("龍")
+  await f.getByLabel("3手目の補足").selectOption("不成")
+  await expect(f.getByLabel("5手目の駒")).toHaveValue("")
+})
