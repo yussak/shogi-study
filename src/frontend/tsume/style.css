@@ -354,43 +354,82 @@ form button {
 #modal p {
   margin: 12px 0;
 }
+[hidden] {
+  display: none !important;
+}
+#catalog {
+  width: min(100%, 640px);
+  margin: auto;
+  padding: 0 12px 20px;
+}
+.catalog-head {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  padding-top: 12px;
+  z-index: 1;
+}
+.catalog-head h1 {
+  font-size: 20px;
+}
 .months {
-  clear: both;
-  margin: 8px 0;
+  margin: 10px 0;
 }
-.archive {
-  max-height: 50dvh;
-  overflow: auto;
+.months button,
+.catalog-head .heading button {
+  padding-inline: 14px;
 }
+.columns,
 .archive button {
   display: grid;
-  grid-template-columns: 1fr auto;
-  text-align: left;
-  width: 100%;
+  grid-template-columns: 1.3fr 1fr 0.85fr;
   align-items: center;
+  text-align: left;
+  gap: 4px;
+  padding: 10px clamp(5px, 2vw, 16px);
+}
+.columns {
+  background: #e6ece6;
+  border-radius: 8px 8px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.archive button {
+  width: 100%;
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
-  font-size: 13px;
-  gap: 3px;
+  font-size: clamp(12px, 3.45vw, 16px);
+  min-height: 52px;
+}
+.archive button:hover {
+  background: #f0f5ee;
+}
+.archive [aria-current] {
+  background: #fff3da;
+  box-shadow: inset 3px 0 #bd8028;
+}
+.columns span:last-child,
+.archive b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.archive span {
+  color: #64716b;
+  font-size: 0.93em;
+}
+.archive .solved span {
+  color: #12644d;
 }
 .archive small {
   grid-column: 1/-1;
   font-weight: 400;
+  color: #5a695e;
   font-size: 12px;
 }
-.archive span {
-  color: #67756e;
-}
-.archive .solved span {
-  color: #167455;
-}
-.archive [aria-current] {
-  background: #e4eee6;
-}
-#modal > small {
+#catalog > small {
   display: block;
-  margin: 10px 0;
+  margin-top: 14px;
 }
 @media (max-height: 740px) {
   :root {

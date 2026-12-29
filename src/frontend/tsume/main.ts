@@ -184,7 +184,8 @@ function render() {
     ? "<small>保存できないため、記録は今回の画面内のみです。</small>"
     : ""
   if (step >= 0) {
-    el("content").innerHTML = `<div class="tabs"><h2>${p.theme}</h2>${button("show", "正解手順", failed ? "" : "on")}${button("miss", "失敗例", failed ? "on" : "")}</div>
+    el("content").innerHTML =
+      `<div class="tabs"><h2>${p.theme}</h2>${button("show", "正解手順", failed ? "" : "on")}${button("miss", "失敗例", failed ? "on" : "")}</div>
     <div class="steps">${["初形", ...notation].map((n, i) => button("step" + i, n, i === step ? "on" : "")).join("")}</div>
     <p>${failed ? p.fail : p.why}</p>${notice}
     <div class="actions">${button("retry", "もう一度")}${previousButton}</div>`
@@ -240,7 +241,22 @@ function fields(a: Answer, i: number) {
   }
   return `<div class="move"><b>${i + 1}手目 ${i === 1 ? "△" : "▲"}</b>${field("file", "筋", Array.from("１２３４５６７８９" + (i ? "同" : "")))}${field("rank", "段", Array.from("一二三四五六七八九"))}${field("piece", "駒", Object.values(names))}${field("suffix", "補足", ["打", "成", "不成", "右", "左", "直", "上", "引", "寄"])}</div>`
 }
+let started = false
+const canResume = (date: string) =>
+  date === playDate && started && !correct && step < 0
+function openDate(date: string) {
+  el("catalog").hidden = true
+  el("puzzle").hidden = false
+  window.scrollTo(0, 0)
+  if (canResume(date)) {
+    timer.resume()
+    render()
+    return
+  }
+  start(date)
+}
 function start(date: string) {
+  started = true
   playDate = date
   finishedMs = undefined
   improved = false
@@ -259,6 +275,10 @@ function start(date: string) {
 }
 let month = ""
 function archive(first: string) {
+  timer.stop()
+  modal.close()
+  el("puzzle").hidden = true
+  el("catalog").hidden = false
   month = first.slice(0, 7)
   const [year, m] = month.split("-").map(Number)
   const end =
@@ -268,16 +288,21 @@ function archive(first: string) {
   const rows = Array.from({ length: end }, (_, i) => {
     const date = month + "-" + String(end - i).padStart(2, "0")
     const r = cache.get(date)
-    const done = r?.result === "自力正解" || r?.result === "ヒントあり正解"
-    return `<button data-action="pick${date}" class="${done ? "solved" : ""}" ${date === playDate ? 'aria-current="date"' : ""}><time datetime="${date}">${label(date)}${date === today ? " ・ 今日" : ""}</time><span>${statusOf(r)}</span>${r ? `<small>初回 ${r.result} ・ 回答 ${r.attempts}回 ・ ヒント ${r.hints}段階<br>最短 ${best(r)}</small>` : ""}</button>`
+    const status = canResume(date) && !r ? "中断中" : statusOf(r)
+    const detail = r
+      ? `<small>初回 ${r.result} ・ 回答 ${r.attempts}回 ・ ヒント ${r.hints}段階</small>`
+      : ""
+    return `<button data-action="pick${date}" class="${r?.bestMs !== undefined ? "solved" : ""}" ${date === today ? 'aria-current="date"' : ""}>
+      <time datetime="${date}">${label(date).replace(/^.*年/, "")}${date === today ? " 今日" : ""}</time>
+      <span>${status}</span><b>${r?.bestMs === undefined ? (r ? "未記録" : "―") : best(r)}</b>${detail}</button>`
   }).join("")
-  el("modal").innerHTML = `<h2>問題一覧</h2>${button("help", "使い方")}
- <div class="months"><button data-action="older" ${month === "1970-01" ? "disabled" : ""}>前月</button><b>${year}年${m}月</b><button data-action="newer" ${month === today.slice(0, 7) ? "disabled" : ""}>翌月</button></div>
- <div class="archive">${rows}</div>
- <small>全${puzzles.length}問を順に繰り返します。${temporary ? "記録はこの画面内のみです。" : "記録はこのブラウザに保存されます。"}</small>
- ${button("today", "今日の一問へ", "primary")}`
-  if (!modal.open) modal.showModal()
-  modal.scrollTop = 0
+  el("catalog").innerHTML = `<div class="catalog-head">
+    <div class="heading"><h1>3手詰　問題一覧</h1>${button("help", "使い方")}</div>
+    <div class="months"><button data-action="older" ${month === "1970-01" ? "disabled" : ""}>前月</button><b>${year}年${m}月</b><button data-action="newer" ${month === today.slice(0, 7) ? "disabled" : ""}>翌月</button></div>
+    <div class="columns"><span>日付</span><span>状態</span><span>最短タイム</span></div></div>
+    <div class="archive">${rows}</div>
+    <small>全${puzzles.length}問を順に繰り返します。${temporary ? "記録はこの画面内のみです。" : "記録はこのブラウザに保存されます。"}</small>`
+  window.scrollTo(0, 0)
 }
 el("list").onclick = () => archive(playDate)
 function help() {
@@ -285,14 +310,16 @@ function help() {
     <p>直前の手と同じマスに指すときは、筋で「同」を選べます。盤上の同じ種類の駒もそのマスに動けるときは、持ち駒を打つ手に「打」を付けます。</p>
     <p>誤答後の３つ目のヒントで、何手目まで合っていたか確認できます。</p>
     <p>初回結果は、最初に正解するか「解答を見る」を開いた時点で確定します。再挑戦で更新できるのは日付ごとの最短タイムです。</p>
-    <p>ヒントを見ても計測は続きます。検討に戻るか、別のタブに切り替えると一時停止します。</p>`
+    <p>ヒントを見ても計測は続きます。一覧や検討に戻るか、別のタブに切り替えると一時停止します。</p>`
+  modal.showModal()
   modal.scrollTop = 0
 }
 function changeDay() {
   const day = dayKey()
   if (day === today) return false
   today = day
-  start(today)
+  if (!el("catalog").hidden) archive(today)
+  else render()
   return true
 }
 window.addEventListener("focus", changeDay)
@@ -302,7 +329,8 @@ document.addEventListener("visibilitychange", () => {
 setInterval(changeDay, 30000)
 document.addEventListener("click", (event) => {
   const a = (event.target as Element).closest("button")?.dataset.action
-  if (!a || changeDay()) return
+  if (!a) return
+  changeDay()
   if (a === "help") return help()
   if (a === "older" || a === "newer") {
     const [year, m] = month.split("-").map(Number)
@@ -312,7 +340,7 @@ document.addEventListener("click", (event) => {
   }
   if (a === "today" || a.startsWith("pick")) {
     const date = a === "today" ? today : a.slice(4)
-    return date === playDate ? modal.close() : start(date)
+    return openDate(date)
   }
   if (a === "retry") return start(playDate)
   if (a === "next")
@@ -354,7 +382,7 @@ document.addEventListener("click", (event) => {
   if (a.startsWith("step")) step = Number(a.slice(4))
   render()
 })
-start(today)
+archive(today)
 if (window.parent === window) {
   location.replace("../?tsume=3")
 } else {
@@ -367,6 +395,8 @@ if (window.parent === window) {
   })
 }
 window.addEventListener("message", (event) => {
+  if (event.source === window.parent && event.data === "show-archive")
+    return archive(today)
   if (
     event.source === window.parent &&
     event.data === "dismiss-dialog" &&

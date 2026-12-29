@@ -19,11 +19,13 @@ function openPractice() {
   toggleMenu(false)
   if (!frame.src && !frame.srcdoc) frame.src = "./tsume/"
   if (!practice.open) practice.show()
+  else frame.contentWindow?.postMessage("show-archive", "*")
   study.classList.remove("selected")
   trigger.classList.add("selected")
   frame.focus()
 }
 function returnToStudy() {
+  if (practice.open) frame.contentWindow?.postMessage("show-archive", "*")
   practice.close()
   study.classList.add("selected")
   trigger.classList.remove("selected")
