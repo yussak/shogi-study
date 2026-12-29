@@ -25,7 +25,6 @@
             <button disabled>1手詰<small>今後対応予定</small></button>
             <button id="three-moves">3手詰<small>先手番</small></button>
             <button disabled>5手詰<small>今後対応予定</small></button>
-            <p>後手番の詰め将棋も今後対応予定です。</p>
           </div>
         </div>
         <button id="scanOpen">盤面編集</button>
@@ -101,7 +100,7 @@
     <div id="compareResults" aria-live="polite" hidden></div>
     <button id="compareAgain" hidden>手を選び直す</button>
   </dialog>
-  <dialog id="promotion" aria-labelledby="promotionTitle">
+  <dialog closedby="any" id="promotion" aria-labelledby="promotionTitle">
     <form method="dialog">
       <div class="row">
         <b id="promotionTitle">成りますか？</b>
@@ -143,7 +142,7 @@
       </div>
     </div>
   </dialog>
-  <dialog id="modal">
+  <dialog closedby="any" id="modal">
     <div class="row">
       <strong>棋譜の読み込み</strong
       ><button id="close" aria-label="閉じる">×</button>

@@ -1,3 +1,4 @@
+import "../dismiss.ts"
 import { Color, Position, formatMove, pieceTypeToSFEN } from "tsshogi"
 import { puzzles } from "../../shared/tsume.ts"
 import { names } from "../components/board.ts"
@@ -55,9 +56,25 @@ window.addEventListener("storage", (event) => {
   if (event.key?.startsWith(storageKey)) readRecords()
 })
 let today = dayKey()
-const daily = () => dailyIndex(today, puzzles.length)
-let index = daily()
-let playDate: string | null = today
+let playDate = today
+let index = dailyIndex(today, puzzles.length)
+function label(date: string) {
+  return new Intl.DateTimeFormat("ja-JP", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(date + "T00:00:00Z"))
+}
+function statusOf(r?: RecordState) {
+  if (!r) return "未挑戦"
+  if (r.result === "自力正解") return "正解済"
+  if (r.result === "ヒントあり正解") return "正解済（ヒントあり）"
+  if (r.result === "解答閲覧" && r.bestMs !== undefined)
+    return "解答閲覧後に正解"
+  return r.result
+}
 let finishedMs: number | undefined
 let improved = false
 const timer = createTimer((ms) => {
@@ -75,11 +92,10 @@ let feedback = ""
 let correct = false
 let answers = blank()
 let hints = 0
-const recordKey = () => playDate ?? "practice" + index
-const record = () => cache.get(recordKey())
+const record = () => cache.get(playDate)
 function update(result?: RecordState["result"], attempt = false) {
-  const key = recordKey()
-  if (playDate && !temporary) readRecords()
+  const key = playDate
+  if (!temporary) readRecords()
   const state = record() ?? fresh()
   const first = state.result === "挑戦中"
   if (first) {
@@ -99,12 +115,11 @@ function update(result?: RecordState["result"], attempt = false) {
     state.bestWithHint = !!(first ? state.hints : hints)
   } else if (!first) return
   cache.set(key, state)
-  if (playDate)
-    try {
-      localStorage.setItem(storageKey + key, JSON.stringify(state))
-    } catch {
-      temporary = true
-    }
+  try {
+    localStorage.setItem(storageKey + key, JSON.stringify(state))
+  } catch {
+    temporary = true
+  }
 }
 const bulb =
   '<svg viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9ZM10 21h4"/></svg>'
@@ -153,10 +168,8 @@ function render() {
   })
   diagram(shown, step > 0 ? moves[step - 1].slice(2, 4) : "")
   const r = record()
-  const title =
-    playDate === today ? "今日の一問" : playDate ? "過去の一問" : "自由練習"
   el("progress").innerHTML =
-    `<span>${title} <small>${playDate ? playDate.slice(5).replace("-", "月") + "日" : ""}　第${index + 1}問</small></span>${button("history", "学習記録")}`
+    `<span><time datetime="${playDate}">${label(playDate)}</time> <small>${playDate === today ? "今日 ・ " : ""}${statusOf(r)}</small></span>${button("history", "学習記録")}`
   el("scene").hidden = step >= 0 || hints > 0
   el("lesson").classList.toggle("review", step >= 0)
   const status =
@@ -164,6 +177,9 @@ function render() {
       ? `<small class="result">初回結果　${r.result} ・ ${r.attempts}回回答</small>`
       : ""
   const timing = `<div class="timing"><span>${finishedMs !== undefined ? "今回" : step >= 0 ? "計測終了" : "経過"} <b id="clock">${finishedMs !== undefined ? duration(finishedMs) : step >= 0 ? "—" : duration(timer.elapsed())}</b></span><span>最短 <b id="best">${best(r)}</b></span></div>`
+  const previousButton = playDate > "1970-01-01"
+    ? button("next", "前日の問題", "primary")
+    : button("today", "今日の一問へ", "primary")
   const notice = temporary
     ? "<small>保存できないため、記録は今回の画面内のみです。</small>"
     : ""
@@ -172,7 +188,7 @@ function render() {
     <div class="tabs">${button("show", "正解手順", failed ? "" : "on")}${button("miss", "失敗例", failed ? "on" : "")}</div>
     <div class="steps">${["初形", ...notation].map((n, i) => button("step" + i, n, i === step ? "on" : "")).join("")}</div>
     <p>${failed ? p.fail : p.why}</p>${status}${notice}
-    <div class="actions">${button("retry", "もう一度")}${button("next", "次の問題", "primary")}</div>`
+    <div class="actions">${button("retry", "もう一度")}${previousButton}</div>`
     return
   }
   el("content").innerHTML = `<h1>３手詰<span>先手番</span></h1>
@@ -185,7 +201,7 @@ function render() {
     .map((h, i) => "<aside><b>ヒント " + (i + 1) + "</b>" + h + "</aside>")
     .join("")}
   ${hints === 3 && !correct ? "<aside><b>ヒント 3</b>直前の回答で最初から合っていた手数は " + lastPrefix + " 手です。</aside>" : ""}
-  <div class="actions">${correct ? button("retry", "再挑戦") + button("next", "次の問題", "primary") : button("submit", lastPrefix !== null ? "再回答する" : "回答する", "primary")}</div>
+  <div class="actions">${correct ? button("retry", "再挑戦") + previousButton : button("submit", lastPrefix !== null ? "再回答する" : "回答する", "primary")}</div>
   <div class="tools">${!correct && hints < 3 && (hints < 2 || lastPrefix !== null) ? button("hint", bulb + (hints ? "次のヒント" : "ヒント")) : ""}${button("show", "解答を見る")}</div>`
   for (const field of document.querySelectorAll<HTMLSelectElement>(
     "#answers select",
@@ -217,12 +233,12 @@ function fields(a: Answer, i: number) {
   }
   return `<div class="move"><b>${i + 1}手目 ${i === 1 ? "△" : "▲"}</b>${field("file", "筋", Array.from("１２３４５６７８９" + (i ? "同" : "")))}${field("rank", "段", Array.from("一二三四五六七八九"))}${field("piece", "駒", Object.values(names))}${field("suffix", "補足", ["打", "成", "不成", "右", "左", "直", "上", "引", "寄"])}</div>`
 }
-function start(i: number, date: string | null = i === daily() ? today : null) {
+function start(date: string) {
   playDate = date
   finishedMs = undefined
   improved = false
   timer.start()
-  index = i
+  index = dailyIndex(date, puzzles.length)
   step = -1
   failed = correct = false
   answers = blank()
@@ -235,46 +251,54 @@ function start(i: number, date: string | null = i === daily() ? today : null) {
 }
 function historyList() {
   const dates = [...cache.keys()]
-    .filter((k) => !k.startsWith("practice"))
+    .filter((k) => k <= today)
     .sort()
     .reverse()
   const rows = dates
     .map((d) => {
       const r = cache.get(d)!
-      return `<li><div><b>${d.replaceAll("-", "/")} ・ 第${dailyIndex(d, puzzles.length) + 1}問</b><small>初回 ${r.result} ・ 回答 ${r.attempts}回 ・ ヒント ${r.hints}段階</small><span>最短 ${best(r)}</span></div>${button("date" + d, "再挑戦")}</li>`
+      return `<li><div><b>${label(d)}</b><small>初回 ${r.result} ・ 回答 ${r.attempts}回 ・ ヒント ${r.hints}段階</small><span>最短 ${best(r)}</span></div>${button("date" + d, "再挑戦")}</li>`
     })
     .join("")
   el("modal").innerHTML = `<h2>学習記録</h2><p>今日の一問　${today}</p>
  <ul>${rows || "<li>まだ記録はありません。</li>"}</ul>
- <small>${temporary ? "この画面内だけで記録しています。" : "このブラウザに保存されます。"}自由練習は日別記録に含みません。</small>${button("today", "今日の一問へ", "primary")}`
+ <small>${temporary ? "この画面内だけで記録しています。" : "このブラウザに保存されます。"}</small>${button("today", "今日の一問へ", "primary")}`
   modal.showModal()
 }
 el("scene").innerHTML = landscape()
-el("list").onclick = () => {
-  el("modal").innerHTML =
-    `<h2>問題一覧</h2>` +
-    puzzles
-      .map((_, i) => {
-        const rec = cache.get(i === daily() ? today : "practice" + i)
-        return button(
-          "go" + i,
-          `第 ${i + 1} 問 ${i === daily() ? "・今日" : ""} <small>${rec?.result ?? "未挑戦"}</small>`,
-          i === index ? "on" : "",
-        )
-      })
-      .join("")
-  modal.showModal()
+let month = ""
+function archive(first: string) {
+  month = first.slice(0, 7)
+  const [year, m] = month.split("-").map(Number)
+  const end =
+    month === today.slice(0, 7)
+      ? Number(today.slice(-2))
+      : new Date(Date.UTC(year, m, 0)).getUTCDate()
+  const rows = Array.from({ length: end }, (_, i) => {
+    const date = month + "-" + String(end - i).padStart(2, "0")
+    const r = cache.get(date)
+    const done = r?.result === "自力正解" || r?.result === "ヒントあり正解"
+    return `<button data-action="pick${date}" class="${done ? "solved" : ""}" ${date === playDate ? 'aria-current="date"' : ""}><time datetime="${date}">${label(date)}${date === today ? " ・ 今日" : ""}</time><span>${statusOf(r)}</span></button>`
+  }).join("")
+  el("modal").innerHTML = `<h2>問題一覧</h2>
+ <div class="months"><button data-action="older" ${month === "1970-01" ? "disabled" : ""}>前月</button><b>${year}年${m}月</b><button data-action="newer" ${month === today.slice(0, 7) ? "disabled" : ""}>翌月</button></div>
+ <div class="archive">${rows}</div>
+ <small>全6問を6日ごとに繰り返します。</small>
+ ${button("today", "今日の一問へ", "primary")}`
+  if (!modal.open) modal.showModal()
+  modal.scrollTop = 0
 }
+el("list").onclick = () => archive(playDate)
 el("help").onclick = () => {
   el("modal").innerHTML =
-    `<h2>使い方</h2><p>先手の王手、玉方の応手、詰めの一手を入力します。盤の上に後手（玉方）、下に先手の持ち駒と枚数を表示します。</p><p>同じ場所へ指すときは筋で「同」を選べます。最後の欄は「打」「成」などの指定です。盤上の駒と区別が必要な場合は「打」を選びます。</p><p>不正解でも答えは出ません。ヒントは着眼点、狙いの順で、誤答後はさらに何手目まで合っていたか確認できます。</p><p>毎日、端末の午前０時に全６問から順に出題します。初回結果は最初の正解か解答閲覧で確定します。</p><p>問題を開いてから正解するまでを計測します。誤答やヒントでも計測は続きます。検討画面に戻るかタブを隠すと一時停止します。学習記録から過去の問題にも再挑戦でき、日付ごとに最短タイムだけが残ります。</p>`
+    `<h2>使い方</h2><p>先手の王手、玉方の応手、詰めの一手を入力します。盤の上に後手（玉方）、下に先手の持ち駒と枚数を表示します。</p><p>同じ場所へ指すときは筋で「同」を選べます。最後の欄は「打」「成」などの指定です。盤上の駒と区別が必要な場合は「打」を選びます。</p><p>不正解でも答えは出ません。ヒントは着眼点、狙いの順で、誤答後はさらに何手目まで合っていたか確認できます。</p><p>毎日、端末の午前０時に全６問から順に出題します。「問題一覧」で日付を選ぶと、未挑戦の過去の問題も解けます。初回結果は最初の正解か解答閲覧で確定します。</p><p>問題を開いてから正解するまでを計測します。誤答やヒントでも計測は続きます。検討画面に戻るかタブを隠すと一時停止します。学習記録から過去の問題にも再挑戦でき、日付ごとに最短タイムだけが残ります。</p>`
   modal.showModal()
 }
 function changeDay() {
   const day = dayKey()
   if (day === today) return false
   today = day
-  start(daily())
+  start(today)
   return true
 }
 window.addEventListener("focus", changeDay)
@@ -286,18 +310,22 @@ document.addEventListener("click", (event) => {
   const a = (event.target as Element).closest("button")?.dataset.action
   if (!a || changeDay()) return
   if (a === "history") return historyList()
-  if (a.startsWith("date")) {
-    const date = a.slice(4)
-    if (cache.has(date)) return start(dailyIndex(date, puzzles.length), date)
-    return
+  if (a === "older" || a === "newer") {
+    const [year, m] = month.split("-").map(Number)
+    return archive(
+      new Date(Date.UTC(year, m + (a === "older" ? -2 : 0), 1)).toISOString(),
+    )
   }
-  if (a === "today") return playDate === today ? modal.close() : start(daily())
-  if (a.startsWith("go"))
-    return Number(a.slice(2)) === index && (!playDate || playDate === today)
-      ? modal.close()
-      : start(Number(a.slice(2)))
-  if (a === "retry") return start(index, playDate)
-  if (a === "next") return start((index + 1) % puzzles.length)
+  if (a.startsWith("date")) return start(a.slice(4))
+  if (a === "today" || a.startsWith("pick")) {
+    const date = a === "today" ? today : a.slice(4)
+    return date === playDate ? modal.close() : start(date)
+  }
+  if (a === "retry") return start(playDate)
+  if (a === "next")
+    return start(
+      new Date(Date.parse(playDate) - 86400000).toISOString().slice(0, 10),
+    )
   if (a === "submit") {
     if (!complete(answers)) {
       feedback = "３手すべての筋・段・駒を入力してください。"
@@ -331,7 +359,7 @@ document.addEventListener("click", (event) => {
   if (a.startsWith("step")) step = Number(a.slice(4))
   render()
 })
-start(index)
+start(today)
 if (window.parent === window) {
   location.replace("../?tsume=3")
 } else {
@@ -347,3 +375,11 @@ if (window.parent === window) {
     window.parent.postMessage("close-tsume", "*")
   })
 }
+window.addEventListener("message", (event) => {
+  if (
+    event.source === window.parent &&
+    event.data === "dismiss-dialog" &&
+    modal.open
+  )
+    modal.close()
+})

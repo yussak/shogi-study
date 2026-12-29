@@ -827,7 +827,6 @@ header {position:relative;z-index:5}
 #tsume-menu button {display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px;font-size:16px;border:0}
 #tsume-menu button:disabled {opacity:1;color:#69766f;cursor:default}
 #tsume-menu small {font-size:14px}
-#tsume-menu p {font-size:14px;border-top:1px solid #d4d9d2;padding:9px 8px 0;margin:6px 0;color:#596961}
 #three-moves {background:#e4efe8;color:#164e43;font-weight:700}
 #three-moves:hover {background:#cfe7d9}
 @media(max-width:620px){

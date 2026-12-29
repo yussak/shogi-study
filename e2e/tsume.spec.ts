@@ -83,7 +83,7 @@ test("ヒント利用と閲覧を日付別に保存し、解き直しで書き�
   await expect(f.locator(".result")).toContainText("ヒントあり正解")
   await page.clock.setFixedTime(new Date("2026-12-28T00:01:00+09:00"))
   await openPuzzle(page)
-  await expect(f.locator("#progress")).toContainText("第2問")
+  await expect(f.locator("#progress")).toContainText("2026年12月28日")
   await f.getByText("解答を見る").click()
   await f.getByText("もう一度").click()
   await answer(page, ["１二銀", "同銀", "３一飛成"])
@@ -151,9 +151,10 @@ test("誤答を含む最短タイムだけを日付別に保存し、過去の�
 })
 
 test("失敗例の合駒で後手の歩が減り、初形で元に戻る", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T10:00:00+09:00"))
   const f = await openPuzzle(page)
   await f.getByText("問題一覧").click()
-  await f.locator('[data-action="go3"]').click()
+  await f.locator('[data-action="pick2026-12-30"]').click()
   const pawns = f.locator("#whiteHand .stock").last()
   await expect(pawns).toHaveText("歩17")
   await f.getByText("解答を見る").click()
@@ -183,7 +184,7 @@ test("共通ヘッダーで手数を選び、練習中にも検討に戻れる",
     await expect(menu.locator("button:disabled")).toHaveCount(2)
     await expect(menu).toContainText("1手詰今後対応予定")
     await expect(menu).toContainText("5手詰今後対応予定")
-    await expect(menu).toContainText("後手番")
+    await expect(menu).not.toContainText("後手番")
     expect(
       await page
         .locator("html")
@@ -201,4 +202,45 @@ test("共通ヘッダーで手数を選び、練習中にも検討に戻れる",
   await page.locator("#scanOpen").click()
   await expect(page.locator(".practice")).toBeHidden()
   await expect(page.locator("#scanBoard span")).toHaveCount(40)
+})
+
+test("日付で未挑戦の過去問を選択し、正解済みの日と区別する", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-29T10:00:00+09:00"))
+  const f = await openPuzzle(page)
+  await expect(f.locator("#progress")).toContainText("2026年12月29日")
+  await expect(f.locator("#progress")).not.toContainText("第3問")
+  await f.locator("#list").click()
+  await expect(f.locator(".archive button")).toHaveCount(29)
+  await expect(f.locator('[data-action="newer"]')).toBeDisabled()
+  await f.getByText("前月").click()
+  await expect(f.locator(".archive button").first()).toContainText(
+    "2026年11月30日",
+  )
+  await f.getByText("翌月").click()
+  const past = f.locator('[data-action="pick2026-12-27"]')
+  await expect(past).toContainText("未挑戦")
+  await past.click()
+  await answer(page, ["４一龍", "同玉", "４二金"])
+  await openPuzzle(page)
+  await f.locator("#list").click()
+  await expect(past).toContainText("正解済")
+  await expect(f.locator(".archive button").first()).toContainText("未挑戦")
+})
+test("モーダル内のタップでは閉じず外側のタップで閉じて回答を保持する", async ({
+  page,
+}) => {
+  const f = await openPuzzle(page)
+  const field = f.locator("[name=file]").first()
+  await field.selectOption("４")
+  for (const selector of ["#list", "[data-action=history]", "#help"]) {
+    await f.locator(selector).tap()
+    await f.locator("dialog h2").tap()
+    await expect(f.locator("dialog")).toBeVisible()
+    const box = (await page.locator(".practice iframe").boundingBox())!
+    await page.touchscreen.tap(box.x + 3, box.y + 3)
+    await expect(f.locator("dialog")).not.toBeVisible()
+    await expect(field).toHaveValue("４")
+  }
 })

@@ -1,3 +1,4 @@
+import "./dismiss.ts"
 // 検討のヘッダーを共有し、棋譜と練習中の回答を切り替えても保持する。
 const trigger = document.querySelector<HTMLButtonElement>(".tsume-link")!
 const menu = document.getElementById("tsume-menu")!
@@ -46,3 +47,6 @@ window.addEventListener("message", (event) => {
   if (event.data === "dismiss-menu") toggleMenu(false)
 })
 if (new URLSearchParams(location.search).get("tsume") === "3") openPractice()
+document.addEventListener("pointerdown", () => {
+  if (practice.open) frame.contentWindow?.postMessage("dismiss-dialog", "*")
+})
