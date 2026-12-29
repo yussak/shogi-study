@@ -6,6 +6,7 @@ import {
   pieceChoices,
   prefixLength,
 } from "../../shared/answers.ts"
+import { onePuzzles } from "../../shared/tsumeOne.ts"
 import { fivePuzzles } from "../../shared/tsumeFive.ts"
 import { puzzles } from "../../shared/tsume.ts"
 
@@ -42,7 +43,7 @@ test("未入力のままでは回答できない", () => {
 })
 
 test("全問の手順を入力欄から回答できる", () => {
-  for (const puzzle of [...puzzles, ...fivePuzzles]) {
+  for (const puzzle of [...onePuzzles, ...puzzles, ...fivePuzzles]) {
     const pos = Position.newBySFEN(puzzle.sfen)!
     const answers = puzzle.line.map((usi) => {
       const move = pos.createMoveByUSI(usi)!

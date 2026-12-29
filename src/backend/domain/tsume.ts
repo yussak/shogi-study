@@ -59,7 +59,7 @@ export function winningLine(p: Position, depth: 1 | 3 | 5): string[] | null {
   return solution
 }
 
-export function solve(sfen: string, depth: 3 | 5) {
+export function solve(sfen: string, depth: 1 | 3 | 5) {
   const p = initialPosition(sfen)
   const line = winningLine(p, depth)
   if (!line?.length) throw Error("解が一意ではありません")

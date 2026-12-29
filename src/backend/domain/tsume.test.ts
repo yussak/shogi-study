@@ -1,10 +1,12 @@
 import { expect, test } from "vitest"
 import { puzzles } from "../../shared/tsume.ts"
+import { onePuzzles } from "../../shared/tsumeOne.ts"
 import { fivePuzzles } from "../../shared/tsumeFive.ts"
 import { after, initialPosition, solve, winningLine } from "./tsume.ts"
 import { legalMoves } from "./kif.ts"
 
 for (const [depth, book] of [
+  [1, onePuzzles],
   [3, puzzles],
   [5, fivePuzzles],
 ] as const) {
@@ -14,9 +16,9 @@ for (const [depth, book] of [
       const p = initialPosition(puzzle.sfen)
       const first = after(p, puzzle.miss[0])
       expect(first.checked).toBe(true)
-      expect(
-        winningLine(after(first, puzzle.miss[1]), depth === 5 ? 3 : 1),
-      ).toBeNull()
+      const escaped = after(first, puzzle.miss[1])
+      if (depth > 1)
+        expect(winningLine(escaped, depth === 5 ? 3 : 1)).toBeNull()
     })
   }
 }
@@ -50,9 +52,10 @@ test("玉の逃げと合駒を列挙する", () => {
 })
 
 test("問題集の初形と正解手順が重複しない", () => {
+  expect(onePuzzles).toHaveLength(30)
   expect(fivePuzzles).toHaveLength(30)
   expect(puzzles).toHaveLength(30)
-  const all = [...puzzles, ...fivePuzzles]
+  const all = [...onePuzzles, ...puzzles, ...fivePuzzles]
   expect(new Set(all.map((p) => p.sfen.split(" ")[0])).size).toBe(all.length)
   expect(new Set(all.map((p) => p.line.join(" "))).size).toBe(all.length)
 })
