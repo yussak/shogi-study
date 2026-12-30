@@ -66,6 +66,26 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
     window.scrollTo(0, 0)
   }
 
+  const confirmation = document.createElement("dialog")
+  confirmation.id = "confirmAbort"
+  confirmation.setAttribute("aria-labelledby", "abortTitle")
+  confirmation.innerHTML = `
+    <h2 id="abortTitle">挑戦を中止しますか？</h2>
+    <p>中止すると今回の記録は残りません。</p>
+    <form method="dialog" class="actions">
+      <button value="continue" class="primary" autofocus>続ける</button>
+      <button value="abort">中止する</button>
+    </form>`
+  document.body.append(confirmation)
+  confirmation.onclose = () => {
+    if (confirmation.returnValue === "abort") {
+      stop()
+      menu()
+    } else {
+      timer.resume()
+    }
+  }
+
   function start(mode: Mode) {
     run = { mode, date: Date.now(), attempts: [] }
     pool = []
@@ -74,8 +94,10 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
     game.classList.add("playing")
     el("list").textContent = "中止"
     el("list").onclick = () => {
-      stop()
-      menu()
+      if (!tick()) return
+      timer.stop()
+      confirmation.returnValue = ""
+      confirmation.showModal()
     }
     el("title").textContent = label(mode)
     el("timing").innerHTML =

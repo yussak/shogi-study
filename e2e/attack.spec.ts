@@ -78,7 +78,7 @@ test("全手数ミックスで全90問を重複なく詰ませられる", async 
   await expect(f.locator("#problemNumber")).toHaveText("90問正解")
 })
 
-test("中止すると確認なしでコース選択に戻り、記録は残らない", async ({
+test("中止確認中は計測を止め、続行なら再開し、中止確定なら記録を破棄する", async ({
   page,
 }) => {
   const f = page.frameLocator('iframe[data-depth="attack"]')
@@ -87,6 +87,17 @@ test("中止すると確認なしでコース選択に戻り、記録は残ら�
   await f.locator('[data-square="5b"]').click()
   await expect(f.locator("#problemNumber")).toHaveText("1問正解")
   await f.getByRole("button", { name: "中止" }).click()
+  const clock = f.locator("#remaining")
+  const before = await clock.innerText()
+  await expect(f.locator("#confirmAbort")).toBeVisible()
+  await page.clock.fastForward(181000)
+  await f.getByRole("button", { name: "続ける" }).click()
+  await expect(clock).toHaveText(before)
+  await expect(f.locator("#problemNumber")).toHaveText("1問正解")
+  await page.clock.fastForward(5000)
+  await expect(clock).not.toHaveText(before)
+  await f.getByRole("button", { name: "中止", exact: true }).click()
+  await f.getByRole("button", { name: "中止する" }).click()
   await expect(f.locator(".course").first()).toBeVisible()
   await page.clock.fastForward(181000)
   await page.reload()

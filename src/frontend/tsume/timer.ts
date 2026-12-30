@@ -31,6 +31,10 @@ export function createTimer(onTick: (ms: number) => void, interval = 1000) {
       running = true
       sync()
     },
+    resume() {
+      running = true
+      sync()
+    },
     stop() {
       running = false
       sync()
