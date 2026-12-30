@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test"
+import { test, expect, type Page } from "./test.ts"
 import { outlook } from "../src/frontend/services/feedback.ts"
 
 const currentMove = (page: Page) =>

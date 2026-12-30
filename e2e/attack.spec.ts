@@ -1,7 +1,7 @@
 import { onePuzzles } from "../src/shared/tsumeOne.ts"
 import { puzzles } from "../src/shared/tsume.ts"
 import { fivePuzzles } from "../src/shared/tsumeFive.ts"
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./test.ts"
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

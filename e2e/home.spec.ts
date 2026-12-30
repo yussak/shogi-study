@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test"
+import { test, expect } from "./test.ts"
 
 test("ホームの2つの入口が一画面に収まり、検討まで解析を開始しない", async ({
   page,

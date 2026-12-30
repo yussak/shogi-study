@@ -10,8 +10,9 @@ for (const [depth, book] of [
   [3, puzzles],
   [5, fivePuzzles],
 ] as const) {
+  const options = depth === 5 ? { tags: ["tsume-five"] } : {}
   for (const [i, puzzle] of book.entries()) {
-    test(`${depth}手詰め 第${i + 1}問の正解と失敗例`, () => {
+    test(`${depth}手詰め 第${i + 1}問の正解と失敗例`, options, () => {
       expect(solve(puzzle.sfen, depth)).toEqual(puzzle.line)
       const p = initialPosition(puzzle.sfen)
       const first = after(p, puzzle.miss[0])
