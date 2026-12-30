@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./test.ts"
 test("編集をキャンセルした後も、平手のまま検討を開始できる", async ({ page }) => {
   await page.goto("/")
   await expect(page.locator("#modes")).toHaveCount(0)

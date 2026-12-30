@@ -257,6 +257,28 @@ E2Eテストはポート3123でサーバーを自動起動します。既存の 
 
 固定局面（▲７六歩 △３四歩）の解析結果は `npm run --silent analyze` でJSON出力できます。[出力例](example.json)
 
+### テストカバレッジ
+
+Node.js 26 で `npm ci` と上記の Chromium の準備を済ませ、次の順に実行します。どちらも `dist/` を作り直すため、同時には実行しません。
+
+```sh
+npm run coverage:vitest
+npm run coverage:e2e
+npm run coverage:scenarios
+```
+
+| 計測 | 対象と読み方 | 出力先 |
+| --- | --- | --- |
+| Vitest | 単体テストと Hono・実エンジンの結合テストをまとめて V8 で計測。未読込を含む `src/**/*.ts` からテスト、型宣言ファイル、詰め将棋の問題データ3ファイルを除外 | `coverage/vitest/index.html` と同じ階層の `coverage-summary.json` |
+| Playwright | Chromium でページ遷移をまたいで V8 の実行記録を収集。Monocart で読み込んだ JS のソースマップをたどり、`src/frontend/` の TypeScript に絞って集計。API サーバーや未読込のバンドルは対象外 | `coverage/e2e/code/index.html` と同じ階層の `coverage-report.json` |
+| シナリオ | 直近の E2E 計測で選択した件数、実行件数、最終試行の合格件数、再試行で結果が変わった件数をファイル別に表示 | `coverage/e2e/scenarios.json` を読み取って端末に表示 |
+
+行・分岐・関数・文の割合はテスト層ごとに比較します。Vitest と Playwright は対象範囲や行の数え方が違うため合算しません。初期の下限は設けず、変更した処理の未実行分岐を HTML で確認します。特に本譜と検討手順の切り替え、解析失敗時の再試行、保存と復元、詰み判定を優先します。
+
+E2E では検討（study）、候補比較（compare）、局面編集（editor）、再開・保存（home）、詰め将棋（tsume）、タイムアタック（attack）の各ファイルで未実行と失敗を確認します。全件合格でも仕様の網羅は保証されません。機能追加時は対応するシナリオを追加し、ブラウザ計測用の `test` を `./test.ts` から読み込んでください。絞り込み実行時は選択分だけが集計されます。
+
+計測時のみ Vitest の既定タイムアウトを30秒に延長します。E2E 計測用の `dist/` には非圧縮の JS とインラインソースマップが含まれます。配布前に `npm run build` で通常版に戻してください。`npm start` でも通常版を再ビルドします。
+
 ## ライセンス・謝辞
 
 - 棋譜と局面の処理に [tsshogi](https://www.npmjs.com/package/tsshogi)（MIT）を使用しています。

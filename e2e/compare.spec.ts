@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./test.ts"
 
 const kif = `後手の持駒：銀
   ９ ８ ７ ６ ５ ４ ３ ２ １
