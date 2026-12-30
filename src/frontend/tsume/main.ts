@@ -76,7 +76,6 @@ function statusOf(r?: RecordState) {
   return r.result
 }
 let finishedMs: number | undefined
-let improved = false
 const timer = createTimer((ms) => {
   const clock = document.getElementById("clock")
   if (clock) clock.textContent = duration(ms)
@@ -111,7 +110,6 @@ function update(result?: RecordState["result"], attempt = false) {
     finishedMs !== undefined &&
     (state.bestMs === undefined || finishedMs < state.bestMs)
   ) {
-    improved = state.bestMs !== undefined
     state.bestMs = finishedMs
     state.bestWithHint = !!(first ? state.hints : hints)
   } else if (!first) return
@@ -199,7 +197,7 @@ function render() {
   const reveal = button("show", "解答を見る")
   if (correct) {
     el("content").innerHTML = `<h2 id="feedback" class="good">${feedback}</h2>
-    ${improved ? "<strong>自己ベスト更新！</strong>" : ""}${status}${notice}
+    ${status}${notice}
     <div class="actions">${button("retry", "再挑戦")}${reveal}${nextButton}</div>`
     return
   }
@@ -291,7 +289,6 @@ function start(problemKey: string) {
   started = true
   playKey = problemKey
   finishedMs = undefined
-  improved = false
   timer.start()
   index = bookKeys.indexOf(problemKey)
   reportProblem()
@@ -336,7 +333,7 @@ function help() {
   el("modal").innerHTML = `<h2>使い方</h2>
     ${depth === 1 ? "<p>玉を詰ます１手の筋・段・駒を選びます。成れる駒を動かすときは、補足で「成」か「不成」を選びます。ヒントは２つあります。</p>" : `<p>直前の手と同じマスに指すときは、筋で「同」を選べます。盤上の同じ種類の駒もそのマスに動けるときは、持ち駒を打つ手に「打」を付けます。</p>
     <p>誤答後の３つ目のヒントで、何手目まで合っていたか確認できます。</p>`}
-    <p>初回結果は、最初に正解するか「解答を見る」を開いた時点で確定します。再挑戦で更新できるのは最短タイムです。</p>
+    <p>初回結果は、最初に正解するか「解答を見る」を開いた時点で確定します。</p>
     <p>ヒントを見ても計測は続きます。一覧や検討に戻るか、別のタブに切り替えると一時停止します。</p>`
   modal.showModal()
   modal.scrollTop = 0

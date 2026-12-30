@@ -149,6 +149,7 @@ test("誤答を含む最短タイムだけを問題別に保存し、別の問�
   await f.locator("[data-action=resume]").click()
   await answer(page, line)
   await expect(f.locator("#best")).toHaveText("00:10（ヒントあり）")
+  await expect(f.locator("#content")).not.toContainText("自己ベスト")
   await expect(f.locator(".result")).toContainText("自力正解")
   await f.locator("[data-action=retry]").click()
   await time(100130)
