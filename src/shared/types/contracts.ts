@@ -58,6 +58,7 @@ export type Facts = {
 }
 export type Evaluation = { score?: Score; terminal?: string }
 export type AnalysisResult = {
+  reviewReason?: string
   candidates: Candidate[]
   trends: string[]
   terminal?: string
