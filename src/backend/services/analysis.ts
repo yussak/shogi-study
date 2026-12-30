@@ -32,7 +32,10 @@ export function reviewLine(study: Study, pv: string[]) {
   return explainMove(previous, move, ...pv).reason
 }
 
-export async function analyzePosition(study: Study, scoreOnly: boolean) {
+export async function analyzePosition(
+  study: Study,
+  scoreOnly: boolean,
+): Promise<Evaluation | AnalysisResult | undefined> {
   const { game, ply, branch } = study
   const data = branch.engineStart
     ? await runAnalysis(
@@ -51,14 +54,14 @@ export async function analyzePosition(study: Study, scoreOnly: boolean) {
         scoreOnly,
       )
   if (!data) return undefined
-  if (scoreOnly)
-    return {
-      score: data.candidates[0]?.score,
-      terminal: "terminal" in data ? data.terminal : undefined,
-    } satisfies Evaluation
+  if ("terminal" in data)
+    return scoreOnly ? { terminal: data.terminal } : { ...data, trends: [] }
+
+  const first = data.candidates[0]
+  if (scoreOnly) return { score: first.score }
   return {
     ...data,
-    reviewReason: reviewLine(study, data.candidates[0]?.pv ?? []),
+    reviewReason: reviewLine(study, first.pv),
     trends: trends(branch.position, data.candidates),
-  } satisfies AnalysisResult
+  }
 }

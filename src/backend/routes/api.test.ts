@@ -63,3 +63,22 @@ test("解析中の棋譜リクエストは新たに探索せず429を返す", as
     await active
   }
 })
+
+test.each(["mate", "noMoves"])("終局 %s では評価値を返さない", async (terminal) => {
+  analyze.mockResolvedValue({ terminal, candidates: [] })
+  for (const scoreOnly of [true, false]) {
+    const response = await post(JSON.stringify({ ...position, scoreOnly }))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual(
+      scoreOnly ? { terminal } : { terminal, candidates: [], trends: [] },
+    )
+  }
+})
+
+test("詰みの予測は終局ではなく評価値として返す", async () => {
+  const score = { type: "mate", value: 3 }
+  analyze.mockResolvedValueOnce({ candidates: [{ score }] })
+  const response = await post(JSON.stringify({ ...position, scoreOnly: true }))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ score })
+})

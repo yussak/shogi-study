@@ -23,6 +23,7 @@ import type { Analysis, Balance, Review, Evidence } from "./state/state.ts"
 import { openComparison } from "./components/comparison.ts"
 import { setupEditor } from "./components/editor.ts"
 import {
+  terminalText,
   moveLabel,
   reasonFor,
   assess,
@@ -247,7 +248,6 @@ async function investigate(
       const reason = blockedThreat(current, plan.move, facts.threat.move)
       if (reason) candidate.reason = reason
     }
-    plan.terminal = after.terminal
   }
   return facts
 }
@@ -642,8 +642,7 @@ async function showCandidates(
     const lineOnly = isMatedScore(data.candidates[0]?.score)
     if (!lineOnly) void reviewMove(n, moves, position, data, token)
     if (data.terminal) {
-      $("list").textContent =
-        data.terminal === "mate" ? "詰みです。" : "合法手がありません。"
+      $("list").textContent = terminalText[data.terminal].message
       return
     }
     renderCandidates({

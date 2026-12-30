@@ -1,3 +1,4 @@
+import type { Terminal } from "../../../shared/types/contracts.ts"
 import { Position } from "tsshogi"
 import { legalMoves } from "../../domain/kif.ts"
 import { spawn } from "node:child_process"
@@ -22,7 +23,7 @@ export async function analyze(
       sfen: current,
       candidates: [],
       terminal: position.checked ? "mate" : "noMoves",
-    }
+    } satisfies { sfen: string; candidates: []; terminal: Terminal }
   const child = spawn(process.execPath, [script], {
     stdio: ["pipe", "pipe", "inherit"],
   })
