@@ -33,6 +33,9 @@ jobs:
       - name: Type check
         if: matrix.suite == 'vitest'
         run: npm run check
+      - name: Lint
+        if: matrix.suite == 'vitest'
+        run: npm run lint
       - name: Install Chromium and Japanese fonts
         if: matrix.suite == 'e2e'
         run: |
