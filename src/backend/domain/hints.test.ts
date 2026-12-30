@@ -234,3 +234,38 @@ test("9手目に空いた地点を使う金を追う", () => {
     explainMove(start, moves[0], ...moves.slice(1, -1)).reason,
   ).not.toContain("9手目に５八の金")
 })
+
+test("歩と金が同じ形になる別の読み筋が2つある場合だけ共通の駒組みを示す", () => {
+  const start =
+    "lnsgk2nl/1r4g2/p1ppppspp/6p2/1p7/2P4P1/PPSPPPP1P/7R1/LN1GKGSNL b Bb 13"
+  const reason = (last: string) =>
+    summarize(
+      [
+        "info depth 8 multipv 1 score cp 30 pv 3i4h 5a4b 5i6h 6c6d 6i7h 7a7b 4g4f 7c7d 6g6f",
+        "info depth 8 multipv 2 score cp 20 pv " + last,
+        "info depth 8 multipv 3 score cp 10 pv 6g6f 7a7b 6i7h",
+      ],
+      "3i4h",
+      start,
+      3,
+    ).candidates[2].reason
+  expect(reason("6i7h 7a7b 4g4f 7c7d 3i4h 8a7c 4h4g 5a4b 6g6f")).toContain(
+    "６七を７八の金で支える",
+  )
+  expect(reason("4g4f 7a7b 6g6f")).toBe(unknownReason)
+  expect(reason("6i7h 7a7b")).toBe(unknownReason)
+})
+
+test("先後どちらも歩を進められる空きマスを示す", () => {
+  const start =
+    "ln1gk2nl/1r1s2g2/p1p1ppspp/3p2p2/1p5P1/2P2P3/PPSPP1P1P/7R1/LN1GKGSNL b Bb 17"
+  expect(explainMove(start, "6g6f").reason).toContain(
+    "６四の歩も利いている６五",
+  )
+  expect(explainMove("8k/9/5p3/9/9/5P3/9/9/K8 w - 1", "4c4d").reason).toContain(
+    "４六の歩も利いている４五",
+  )
+  expect(explainMove("8k/9/5p3/9/9/4P4/9/9/K8 w - 1", "4c4d").reason).toBe(
+    unknownReason,
+  )
+})

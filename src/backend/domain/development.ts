@@ -257,4 +257,79 @@ export function development(
       purpose: "味方の駒を支える",
       reason: `${label(to)}の${moved}で、${backed.map((s) => label(s) + "の" + name(after.board.at(s)!.type)).join("・")}をまとめて支えます。`,
     }
+
+  if (piece.type !== "pawn") return
+  const gap = forward[0]
+  if (gap && !after.board.at(gap) && canMove(next, to, gap)) {
+    const opposite = after
+      .listAttackers(gap)
+      .find(
+        (s) =>
+          after.board.at(s)?.color === enemy &&
+          after.board.at(s)?.type === "pawn" &&
+          canMove(after, s, gap),
+      )
+    if (opposite)
+      return {
+        purpose: "歩で争う",
+        reason: `${label(to)}に歩を突き、相手の${label(opposite)}の歩も利いている${label(gap)}を争います。`,
+      }
+  }
+  return commonShape(before, from, to, steps, alternatives)
+}
+
+// 歩を突いた手と、空いた地点を金銀で支える手が、異なる手順で同時に成立するか。
+function commonShape(
+  start: Position,
+  from: Square,
+  to: Square,
+  steps: string[],
+  alternatives: Line[],
+) {
+  if (alternatives.length < 2) return
+  const push = from.usi + to.usi
+  function formations(pv: string[]) {
+    const p = start.clone()
+    const shapes = new Set<string>()
+    for (const [i, usi] of pv.slice(0, 9).entries()) {
+      const move = p.createMoveByUSI(usi)
+      if (
+        !move ||
+        move.capturedPieceType ||
+        move.promote ||
+        !(move.from instanceof Square) ||
+        !p.doMove(move) ||
+        p.checked
+      )
+        break
+      if (
+        i % 2 ||
+        !p.board.at(to)?.equals(start.board.at(from)!) ||
+        p.board.at(from)
+      )
+        continue
+      for (const a of p.listAttackers(from)) {
+        const guard = p.board.at(a)!
+        if (
+          guard.color === start.color &&
+          ["gold", "silver"].includes(guard.type) &&
+          !start.board.at(a)?.equals(guard)
+        )
+          shapes.add(label(a) + "の" + name(guard.type))
+      }
+    }
+    return shapes
+  }
+  const own = formations([push, ...steps])
+  if (!own.size) return
+  const matches = alternatives
+    .filter(({ pv }) => pv.slice(1, 9).includes(push))
+    .map(({ pv }) => formations(pv))
+  for (const guard of own) {
+    if (matches.filter((s) => s.has(guard)).length >= 2)
+      return {
+        purpose: "共通の駒組み",
+        reason: `${label(to)}に歩を突き、空いた${label(from)}を${guard}で支える形です。他の2つの候補の読み筋でも、手順を変えてこの形になります。`,
+      }
+  }
 }
