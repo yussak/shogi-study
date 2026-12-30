@@ -42,3 +42,12 @@ test("局面移動後は古い解析を保存せず、待機中の旧局面も�
   await expect(analysis(2, [], 2)).resolves.toEqual(result)
   expect(send).toHaveBeenCalledTimes(2)
 })
+
+test("同じ局面の同時解析をまとめ、別の手番は分ける", async () => {
+  const current = () => 1
+  const { analysis } = createAnalysisService(createApi(current), createStudyCache(), current, () => "棋譜")
+  const send = vi.fn(async () => Response.json({ candidates: [], trends: [] }))
+  vi.stubGlobal("fetch", send)
+  await Promise.all([analysis(1, [], 1), analysis(1, [], 1), analysis(1, [], 1, true)])
+  expect(send).toHaveBeenCalledTimes(2)
+})
