@@ -27,6 +27,19 @@ api.post("/kif", async (c) => {
     .catch(() => null)
   if (typeof input?.kif !== "string")
     return c.json({ error: "KIF棋譜を貼り付けてください。" }, 400)
+  const outlook = input.outlookMoves !== undefined
+  const modes = [
+    input.positionOnly === true,
+    input.scoreOnly === true,
+    input.compareLines !== undefined,
+    outlook,
+  ].filter(Boolean).length
+  if (
+    modes > 1 ||
+    outlook !== (input.outlookLine !== undefined) ||
+    (modes > 0 && input.ply === undefined)
+  )
+    return c.json({ error: "解析の指定が正しくありません。" }, 400)
   const study = loadGame(
     input.kif,
     input.ply,
