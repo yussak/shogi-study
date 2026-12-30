@@ -4,22 +4,30 @@ import {
   Square,
   pieceTypeToStringForMove as name,
 } from "tsshogi"
+import { label, unknownReason } from "../../shared/moveIntent.ts"
+import { legalMoves } from "../../shared/legalMoves.ts"
+import { development } from "./development.ts"
+import { quietMove } from "./quietMove.ts"
 
-export function label(s: Square) {
-  return "０１２３４５６７８９"[s.file] + "〇一二三四五六七八九"[s.rank]
-}
+export { label }
 
 // Explain observable changes, independently of the engine's score.
 export function hint(sfen: string, usi: string) {
   return explainMove(sfen, usi).reason
 }
 
-export function explainMove(
+export function explainMove(sfen: string, usi: string, ...steps: string[]) {
+  return explainLine(sfen, [usi, ...steps])
+}
+
+export function explainLine(
   sfen: string,
-  usi: string,
-  reply?: string,
-  follow?: string,
+  pv: string[],
+  alternatives: { rank: number; pv: string[] }[] = [],
 ) {
+  const steps = pv.slice(1, 9)
+  const usi = pv[0]
+  const [reply, follow] = steps
   const prior = Position.newBySFEN(sfen)!
   const p = prior.clone()
   const m = p.createMoveByUSI(usi)!
@@ -366,10 +374,57 @@ export function explainMove(
         "を持ち駒にします。" +
         continuation,
     }
-  return {
-    purpose: "",
-    reason: continuation
-      ? "読み筋では相手の応手の後、" + captureLine
-      : "この手の狙いは特定できませんでした。",
+  const plan = reply && follow && followPiece(p, m.to, steps)
+  if (plan) return plan
+  if (continuation)
+    return { purpose: "", reason: "読み筋では相手の応手の後、" + captureLine }
+  return (
+    quietMove(prior, p, origin, m.to) ??
+    (origin instanceof Square
+      ? development(prior, p, origin, m.to, steps, alternatives)
+      : undefined) ?? { purpose: "", reason: unknownReason }
+  )
+}
+
+// 初手の駒を追跡する。途中で取られたら同じ地点の別の駒に結びつけない。
+function followPiece(after: Position, start: Square, steps: string[]) {
+  const line = after.clone()
+  let at = start
+  const piece = label(start) + "の" + name(after.board.at(start)!.type)
+  for (const [i, usi] of steps.entries()) {
+    const move = line.createMoveByUSI(usi)
+    if (!move || !line.doMove(move)) break
+    if (i % 2 === 0) {
+      if (move.to.equals(at)) break
+      continue
+    }
+    if (!(move.from instanceof Square) || !move.from.equals(at)) continue
+    at = move.to
+    const prefix = "読み筋では" + (i + 2) + "手目に、" + piece + "が"
+    if (line.checked && !legalMoves(line, 1).length)
+      return {
+        purpose: "詰み筋",
+        reason: prefix + label(at) + "に進んで詰みます。",
+      }
+    if (move.promote)
+      return {
+        purpose: "成りを狙う",
+        reason: prefix + label(at) + "で成ります。",
+      }
+    if (move.capturedPieceType)
+      return {
+        purpose: name(move.capturedPieceType) + "を取る手順",
+        reason:
+          prefix +
+          label(at) +
+          "の" +
+          name(move.capturedPieceType) +
+          "を取ります。",
+      }
+    if (line.checked)
+      return {
+        purpose: "王手を狙う",
+        reason: prefix + label(at) + "に進んで王手をかけます。",
+      }
   }
 }
