@@ -6,6 +6,11 @@ import { label } from "./hints.ts"
 const weights: Record<string, number> = {
   pawn: 1, lance: 3, knight: 4, silver: 5, gold: 6, bishop: 8, rook: 10, king: 0,
 }
+function weight(type: string) {
+  const value = weights[type]
+  if (value === undefined) throw Error("Unknown piece: " + type)
+  return value
+}
 const near = (a: Square, b: Square) =>
   Math.max(Math.abs(a.file - b.file), Math.abs(a.rank - b.rank)) <= 1
 
@@ -33,11 +38,11 @@ function shelter(p: Position, color: Color) {
 function inventory(p: Position, color: Color) {
   const held = p.hand(color).counts.filter(c => c.count)
   const hand = held.map(c => name(c.type) + (c.count > 1 ? c.count : "")).join("・") || "なし"
-  let material = held.reduce((sum, c) => sum + weights[c.type] * c.count, 0)
+  let material = held.reduce((sum, c) => sum + weight(c.type) * c.count, 0)
   const targets = new Set<string>()
   let reach = 0
   for (const s of p.board.listSquaresByColor(color)) {
-    material += weights[p.board.at(s)!.unpromoted().type]
+    material += weight(p.board.at(s)!.unpromoted().type)
     if (p.board.hasPower(s, reverseColor(color))) targets.add(label(s) + name(p.board.at(s)!.type))
   }
   for (const s of Square.all) if (p.board.hasPower(s, color)) reach++
@@ -82,7 +87,7 @@ export function outlookFacts(p: Position, ranked: string[]) {
     ?? other[0]
   return {
     checked: p.checked, black: describe(Color.BLACK), white: describe(Color.WHITE),
-    plans: [best, second].filter(Boolean),
+    plans: [best, second].filter(plan => plan !== undefined),
   }
 }
 

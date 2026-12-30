@@ -1,3 +1,4 @@
+import { requiredAt } from "../../shared/arrays.ts"
 import { expect, test } from "vitest"
 import { Position } from "tsshogi"
 import { blockedThreat, unknownReason } from "../../shared/moveIntent.ts"
@@ -215,11 +216,11 @@ test("突いた歩を取られた後の取り返しを追う", () => {
   const start =
     "l5knl/1r3gg2/2n1ppsp1/p1pps1p1p/1p5P1/P1PPSPP1P/1PS1P1N2/2GKG2R1/LN6L w Bb 38"
   const moves = "6d6e B*6d 8b8c 3g4e 3c4d 6f6e 5d6e".split(" ")
-  expect(explainMove(start, moves[0], ...moves.slice(1)).reason).toContain(
+  expect(explainMove(start, requiredAt(moves, 0), ...moves.slice(1)).reason).toContain(
     "５四の銀で取り返します",
   )
   expect(
-    explainMove(start, moves[0], ...moves.slice(1, -1)).reason,
+    explainMove(start, requiredAt(moves, 0), ...moves.slice(1, -1)).reason,
   ).not.toContain("５四の銀で取り返します")
 })
 
@@ -227,11 +228,11 @@ test("9手目に空いた地点を使う金を追う", () => {
   const start =
     "ln4knl/1r2g1g2/p3ppspp/2pps1p2/1p5P1/2P1SPP2/PPSPP3P/2GK3R1/LN3G1NL b Bb 29"
   const moves = "6g6f 1c1d 1g1f 9c9d 9g9f 3a2b 4i5h 4c4d 5h6g".split(" ")
-  expect(explainMove(start, moves[0], ...moves.slice(1)).reason).toContain(
+  expect(explainMove(start, requiredAt(moves, 0), ...moves.slice(1)).reason).toContain(
     "9手目に５八の金",
   )
   expect(
-    explainMove(start, moves[0], ...moves.slice(1, -1)).reason,
+    explainMove(start, requiredAt(moves, 0), ...moves.slice(1, -1)).reason,
   ).not.toContain("9手目に５八の金")
 })
 
@@ -248,7 +249,7 @@ test("歩と金が同じ形になる別の読み筋が2つある場合だけ共�
       "3i4h",
       start,
       3,
-    ).candidates[2].reason
+    ).candidates[2]?.reason
   expect(reason("6i7h 7a7b 4g4f 7c7d 3i4h 8a7c 4h4g 5a4b 6g6f")).toContain(
     "６七を７八の金で支える",
   )

@@ -1,3 +1,4 @@
+import type { Game } from "../../shared/types/contracts.ts"
 import { legalMoves } from "../../shared/legalMoves.ts"
 import {
   Color,
@@ -25,7 +26,7 @@ export function readGame(text: string) {
     Object.values(countNotExistingPieces(p)).some((n) => n < 0)
   )
     throw Error("Invalid position")
-  const frames = [{ sfen: p.sfen, label: "開始局面", move: "" }]
+  const frames: Game["frames"] = [{ sfen: p.sfen, label: "開始局面", move: "" }]
   let result = ""
   const nodes = record.moves.slice(1)
   if (nodes.length !== numbered.length) throw Error("Incomplete record")

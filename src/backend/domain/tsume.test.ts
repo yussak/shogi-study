@@ -1,3 +1,4 @@
+import { requiredAt } from "../../shared/arrays.ts"
 import { expect, test } from "vitest"
 import { puzzles } from "../../shared/tsume.ts"
 import { onePuzzles } from "../../shared/tsumeOne.ts"
@@ -15,16 +16,16 @@ for (const [depth, book] of [
     test(`${depth}手詰め 第${i + 1}問の正解と失敗例`, options, () => {
       expect(solve(puzzle.sfen, depth)).toEqual(puzzle.line)
       const p = initialPosition(puzzle.sfen)
-      const first = after(p, puzzle.miss[0])
+      const first = after(p, requiredAt(puzzle.miss, 0))
       expect(first.checked).toBe(true)
-      const escaped = after(first, puzzle.miss[1])
+      const escaped = after(first, requiredAt(puzzle.miss, 1))
       if (depth > 1)
         expect(winningLine(escaped, depth === 5 ? 3 : 1)).toBeNull()
     })
   }
 }
 test("3手で詰む問題を5手詰めに含めない", () => {
-  expect(() => solve(puzzles[0].sfen, 5)).toThrow()
+  expect(() => solve(requiredAt(puzzles, 0).sfen, 5)).toThrow()
 })
 
 const solveThree = (sfen: string) => solve(sfen, 3)
@@ -34,7 +35,7 @@ test("1手詰め、複数の初手、複数の最終手を除外", () => {
   )
   for (const i of [2, 4]) {
     expect(() =>
-      solveThree(puzzles[i].sfen.replace(" b ", " b G").replace("4g", "3g")),
+      solveThree(requiredAt(puzzles, i).sfen.replace(" b ", " b G").replace("4g", "3g")),
     ).toThrow("一意")
   }
 })
@@ -45,9 +46,9 @@ test("打ち歩詰めを認めない", () => {
 })
 test("玉の逃げと合駒を列挙する", () => {
   expect(
-    legalMoves(after(initialPosition(puzzles[0].sfen), "2d4b+")),
+    legalMoves(after(initialPosition(requiredAt(puzzles, 0).sfen), "2d4b+")),
   ).toContain("3a2a")
-  expect(legalMoves(after(initialPosition(puzzles[3].sfen), "3c1c"))).toContain(
+  expect(legalMoves(after(initialPosition(requiredAt(puzzles, 3).sfen), "3c1c"))).toContain(
     "P*1b",
   )
 })

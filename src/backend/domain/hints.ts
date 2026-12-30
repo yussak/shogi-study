@@ -1,3 +1,4 @@
+import { type NonEmpty } from "../../shared/arrays.ts"
 import {
   unpromotedPieceType,
   Position,
@@ -29,7 +30,7 @@ export function explainMove(sfen: string, usi: string, ...steps: string[]) {
 
 export function explainLine(
   sfen: string,
-  pv: string[],
+  pv: NonEmpty<string>,
   alternatives: { rank: number; pv: string[] }[] = [],
 ) {
   const steps = pv.slice(1, 9)
@@ -340,7 +341,7 @@ export function explainLine(
       reason:
         "相手が狙う" + describe(protectedPiece) + "に新しく守りが付きます。",
     }
-  if (valuable.length)
+  if (valuable[0])
     return {
       purpose: name(p.board.at(valuable[0])!.type) + "を狙う",
       reason:

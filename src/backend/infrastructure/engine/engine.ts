@@ -57,7 +57,9 @@ export async function analyze(
       } else if (line.startsWith("info depth ")) {
         lines.push(line)
       } else if (line.startsWith("bestmove ")) {
-        return summarize(lines, line.split(" ")[1], current, limit)
+        const bestmove = line.split(" ")[1]
+        if (!bestmove) throw new Error("Missing bestmove")
+        return summarize(lines, bestmove, current, limit)
       }
     }
     throw (

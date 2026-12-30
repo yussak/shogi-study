@@ -42,7 +42,7 @@ export function loadGame(
 }
 
 export function lastMove({ game, ply, branch }: Study) {
-  const move = branch.history.at(-1) || game.frames[ply].move
+  const move = branch.history.at(-1) || game.frames[ply]?.move
   const previous = branch.history.length
     ? branch.previous
     : game.frames[ply - 1]?.sfen

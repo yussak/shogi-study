@@ -207,7 +207,7 @@ export function trends(p: Position, candidates: Candidate[]) {
         "です。",
     )
   const [a, b] = candidates.map((c) => c.score)
-  if (a.type === "cp" && b.type === "cp")
+  if (a?.type === "cp" && b?.type === "cp")
     notes.push(
       "第1候補と第2候補の評価差は" +
         Math.abs(Number(a.value) - Number(b.value)) +

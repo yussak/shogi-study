@@ -10,7 +10,7 @@ import { legalMoves } from "./legalMoves.ts"
 export const unknownReason = "この手の狙いは特定できませんでした。"
 
 export function label(s: Square) {
-  return "０１２３４５６７８９"[s.file] + "〇一二三四五六七八九"[s.rank]
+  return "０１２３４５６７８９".charAt(s.file) + "〇一二三四五六七八九".charAt(s.rank)
 }
 
 // 「形勢の理由を見る」で取得済みの手番反転時の第1候補を着手前後で比較する。
