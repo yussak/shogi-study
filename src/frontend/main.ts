@@ -655,7 +655,7 @@ function playerSide(raw: string) {
     ...raw
       .replace(/^\uFEFF/, "")
       .matchAll(
-        /^[ \t　]*(先手|後手)[ \t　]*[：:][ \t　]*プレイヤー[ \t　]*$/gm,
+        /^[ \t　]*(先手|後手)[ \t　]*[：:][ \t　]*プレイヤー(?:[ \t　]*(?:\(R\d+\)|（R\d+）))?[ \t　]*$/gm,
       ),
   ]
   return players.length === 1 && players[0][1] === "後手" ? "w" : "b"
