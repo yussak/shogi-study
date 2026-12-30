@@ -278,6 +278,34 @@ test("初回読み込みから解析完了まで盤面と手数操作の位置�
   after.forEach((top, i) => expect(Math.abs(top - before[i])).toBeLessThan(1))
 })
 
+for (const name of ["プレイヤー(R939)", "プレイヤー（R939）"]) {
+  test(`ぴよ将棋の後手：${name}を自分として中断局面を開く`, async ({ page }) => {
+    await page.goto("/")
+    await page.click("#study")
+    await page.click("#open")
+    await page.fill("#input", `手合割：平手
+先手：Lv11 ひよ音 7級
+後手：${name}
+手数----指手---------消費時間--
+   1 ５六歩(57)   ( 0:01/00:00:01)
+*#定跡手
+   2 中断         ( 0:02/00:00:02)
+まで1手で中断`)
+    await page.click("#load")
+    await expect(page.locator("#ply")).toHaveValue("1")
+    await expect(page.locator("#mySide")).toHaveValue("w")
+    await expect(page.locator("#near b")).toHaveText("△後手")
+    await expect(page.locator("#turn")).toHaveText("自分の番")
+    await expect(page.locator("#aiReply")).toBeHidden()
+    await page.reload()
+    await expect(page.locator("#mySide")).toHaveValue("w")
+    await page.selectOption("#mySide", "b")
+    await page.reload()
+    await expect(page.locator("#near b")).toHaveText("▲先手")
+    await expect(page.locator("#turn")).toHaveText("相手の番")
+  })
+}
+
 test("後手プレイヤーを自動判別し、相手番から読み込んでも自動で進めない", async ({ page }) => {
   await page.goto("/")
   await page.click("#study")
