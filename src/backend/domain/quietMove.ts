@@ -62,6 +62,29 @@ export function quietMove(
         }
     }
   }
+  if (
+    piece.type === "pawn" &&
+    from instanceof Square &&
+    !before.checked &&
+    !after.checked
+  ) {
+    const bishops = before
+      .listAttackers(to)
+      .filter((s) => before.board.at(s)?.type === "bishop")
+    const ours = bishops.find((s) => before.board.at(s)?.color === side)
+    const theirs = bishops.find((s) => before.board.at(s)?.color === enemy)
+    if (
+      ours &&
+      theirs &&
+      before.listAttackers(ours).some((s) => s.equals(theirs)) &&
+      !after.listAttackers(ours).some((s) => s.equals(theirs))
+    ) {
+      return {
+        purpose: "角道を閉じる",
+        reason: `${label(to)}に歩を突いて、${label(ours)}の角と${label(theirs)}の角の間を遮り、角交換を避けます。`,
+      }
+    }
+  }
   if (king) {
     const guards = (pos: Position, k: Square) =>
       pos.board
@@ -83,6 +106,25 @@ export function quietMove(
           purpose: "金銀の利きに入る",
           reason: `${label(newGuard)}の${name(after.board.at(newGuard)!.type)}が利く${label(king)}に玉を移します。`,
         }
+      // 同じ金銀のそばでも、玉がその真後ろに回ると囲いの形が変わる。
+      const front = now.find(
+        (s) =>
+          s.file === king.file &&
+          s.rank === king.rank + (side === "black" ? -1 : 1),
+      )
+      if (
+        front &&
+        !before.checked &&
+        !after.checked &&
+        Math.abs(king.file - 5) > Math.abs(oldKing.file - 5) &&
+        (side === "black" ? king.rank >= 8 : king.rank <= 2) &&
+        support.some((s) => now.some((g) => g.equals(s)))
+      ) {
+        return {
+          purpose: "玉を囲う",
+          reason: `${label(front)}の${name(after.board.at(front)!.type)}の後ろに玉を移し、${label(king)}で囲いを整えます。`,
+        }
+      }
     } else if (oldKing && now.length > guards(before, oldKing).length) {
       return {
         purpose: "玉に金銀を寄せる",

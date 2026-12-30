@@ -25,7 +25,9 @@ export function explainLine(
   pv: string[],
   alternatives: { rank: number; pv: string[] }[] = [],
 ) {
-  const [usi, reply, follow, ...tail] = pv.slice(0, 5)
+  const steps = pv.slice(1, 9)
+  const usi = pv[0]
+  const [reply, follow] = steps
   const prior = Position.newBySFEN(sfen)!
   const p = prior.clone()
   const m = p.createMoveByUSI(usi)!
@@ -372,14 +374,14 @@ export function explainLine(
         "を持ち駒にします。" +
         continuation,
     }
-  const plan = reply && follow && followPiece(p, m.to, [reply, follow, ...tail])
+  const plan = reply && follow && followPiece(p, m.to, steps)
   if (plan) return plan
   if (continuation)
     return { purpose: "", reason: "読み筋では相手の応手の後、" + captureLine }
   return (
     quietMove(prior, p, origin, m.to) ??
     (origin instanceof Square
-      ? development(prior, p, origin, m.to, pv.slice(1, 5), alternatives)
+      ? development(prior, p, origin, m.to, steps, alternatives)
       : undefined) ?? { purpose: "", reason: unknownReason }
   )
 }
@@ -389,7 +391,7 @@ function followPiece(after: Position, start: Square, steps: string[]) {
   const line = after.clone()
   let at = start
   const piece = label(start) + "の" + name(after.board.at(start)!.type)
-  for (const [i, usi] of steps.slice(0, 4).entries()) {
+  for (const [i, usi] of steps.entries()) {
     const move = line.createMoveByUSI(usi)
     if (!move || !line.doMove(move)) break
     if (i % 2 === 0) {

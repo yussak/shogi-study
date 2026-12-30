@@ -66,7 +66,27 @@ export function development(
     const m = line.createMoveByUSI(usi)
     if (!m || !line.doMove(m)) break
     if (i % 2 === 0) {
-      if (tracked?.equals(m.to)) tracked = undefined
+      if (tracked?.equals(m.to)) {
+        // 突いた歩が相手の歩に取られ、直後に同じ地点で取り返す手順。
+        if (
+          piece.type === "pawn" &&
+          m.pieceType === "pawn" &&
+          i + 1 < steps.length
+        ) {
+          const take = line.createMoveByUSI(steps[i + 1])
+          if (
+            take &&
+            take.to.equals(to) &&
+            take.from instanceof Square &&
+            line.isValidMove(take)
+          )
+            return {
+              purpose: "歩をぶつける",
+              reason: `${label(to)}で歩をぶつけます。読み筋では${i + 2}手目に相手の歩に取られ、${label(take.from)}の${name(take.pieceType)}で取り返します。`,
+            }
+        }
+        tracked = undefined
+      }
       continue
     }
     if (!(m.from instanceof Square)) continue
@@ -166,7 +186,7 @@ export function development(
       1,
       guard,
       (p) => defenders(p, guard) >= count,
-      "に利く玉以外の味方の駒はこれより少なくなります",
+      "に利く味方の駒は玉を除くと、この手より少なくなります",
     )
     return {
       purpose: "玉周辺の守り",
@@ -179,6 +199,41 @@ export function development(
   const forward = Square.all.filter(
     (s) => advance(to, s) && reaches(after, to, s) && !reaches(before, from, s),
   )
+  // 相手も利かせている地点に、味方の駒と合わせて利きを増やす。
+  for (const s of forward) {
+    if (
+      after.board.at(s) ||
+      !after.board.hasPower(s, enemy) ||
+      defenders(after, s) <= defenders(before, s) ||
+      !canMove(next, to, s)
+    )
+      continue
+    const partner = after
+      .listAttackers(s)
+      .find(
+        (a) =>
+          !a.equals(to) &&
+          after.board.at(a)?.color === side &&
+          after.board.at(a)?.type !== "king" &&
+          reaches(before, a, s) &&
+          canMove(next, a, s),
+      )
+    if (!partner) continue
+    const diff = compare(
+      before,
+      alternatives,
+      1,
+      s,
+      (p) => defenders(p, s) >= defenders(after, s),
+      "に利く味方の駒は玉を除くと、この手より少なくなります",
+    )
+    return {
+      purpose: "利きを重ねる",
+      reason:
+        `相手も利かせている${label(s)}に、${label(partner)}の${name(after.board.at(partner)!.type)}と${label(to)}の${moved}の利きを重ねます。` +
+        diff,
+    }
+  }
   const paths = forward.filter(
     (s) =>
       !after.board.at(s) &&

@@ -190,3 +190,47 @@ test("玉の隣にある歩の守りが増える手を説明する", () => {
     explainMove("8k/9/9/9/9/9/9/4P1S2/4K4 b - 1", "3h4g").reason,
   ).toContain("５八を支えます")
 })
+
+test("金の後ろに玉を囲う", () => {
+  const start =
+    "ln4knl/1r3gg2/p3ppspp/2pps1p2/1p5P1/2PPSPP2/PPS1P3P/2GK3R1/LN3G1NL b Bb 31"
+  expect(explainMove(start, "6h7i").reason).toContain("７八の金の後ろ")
+})
+
+test("向かい合った角の間に歩を突く", () => {
+  const start =
+    "lnsgkgsnl/1r5b1/p1pppp1pp/6p2/1p7/2P4P1/PPBPPPP1P/1S5R1/LN1GKGSNL w - 8"
+  expect(explainMove(start, "4c4d").reason).toContain("角交換を避けます")
+})
+
+test("桂を跳ねて相手も狙う地点に利きを足す", () => {
+  const start =
+    "ln4knl/1r2g1g2/p3ppspp/2pps1p2/1p5P1/2PPSPP2/PPS1P3P/2GK3R1/LN3G1NL w Bb 30"
+  expect(explainMove(start, "8a7c").reason).toContain(
+    "６五に、６四の歩と７三の桂",
+  )
+})
+
+test("突いた歩を取られた後の取り返しを追う", () => {
+  const start =
+    "l5knl/1r3gg2/2n1ppsp1/p1pps1p1p/1p5P1/P1PPSPP1P/1PS1P1N2/2GKG2R1/LN6L w Bb 38"
+  const moves = "6d6e B*6d 8b8c 3g4e 3c4d 6f6e 5d6e".split(" ")
+  expect(explainMove(start, moves[0], ...moves.slice(1)).reason).toContain(
+    "５四の銀で取り返します",
+  )
+  expect(
+    explainMove(start, moves[0], ...moves.slice(1, -1)).reason,
+  ).not.toContain("５四の銀で取り返します")
+})
+
+test("9手目に空いた地点を使う金を追う", () => {
+  const start =
+    "ln4knl/1r2g1g2/p3ppspp/2pps1p2/1p5P1/2P1SPP2/PPSPP3P/2GK3R1/LN3G1NL b Bb 29"
+  const moves = "6g6f 1c1d 1g1f 9c9d 9g9f 3a2b 4i5h 4c4d 5h6g".split(" ")
+  expect(explainMove(start, moves[0], ...moves.slice(1)).reason).toContain(
+    "9手目に５八の金",
+  )
+  expect(
+    explainMove(start, moves[0], ...moves.slice(1, -1)).reason,
+  ).not.toContain("9手目に５八の金")
+})
