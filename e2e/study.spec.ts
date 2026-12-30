@@ -852,3 +852,37 @@ for (const action of ["reply", "undo", "matta"] as const) {
     )
   })
 }
+
+for (const terminal of ["mate", "noMoves"] as const) {
+  test(`終局の形勢と候補を表示し、通常局面で勝率に戻る（${terminal}）`, async ({ page }) => {
+    await page.route("**/api/kif", async (route) => {
+      const input = route.request().postDataJSON()
+      if (input.ply === undefined || input.positionOnly) return route.continue()
+      if (input.ply === 3) {
+        const json = input.scoreOnly ? { terminal } : { terminal, candidates: [], trends: [] }
+        return route.fulfill({ json })
+      }
+      return route.fulfill({ json: { score: { type: "cp", value: 0 } } })
+    })
+    await page.goto("/?example=opening")
+    const balance = page.locator("#balance")
+    const bar = balance.locator(".bar")
+    if (terminal === "mate") {
+      await expect(balance).toHaveAttribute("aria-label", /詰まされました/)
+      await expect(page.locator("#outlook")).toHaveText("0%")
+      await expect(bar).toBeVisible()
+    } else {
+      await expect(page.locator("#outlook")).toHaveText("合法手なし")
+      await expect(bar).toBeHidden()
+    }
+    await expect(balance).not.toHaveClass(/pending/)
+    await page.click("#analyze")
+    await expect(page.locator("#list")).toHaveText(
+      terminal === "mate" ? "詰みです。" : "合法手がありません。",
+    )
+    await page.click("#prev")
+    await expect(page.locator("#outlook")).toHaveText("50%")
+    await expect(bar).toBeVisible()
+    await expect(balance).toHaveAttribute("aria-label", /互角/)
+  })
+}

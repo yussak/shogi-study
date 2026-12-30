@@ -1,3 +1,4 @@
+import type { AnalysisResult, Candidate, Evaluation } from "../../shared/types/contracts.ts"
 import { afterEach, expect, test, vi } from "vitest"
 import { createApi } from "./api.ts"
 
@@ -73,4 +74,20 @@ async function checkOptions(api: ReturnType<typeof createApi>) {
   await api("kif", 0, 1, { variation: [], positionOnly: true, scoreOnly: true })
   // @ts-expect-error 候補手には読み筋も必要
   await api("kif", 0, 1, { variation: [], outlookMoves: ["7g7f"] })
+}
+
+// npm run check で解析結果の矛盾を検出する。
+function checkResults(candidate: Candidate) {
+  const score = candidate.score
+  // @ts-expect-error 通常局面には評価値が必要
+  const missing: Evaluation = {}
+  // @ts-expect-error 終局には評価値を付けられない
+  const both: Evaluation = { terminal: "mate", score }
+  // @ts-expect-error 通常局面の詳細解析には候補手が必要
+  const empty: AnalysisResult = { candidates: [], trends: [] }
+  // @ts-expect-error 合法手がない局面に候補手は存在しない
+  const illegal: AnalysisResult = { terminal: "noMoves", candidates: [candidate], trends: [] }
+  const mixed = { terminal: "mate", candidates: [candidate] } as const
+  // @ts-expect-error 変数を経由しても終局の簡易評価に候補手を混ぜられない
+  const invalid: Evaluation = mixed
 }

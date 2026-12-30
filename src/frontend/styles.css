@@ -416,6 +416,7 @@ small {
 }
 #balance.failed .bar, #balance.pending .bar { background: #ddd; }
 #balance.failed #fill, #balance.pending #fill { visibility: hidden; }
+#balance.no-moves :is(#nearSide, .bar, #farRate) { display: none; }
 #balance.pending b::before { content: "—"; }
 #turn:empty {
   visibility: hidden;

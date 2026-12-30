@@ -58,13 +58,21 @@ export type Facts = {
   }[]
   events: { side: string; move: string; capture: string; check: boolean }[]
 }
-export type Evaluation = { score?: Score; terminal?: string }
+// score.type が mate なら詰みの予測、terminal が mate なら既に詰み。
+export type Terminal = "mate" | "noMoves"
+export type Evaluation = { candidates?: never } & (
+  | { terminal?: never; score: Score }
+  | { terminal: Terminal; score?: never }
+)
+
 export type AnalysisResult = {
+  score?: never
   reviewReason?: string
-  candidates: Candidate[]
   trends: string[]
-  terminal?: string
-}
+} & (
+  | { terminal?: never; candidates: NonEmpty<Candidate> }
+  | { terminal: Terminal; candidates: [] }
+)
 // 変数経由でも別の処理のオプションを混ぜられないよう、未使用の指定を禁止する。
 type NoLines = { compareLines?: never; outlookMoves?: never; outlookLine?: never }
 type NoFlags = { positionOnly?: false; scoreOnly?: false }

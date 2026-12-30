@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
-import { analysisKey, createStudyCache, type Trial } from "./state.ts"
+import { analysisKey, createStudyCache, type Analysis, type Trial } from "./state.ts"
 
-const analysis = { candidates: [], trends: ["互角"] }
+const analysis: Analysis = { terminal: "mate", candidates: [], trends: [] }
 const score = { score: { type: "cp", value: 50 } } as const
 const pawn: Trial = {
   move: "7g7f",

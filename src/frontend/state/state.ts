@@ -6,12 +6,12 @@ import type {
 } from "../../shared/types/contracts.ts"
 
 export type Evidence = Omit<Facts, "plans"> & {
-  plans: (Facts["plans"][number] & { reply?: Candidate; terminal?: string })[]
+  plans: (Facts["plans"][number] & { reply?: Candidate })[]
   threat?: Candidate
 }
-export type Analysis = AnalysisResult & { evidence?: Evidence; score?: never }
+export type Analysis = AnalysisResult & { evidence?: Evidence }
 export type Balance =
-  Analysis | (Evaluation & { candidates?: never; evidence?: never })
+  Analysis | (Evaluation & { evidence?: never })
 export type Trial = {
   move: string
   label: string

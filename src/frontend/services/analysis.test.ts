@@ -29,7 +29,7 @@ test("局面移動後は古い解析を保存せず、待機中の旧局面も�
   await Promise.resolve()
   expect(send).toHaveBeenCalledTimes(1)
   version++
-  finish(Response.json({ candidates: [], trends: [] }))
+  finish(Response.json({ terminal: "mate", candidates: [], trends: [] }))
   await Promise.all([
     expect(first).rejects.toMatchObject({ name: "AbortError" }),
     expect(queued).rejects.toMatchObject({ name: "AbortError" }),
@@ -37,7 +37,7 @@ test("局面移動後は古い解析を保存せず、待機中の旧局面も�
   expect(send).toHaveBeenCalledTimes(1)
   expect(cache.balance(analysisKey(0, []))).toBeUndefined()
 
-  const result = { candidates: [], trends: [] }
+  const result = { terminal: "mate", candidates: [], trends: [] }
   send.mockResolvedValueOnce(Response.json(result))
   await expect(analysis(2, [], 2)).resolves.toEqual(result)
   await expect(analysis(2, [], 2)).resolves.toEqual(result)
@@ -54,7 +54,7 @@ test("通信失敗後も同じ局面の評価値を取得でき、詳細解析�
     () => "棋譜",
   )
   const score = { score: { type: "cp", value: 20 } }
-  const result = { candidates: [], trends: [] }
+  const result = { terminal: "mate", candidates: [], trends: [] }
   const send = vi.fn()
     .mockRejectedValueOnce(new TypeError("通信失敗"))
     .mockResolvedValueOnce(Response.json(score))

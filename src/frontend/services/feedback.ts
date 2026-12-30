@@ -1,4 +1,10 @@
-import type { Candidate, Score } from "../../shared/types/contracts.ts"
+import type { Candidate, Score, Terminal } from "../../shared/types/contracts.ts"
+
+export const terminalText = {
+  mate: { short: "詰み", message: "詰みです。" },
+  noMoves: { short: "合法手なし", message: "合法手がありません。" },
+} satisfies Record<Terminal, { short: string; message: string }>
+
 // Scores returned by USI belong to the side to move.
 export function opposite({ type, value }: Score): Score {
   if (type === "cp") return { type, value: -value }

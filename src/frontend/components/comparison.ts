@@ -1,7 +1,7 @@
 import { requiredAt } from "../../shared/arrays.ts"
 import { $, message } from "./dom.ts"
 import type { Candidate, Comparison, AnalysisResult } from "../../shared/types/contracts.ts"
-import { displayScore, scoreText } from "../services/feedback.ts"
+import { displayScore, scoreText, terminalText } from "../services/feedback.ts"
 
 type Choice = { title: string; reply?: Pick<Candidate, "depth" | "score"> }
 type ComparisonOptions = {
@@ -69,15 +69,13 @@ function showResults(
     const value =
       score?.type === "cp"
         ? scoreText(displayScore(score, !mine))
-        : row.terminal === "mate"
-          ? "詰み"
-          : row.terminal
-            ? "合法手なし"
-            : score?.type === "mate"
-              ? String(score.value).startsWith("-")
-                ? "詰み筋あり"
-                : "応手側に詰み筋"
-              : ""
+        : row.terminal
+          ? terminalText[row.terminal].short
+          : score?.type === "mate"
+            ? String(score.value).startsWith("-")
+              ? "詰み筋あり"
+              : "応手側に詰み筋"
+            : ""
     header.append(element("b", row.title), element("b", value))
     card.append(header)
     if (row.note) card.append(element("p", row.note))
