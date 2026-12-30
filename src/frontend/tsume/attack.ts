@@ -135,9 +135,12 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
       return false
     }
     const seconds = Math.ceil(left / 1000)
-    el("remaining").textContent =
-      Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
-    el("remaining").classList.toggle("urgent", seconds <= 10)
+    const remaining = el("remaining")
+    const text = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+    if (remaining.textContent !== text) {
+      remaining.textContent = text
+      remaining.classList.toggle("urgent", seconds <= 10)
+    }
     document.querySelector("progress")!.value = left
     return true
   }

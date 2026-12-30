@@ -4,13 +4,17 @@ export function createTimer(onTick: (ms: number) => void, interval = 1000) {
   let accumulated = 0
   let since: number | null = null
   let running = false
+  let ticker: ReturnType<typeof setInterval> | undefined
   function elapsed() {
     return accumulated + (since === null ? 0 : performance.now() - since)
   }
   function sync() {
     if (running && !document.hidden && (!dialog || dialog.open)) {
       since ??= performance.now()
+      ticker ??= setInterval(() => onTick(elapsed()), interval)
     } else {
+      clearInterval(ticker)
+      ticker = undefined
       accumulated = elapsed()
       since = null
     }
@@ -21,9 +25,6 @@ export function createTimer(onTick: (ms: number) => void, interval = 1000) {
       attributeFilter: ["open"],
     })
   document.addEventListener("visibilitychange", sync)
-  setInterval(() => {
-    if (since !== null) onTick(elapsed())
-  }, interval)
   return {
     start() {
       accumulated = 0
