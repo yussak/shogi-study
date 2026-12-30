@@ -647,3 +647,19 @@ test("ランダムの手順を増減しても盤面と操作ボタンは動か�
     }
   }
 })
+
+test("回答中はホーム移動を確認し、問題一覧からは直接ホームに戻れる", async ({ page }) => {
+  await page.goto("/?tsume=3&problem=1")
+  const f = page.frameLocator('iframe[data-depth="3"]')
+  const field = f.locator("[name=file]").first()
+  await field.selectOption("４")
+  await f.locator("#home").click()
+  await f.getByText("続ける").click()
+  await expect(field).toHaveValue("４")
+  await f.locator("#home").click()
+  await f.getByText("中止する", { exact: true }).click()
+  await expect(page.locator("#home")).toBeVisible()
+  await page.goto("/?tsume=3")
+  await f.locator("[data-home]").click()
+  await expect(page.locator("#home")).toBeVisible()
+})

@@ -1,3 +1,4 @@
+import { confirmExit, home, homeButton } from "./header.ts"
 import "../dismiss.ts"
 import { diagram } from "./diagram.ts"
 import { timeAttack } from "./attack.ts"
@@ -293,12 +294,17 @@ function archive() {
     })
     .join("")
   el("catalog").innerHTML = `<div class="catalog-head">
-    <div class="heading">${button("back", "戻る")}<h1>${depth}手詰め</h1>${button("help", "使い方")}</div>
-    <div class="summary"><b>正解 ${bookKeys.filter((k) => cache.get(k)?.bestMs !== undefined).length} / ${bookKeys.length}</b>${button("random", "ランダムに解く", "primary")}</div>
+    <header class="tsume-header">${button("back", "戻る")}<h1>${depth}手詰め</h1>${homeButton}</header>
+    <div class="summary"><b>正解 ${bookKeys.filter((k) => cache.get(k)?.bestMs !== undefined).length} / ${bookKeys.length}</b>${button("help", "使い方")}${button("random", "ランダムに解く", "primary")}</div>
     <div class="columns"><span>問題番号</span><span>状態</span><span>最短タイム</span></div></div>
     <div class="archive">${rows}</div>
     <small>${temporary ? "記録はこの画面内のみです。" : "記録はこのブラウザに保存されます。"}</small>`
+  el("catalog").querySelector<HTMLButtonElement>("[data-home]")!.onclick = home
   window.scrollTo(0, 0)
+}
+el("home").onclick = () => {
+  if (correct || step >= 0) home()
+  else confirmExit(timer, home)
 }
 el("list").onclick = () => window.parent.postMessage(mixed ? "back" : "list", "*")
 function help() {

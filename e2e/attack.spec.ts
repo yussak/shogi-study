@@ -129,3 +129,30 @@ test("別タブにいる間は残り時間と解答時間を止める", async ({
     f.locator(".history").filter({ hasText: "スキップ" }),
   ).toHaveText(/　1[5-9]\.\d秒/)
 })
+
+test("ホームへの移動は確認中に計測を止め、続行と中止を選べる", async ({ page }) => {
+  const f = page.frameLocator('iframe[data-depth="attack"]')
+  await f.locator(".course").last().click()
+  await f.locator("#home").click()
+  await expect(f.locator("#abortTitle")).toContainText("ホーム")
+  await page.clock.fastForward(181000)
+  await f.getByText("続ける").click()
+  await expect(f.locator("#remaining")).toBeVisible()
+  await f.locator("#home").click()
+  await f.getByText("中止する", { exact: true }).click()
+  await expect(page.locator("#home")).toBeVisible()
+  await page.goto("/?tsume=attack")
+  await expect(f.locator(".history")).toHaveCount(0)
+  await f.locator("[data-home]").click()
+  await expect(page.locator("#home")).toBeVisible()
+})
+
+test("結果からコース選択またはホームへ戻れる", async ({ page }) => {
+  const f = page.frameLocator('iframe[data-depth="attack"]')
+  await f.locator(".course").first().click()
+  await page.clock.fastForward(181000)
+  await f.getByText("コース選択").click()
+  await f.locator(".history").first().click()
+  await f.locator("[data-home]").click()
+  await expect(page.locator("#home")).toBeVisible()
+})

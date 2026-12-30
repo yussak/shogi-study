@@ -150,6 +150,12 @@ export function setupNavigation(
   window.addEventListener("popstate", render)
   window.addEventListener("message", (event) => {
     if (!frame || event.source !== frame.contentWindow || !practice.open) return
+    if (event.data === "home") {
+      frame.remove()
+      frame = null
+      navigate("home")
+      return
+    }
     if (event.data === "ready") showProblem()
     if (event.data === "back") back("tsume")
     const depth = frame.dataset.depth

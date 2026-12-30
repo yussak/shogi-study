@@ -1,3 +1,4 @@
+import { confirmExit, home, homeButton } from "./header.ts"
 import { Color, Position, Square, formatMove } from "tsshogi"
 import { createTimer } from "./timer.ts"
 import { diagram } from "./diagram.ts"
@@ -45,7 +46,7 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
     game.hidden = true
     catalog.hidden = false
     catalog.innerHTML = `
-      <div class="heading"><button id="exit">戻る</button><h1>タイムアタック</h1><b>3分</b></div>
+      <header class="tsume-header"><button id="exit">戻る</button><h1>タイムアタック</h1>${homeButton}</header>
       <p>盤上で駒を動かして、3分間で何問詰ませられるか挑戦。玉方は自動で応じます。</p>
       ${modes
         .map(
@@ -63,27 +64,12 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
     catalog
       .querySelectorAll<HTMLButtonElement>(".history")
       .forEach((button, i) => (button.onclick = () => results(runs[i])))
+    catalog.querySelector<HTMLButtonElement>("[data-home]")!.onclick = home
     window.scrollTo(0, 0)
   }
 
-  const confirmation = document.createElement("dialog")
-  confirmation.id = "confirmAbort"
-  confirmation.setAttribute("aria-labelledby", "abortTitle")
-  confirmation.innerHTML = `
-    <h2 id="abortTitle">挑戦を中止しますか？</h2>
-    <p>中止すると今回の記録は残りません。</p>
-    <form method="dialog" class="actions">
-      <button value="continue" class="primary" autofocus>続ける</button>
-      <button value="abort">中止する</button>
-    </form>`
-  document.body.append(confirmation)
-  confirmation.onclose = () => {
-    if (confirmation.returnValue === "abort") {
-      stop()
-      menu()
-    } else {
-      timer.resume()
-    }
+  function leave(destination: () => void) {
+    if (tick()) confirmExit(timer, destination)
   }
 
   function start(mode: Mode) {
@@ -93,12 +79,11 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
     game.hidden = false
     game.classList.add("playing")
     el("list").textContent = "中止"
-    el("list").onclick = () => {
-      if (!tick()) return
-      timer.stop()
-      confirmation.returnValue = ""
-      confirmation.showModal()
-    }
+    el("list").onclick = () => leave(() => {
+      stop()
+      menu()
+    })
+    el("home").onclick = () => leave(home)
     el("title").textContent = label(mode)
     el("timing").innerHTML =
       '<progress max="180000"></progress><strong id="remaining"></strong>'
@@ -231,7 +216,8 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
         b.ms - a.ms,
     )
     catalog.innerHTML = `
-      <div class="heading"><button id="menu">一覧へ</button><h1>${label(r.mode)}・3分</h1></div>
+      <header class="tsume-header"><button id="menu">コース選択</button><h1>結果</h1>${homeButton}</header>
+      <p>${label(r.mode)}・3分</p>
       <div class="score"><strong>${score}問正解</strong>　自己ベスト ${best(r.mode)}問
       <p>正答率 ${accuracy}　正解時の平均 ${average}</p></div>
       <small>正答率はスキップと時間切れを除いて集計</small>
@@ -240,6 +226,7 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
       <h2>復習</h2><small>未正解の問題、時間がかかった正解の順に表示</small>
       ${ordered.map((a) => `<button class="history">${a.result}　${a.depth}手詰め 第${a.index + 1}問　${(a.ms / 1000).toFixed(1)}秒 ›</button>`).join("")}`
     el("menu").onclick = menu
+    catalog.querySelector<HTMLButtonElement>("[data-home]")!.onclick = home
     el("again").onclick = () => start(r.mode)
     catalog
       .querySelectorAll<HTMLButtonElement>(".history")
@@ -253,6 +240,7 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
   function review(r: Run, a: Attempt) {
     catalog.hidden = true
     game.hidden = false
+    el("home").onclick = home
     el("list").textContent = "結果へ"
     el("list").onclick = () => results(r)
     el("title").textContent = label(a.depth) + " 第" + (a.index + 1) + "問"
