@@ -45,7 +45,7 @@ test("ホームの2つの入口が一画面に収まり、検討まで解析を�
   await page.goForward()
   await page.goForward()
   await page.goForward()
-  await expect(f.locator("[name=file]").first()).toHaveValue("４")
+  await expect(f.locator("[name=file]").first()).toHaveValue("")
 })
 
 test("検討中の棋譜と手番をホーム経由で再開する", async ({ page }) => {

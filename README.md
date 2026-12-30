@@ -46,7 +46,7 @@
 
 | PC版 | スマホ版 |
 | :---: | :---: |
-| [<img src="docs/images/tsume.png" width="640" alt="PC版の手数選択。1手詰め・3手詰め・5手詰めを選べる">](docs/images/tsume.png) | [<img src="docs/images/mobile/tsume.png" width="260" alt="スマホ版の手数選択。1手詰め・3手詰め・5手詰めを選べる">](docs/images/mobile/tsume.png) |
+| [<img src="docs/images/tsume.png" width="640" alt="PC版の手数選択。1手詰め・3手詰め・5手詰め・ランダムを選べる">](docs/images/tsume.png) | [<img src="docs/images/mobile/tsume.png" width="260" alt="スマホ版の手数選択。1手詰め・3手詰め・5手詰め・ランダムを選べる">](docs/images/mobile/tsume.png) |
 
 </details>
 
