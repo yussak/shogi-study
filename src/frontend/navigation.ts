@@ -65,7 +65,7 @@ export function setupNavigation(
     $("selection-title").textContent = titles[view]
     $("tsume-menu").hidden = view !== "tsume"
     $("sources").hidden = !choosing
-    $("resume").hidden = !canResume()
+    if (choosing) $("resume").hidden = !canResume()
     $("source-error").textContent = ""
     if (!choosing) $("library").close()
     if (view !== "study") $("save-dialog").close()

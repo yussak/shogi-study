@@ -63,6 +63,11 @@ export function drawBoard(
 ) {
   const ordered = <T>(a: T[]) => (reverse ? a.reverse() : a)
   function highlight() {
+    if (!source) {
+      for (const button of $("surface").querySelectorAll(".chosen, .valid"))
+        button.classList.remove("chosen", "valid")
+      return
+    }
     const targets = new Set(
       legal
         .filter((m) => m.startsWith(source))
@@ -130,27 +135,40 @@ export function drawBoard(
       })
     h.querySelector(".tray")!.replaceChildren(...pieces)
   }
-  $("files").replaceChildren(...ordered([..."９８７６５４３２１"]).map(span))
-  $("ranks").replaceChildren(...ordered([..."一二三四五六七八九"]).map(span))
+  const board = $("board")
+  const rebuild = board.firstElementChild?.getAttribute("data-square") !== (reverse ? "1i" : "9a")
+  if (rebuild) {
+    $("files").replaceChildren(...ordered([..."９８７６５４３２１"]).map(span))
+    $("ranks").replaceChildren(...ordered([..."一二三四五六七八九"]).map(span))
+    board.replaceChildren()
+  }
+  // 再利用したマスでも、その時点の手番・合法手で選択する。
+  board.onclick = (event) => {
+    const cell = (event.target as Element).closest<HTMLButtonElement>("[data-square]")
+    if (cell) choose(cell.dataset.from, cell.dataset.square)
+  }
   const from = lastMove.replace(/^!/, "").slice(0, 2)
-  const cells = diagram
+  const pieces = diagram
     .replaceAll("/", "")
     .replace(/[1-9]/g, (n) => ".".repeat(+n))
     .match(/\+?./g)!
-    .map((piece, i) => {
-      const cell = makeCell(piece, reverse)
-      cell.dataset.square = String(9 - (i % 9)) + "abcdefghi"[Math.floor(i / 9)]
-      if (cell.dataset.square === from) cell.classList.add("last-from")
-      const other =
-        piece !== "." && (piece === piece.toLowerCase()) !== (side === "w")
-      cell.dataset.from = (other ? "!" : "") + cell.dataset.square
-      cell.setAttribute(
-        "aria-label",
-        positionName(cell.dataset.square) + cell.textContent,
-      )
-      cell.onclick = () => choose(cell.dataset.from, cell.dataset.square)
-      return cell
-    })
-  $("board").replaceChildren(...ordered(cells))
+  ordered(pieces).forEach((piece, index) => {
+    const i = reverse ? 80 - index : index
+    const square = String(9 - (i % 9)) + "abcdefghi"[Math.floor(i / 9)]
+    let cell = board.children.item(index) as HTMLButtonElement | null
+    if (!cell || cell.dataset.code !== piece) {
+      const next = makeCell(piece, reverse)
+      next.dataset.code = piece
+      next.dataset.square = square
+      next.setAttribute("aria-label", positionName(square) + next.textContent)
+      if (cell) cell.replaceWith(next)
+      else board.append(next)
+      cell = next
+    }
+    cell.classList.toggle("last-from", square === from)
+    const other = piece !== "." && (piece === piece.toLowerCase()) !== (side === "w")
+    const key = (other ? "!" : "") + square
+    if (cell.dataset.from !== key) cell.dataset.from = key
+  })
   highlight()
 }

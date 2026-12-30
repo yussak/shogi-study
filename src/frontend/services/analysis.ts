@@ -34,13 +34,16 @@ export function createAnalysisService(
     const key = analysisKey(n, moves, otherTurn)
     const cached = cache.candidates(key)
     if (cached) return cached
-    const data = await searchPosition(token, () =>
-      api(currentKif(), n, token, { variation: moves, otherTurn }),
-    )
-    if (token !== currentVersion())
-      throw new DOMException("Position changed", "AbortError")
-    cache.saveAnalysis(key, data)
-    return data
+    return searchPosition(token, async () => {
+      // 待機中に同じ局面の解析が完了していればエンジンを再実行しない。
+      const ready = cache.candidates(key)
+      if (ready) return ready
+      const data = await api(currentKif(), n, token, { variation: moves, otherTurn })
+      if (token !== currentVersion())
+        throw new DOMException("Position changed", "AbortError")
+      cache.saveAnalysis(key, data)
+      return data
+    })
   }
 
   function evaluate(n: number, moves: string[], token: number) {
@@ -48,5 +51,13 @@ export function createAnalysisService(
       api(currentKif(), n, token, { variation: moves, scoreOnly: true }),
     )
   }
-  return { analysis, evaluate }
+  async function position(n: number, moves: string[], token: number) {
+    const key = analysisKey(n, moves)
+    const cached = cache.position(key)
+    if (cached) return cached
+    const result = await api(currentKif(), n, token, { variation: moves, positionOnly: true })
+    if (token === currentVersion()) cache.savePosition(key, result)
+    return result
+  }
+  return { analysis, evaluate, position }
 }

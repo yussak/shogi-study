@@ -48,31 +48,37 @@ for (const d of mixed ? depths : [depth]) {
 const bookKeys = [...problems.keys()]
 const cache = new Map<string, RecordState>()
 let temporary = false
-function readRecords() {
+function readRecord(key: string) {
+  const problemKey = keysByStorage.get(key)
+  if (!problemKey) return
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)!
-      const problemKey = keysByStorage.get(key)
-      if (!problemKey) continue
-      const r = JSON.parse(localStorage.getItem(key)!)
-      if (
-        ["自力正解", "ヒントあり正解", "解答閲覧"].includes(r?.result) &&
-        Number.isInteger(r.attempts) &&
-        Number.isInteger(r.hints)
-      ) {
-        if (!Number.isSafeInteger(r.bestMs) || r.bestMs < 0) delete r.bestMs
-        else r.bestMs = Math.floor(r.bestMs / 1000) * 1000
-        cache.set(problemKey, r)
-      }
+    const value = localStorage.getItem(key)
+    if (!value) return
+    const r = JSON.parse(value)
+    if (
+      ["自力正解", "ヒントあり正解", "解答閲覧"].includes(r?.result) &&
+      Number.isInteger(r.attempts) &&
+      Number.isInteger(r.hints)
+    ) {
+      if (!Number.isSafeInteger(r.bestMs) || r.bestMs < 0) delete r.bestMs
+      else r.bestMs = Math.floor(r.bestMs / 1000) * 1000
+      cache.set(problemKey, r)
     }
   } catch {
     temporary = true
   }
 }
-readRecords()
-window.addEventListener("storage", (event) => {
-  if (event.key && keysByStorage.has(event.key)) readRecords()
-})
+if (requested !== "attack") {
+  try {
+    // Only enumerate existing keys on startup. Later updates read one problem.
+    for (let i = 0; i < localStorage.length; i++) readRecord(localStorage.key(i)!)
+  } catch {
+    temporary = true
+  }
+  window.addEventListener("storage", (event) => {
+    if (event.key) readRecord(event.key)
+  })
+}
 let randomOrder = false
 let remaining: string[] = []
 let playKey = ""
@@ -106,7 +112,7 @@ let attempts = 0
 const record = () => cache.get(playKey)
 function saveResult(result: RecordState["result"]) {
   const key = playKey
-  if (!temporary) readRecords()
+  if (!temporary) readRecord(problems.get(key)!.storageKey)
   const previous = record()
   const state: RecordState = previous ?? { result, attempts, hints }
   if (
@@ -130,17 +136,18 @@ const button = (id: string, label: string, cls = "") =>
 let answerScroll = 0
 function render() {
   const p = books[depth][index]
-  const pos = Position.newBySFEN(p.sfen)!
-  const moves = failed ? p.miss : p.line
-  let shown = pos.clone()
-  const notation = moves.map((usi, i) => {
-    const move = pos.createMoveByUSI(usi)!
-    const name = formatMove(pos, move).replace("☗", "▲").replace("☖", "△")
-    pos.doMove(move)
-    if (i + 1 === step) shown = pos.clone()
-    return name
-  })
-  diagram(shown, step > 0 ? moves[step - 1].slice(2, 4) : "")
+  const notation: string[] = []
+  if (step >= 0) {
+    const pos = Position.newBySFEN(p.sfen)!
+    const moves = failed ? p.miss : p.line
+    if (step === 0) diagram(pos, "")
+    for (const [i, usi] of moves.entries()) {
+      const move = pos.createMoveByUSI(usi)!
+      notation.push(formatMove(pos, move).replace("☗", "▲").replace("☖", "△"))
+      pos.doMove(move)
+      if (i + 1 === step) diagram(pos, usi.slice(2, 4))
+    }
+  }
   const r = record()
   const hiddenDepth = mixed && !correct && step < 0
   el("title").textContent = hiddenDepth ? "ランダム" : depth + "手詰め"
@@ -263,6 +270,8 @@ function start(problemKey: string) {
   const problem = problems.get(problemKey)!
   depth = problem.depth
   index = problem.index
+  // 回答中はヒントや入力欄を切り替えても盤面は初形のまま。
+  diagram(Position.newBySFEN(books[depth][index].sfen)!, "")
   if (!mixed) reportProblem()
   step = -1
   failed = correct = false

@@ -148,6 +148,7 @@ function recordLabel(i: number) {
   return (i ? i + "手目　" : "") + frames[i].label
 }
 
+let displayedRecord: StudyLine | Game["frames"] | undefined
 function renderRecord(n: number, depth: number) {
   const single = frames.length === 1
   $("record").hidden = single
@@ -157,16 +158,20 @@ function renderRecord(n: number, depth: number) {
     return
   }
   // During review the arrows follow the study line, including its starting position.
-  const labels = line
-    ? [recordLabel(n), ...line.labels]
-    : frames.map((_, i) => recordLabel(i))
+  const record = line ?? frames
+  if (displayedRecord !== record) {
+    const labels = line
+      ? [recordLabel(n), ...line.labels]
+      : frames.map((_, i) => recordLabel(i))
+    $("ply").replaceChildren(
+      ...labels.map((label, i) => new Option(label, String(i))),
+    )
+    displayedRecord = record
+  }
   const index = line ? depth : n
-  $("ply").replaceChildren(
-    ...labels.map((label, i) => new Option(label, String(i))),
-  )
   $("ply").selectedIndex = index
   $("prev").disabled = $("first").disabled = index === 0
-  $("next").disabled = $("last").disabled = index === labels.length - 1
+  $("next").disabled = $("last").disabled = index === $("ply").length - 1
 }
 function play(move: string) {
   if (!legal.includes(move)) return
@@ -191,7 +196,7 @@ function draw() {
 }
 const api = createApi(() => version)
 const cache = createStudyCache()
-const { analysis, evaluate } = createAnalysisService(
+const { analysis, evaluate, position: getPosition } = createAnalysisService(
   api,
   cache,
   () => version,
@@ -490,14 +495,11 @@ async function go(
   $("surface").inert = true
   $("record").inert = true
   try {
-    const position = await api(kif, n, token, {
-      variation: moves,
-      positionOnly: true,
-    })
+    const position = await getPosition(n, moves, token)
     if (token !== version) return
     // Rebuild labels for moves ahead of the cursor without playing them.
     const linePosition = restoreLine
-      ? await api(kif, n, token, { variation: restoreLine, positionOnly: true })
+      ? await getPosition(n, restoreLine, token)
       : position
     if (token !== version) return
     $("mySide").disabled = false

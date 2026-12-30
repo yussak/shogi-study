@@ -2,6 +2,7 @@ import type {
   AnalysisResult,
   Candidate,
   Evaluation,
+  PositionResult,
   Facts,
 } from "../../shared/types/contracts.ts"
 
@@ -28,6 +29,7 @@ export function analysisKey(n: number, moves: string[], otherTurn = false) {
 }
 
 export function createStudyCache() {
+  const positions = new Map<string, PositionResult>()
   const analyses = new Map<string, Balance>()
   const trials = new Map<string, Trial[]>()
   function remember(key: string, result: Balance) {
@@ -36,8 +38,16 @@ export function createStudyCache() {
   }
   return {
     clear() {
+      positions.clear()
       analyses.clear()
       trials.clear()
+    },
+    position(key: string) {
+      return positions.get(key)
+    },
+    savePosition(key: string, position: PositionResult) {
+      positions.set(key, position)
+      if (positions.size > 32) positions.delete(positions.keys().next().value!)
     },
     candidates(key: string) {
       const data = analyses.get(key)
