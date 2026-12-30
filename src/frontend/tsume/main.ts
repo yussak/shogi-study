@@ -153,6 +153,7 @@ function diagram(position: Position, dest: string) {
   el("whiteHand").innerHTML = handRow(position, Color.WHITE)
   el("hand").innerHTML = handRow(position, Color.BLACK)
 }
+let answerScroll = 0
 function render() {
   const p = books[depth][index]
   const pos = Position.newBySFEN(p.sfen)!
@@ -168,7 +169,6 @@ function render() {
   diagram(shown, step > 0 ? moves[step - 1].slice(2, 4) : "")
   const r = record()
   const hiddenDepth = mixed && !correct && step < 0
-  document.body.dataset.depth = String(answers.length)
   el("title").textContent = hiddenDepth ? "ランダム" : depth + "手詰め"
   el("problemNumber").textContent = hiddenDepth ? "" : `第${index + 1}問`
   const status = r
@@ -222,6 +222,7 @@ function render() {
   </div>` : ""}
   <div id="feedback" role="status">${feedback}</div>${notice}
   <div class="actions">${button("hint", bulb + "ヒント")}${button("submit", lastPrefix !== null ? "再回答する" : "回答する", "primary")}${reveal}</div>`
+  el("answers").scrollTop = answerScroll
   function refreshPieces(from: number) {
     const choices = pieceChoices(p.sfen, answers)
     const selects = document.querySelectorAll<HTMLSelectElement>(
@@ -291,6 +292,7 @@ function start(problemKey: string) {
   if (!mixed) reportProblem()
   step = -1
   failed = correct = false
+  answerScroll = 0
   answers = blank(mixed ? 1 : depth)
   lastPrefix = null
   feedback = ""
@@ -362,6 +364,8 @@ document.addEventListener("click", (event) => {
     return randomOrder
       ? pickRandom()
       : start(bookKeys[(index + 1) % bookKeys.length])
+  const fields = document.getElementById("answers")
+  if (fields) answerScroll = fields.scrollTop
   if (a === "extend" || a === "shorten") {
     if (a === "extend") answers.push(...blank(2))
     else answers.splice(-2)
@@ -400,6 +404,10 @@ document.addEventListener("click", (event) => {
   }
   if (a.startsWith("step")) step = Number(a.slice(4))
   render()
+  if (a === "extend") {
+    const rows = el("answers")
+    rows.scrollTop = rows.scrollHeight
+  }
 })
 function reportProblem() {
   window.parent.postMessage({ type: "problem", number: index + 1 }, "*")
