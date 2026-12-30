@@ -27,9 +27,8 @@ type RecordState = {
   attempts: number
   bestMs?: number
   bestWithHint?: boolean
-  result: "自力正解" | "ヒントあり正解" | "解答閲覧" | "挑戦中"
+  result: "自力正解" | "ヒントあり正解" | "解答閲覧"
 }
-const fresh = (): RecordState => ({ hints: 0, attempts: 0, result: "挑戦中" })
 // 手数別の一覧とランダムで同じ問題の記録を共有する。
 const problems = new Map<string, { depth: Depth; index: number; storageKey: string }>()
 const keysByStorage = new Map<string, string>()
@@ -54,9 +53,7 @@ function readRecords() {
       if (!problemKey) continue
       const r = JSON.parse(localStorage.getItem(key)!)
       if (
-        ["自力正解", "ヒントあり正解", "解答閲覧", "挑戦中"].includes(
-          r?.result,
-        ) &&
+        ["自力正解", "ヒントあり正解", "解答閲覧"].includes(r?.result) &&
         Number.isInteger(r.attempts) &&
         Number.isInteger(r.hints)
       ) {
@@ -78,7 +75,7 @@ let remaining: string[] = []
 let playKey = ""
 let index = 0
 function statusOf(r?: RecordState) {
-  if (!r || r.result === "挑戦中") return "未クリア"
+  if (!r) return "未クリア"
   if (r.result === "自力正解") return "正解済"
   if (r.result === "ヒントあり正解") return "正解済（ヒントあり）"
   if (r.result === "解答閲覧" && r.bestMs !== undefined)
@@ -102,27 +99,20 @@ let correct = false
 let answers = blank(depth)
 let showHints = false
 let hints = 0
+let attempts = 0
 const record = () => cache.get(playKey)
-function update(result?: RecordState["result"], attempt = false) {
+function saveResult(result: RecordState["result"]) {
   const key = playKey
   if (!temporary) readRecords()
-  const state = record() ?? fresh()
-  const first = state.result === "挑戦中"
-  if (first) {
-    state.hints = Math.max(hints, state.hints)
-    if (attempt) state.attempts++
-    if (result)
-      state.result =
-        result === "自力正解" && state.hints ? "ヒントあり正解" : result
-  }
+  const previous = record()
+  const state: RecordState = previous ?? { result, attempts, hints }
   if (
-    attempt &&
     finishedMs !== undefined &&
     (state.bestMs === undefined || finishedMs < state.bestMs)
   ) {
     state.bestMs = finishedMs
-    state.bestWithHint = !!(first ? state.hints : hints)
-  } else if (!first) return
+    state.bestWithHint = hints > 0
+  } else if (previous) return
   cache.set(key, state)
   try {
     localStorage.setItem(problems.get(key)!.storageKey, JSON.stringify(state))
@@ -181,10 +171,9 @@ function render() {
   document.body.dataset.depth = String(answers.length)
   el("title").textContent = hiddenDepth ? "ランダム" : depth + "手詰め"
   el("problemNumber").textContent = hiddenDepth ? "" : `第${index + 1}問`
-  const status =
-    r && r.result !== "挑戦中"
-      ? `<small class="result">初回結果　${r.result} ・ ${r.attempts}回回答</small>`
-      : ""
+  const status = r
+    ? `<small class="result">初回結果　${r.result} ・ ${r.attempts}回回答</small>`
+    : ""
   el("timing").innerHTML =
     `<span>${r?.bestMs !== undefined ? "正解済" : statusOf(r)}</span><span>${finishedMs !== undefined ? "今回" : step >= 0 ? "計測終了" : "経過"} <b id="clock">${finishedMs !== undefined ? duration(finishedMs) : step >= 0 ? "—" : duration(timer.elapsed())}</b></span><span>最短 <b id="best">${best(r)}</b></span>`
   const nextButton = button(
@@ -307,6 +296,7 @@ function start(problemKey: string) {
   feedback = ""
   showHints = false
   hints = 0
+  attempts = 0
   modal.close()
   render()
   window.scrollTo(0, 0)
@@ -318,8 +308,7 @@ function archive() {
   el("catalog").hidden = false
   const rows = bookKeys
     .map((problemKey, i) => {
-      const saved = cache.get(problemKey)
-      const r = saved?.result === "挑戦中" ? undefined : saved
+      const r = cache.get(problemKey)
       const detail = r
         ? `<small>初回 ${r.result} ・ 回答 ${r.attempts}回 ・ ヒント ${r.hints}段階</small>`
         : ""
@@ -342,7 +331,7 @@ function help() {
     ${depth === 1 ? "<p>玉を詰ます１手の筋・段・駒を選びます。成れる駒を動かすときは、補足で「成」か「不成」を選びます。ヒントは２つあります。</p>" : `<p>直前の手と同じマスに指すときは、筋で「同」を選べます。盤上の同じ種類の駒もそのマスに動けるときは、持ち駒を打つ手に「打」を付けます。</p>
     <p>誤答後の３つ目のヒントで、何手目まで合っていたか確認できます。</p>`}
     <p>初回結果は、最初に正解するか「解答を見る」を開いた時点で確定します。</p>
-    <p>一覧に戻ると挑戦は終了し、次は最初から解き直します。初回結果が確定するまで、回答回数とヒントの利用履歴は引き継ぎます。</p>
+    <p>途中で一覧に戻ると、回答回数やヒントの利用履歴もリセットされます。</p>
     <p>ヒントを見ても計測は続きます。別のタブに切り替えると一時停止します。</p>`
   modal.showModal()
   modal.scrollTop = 0
@@ -388,29 +377,24 @@ document.addEventListener("click", (event) => {
     } else {
       lastPrefix = prefixLength(books[depth][index], answers)
       correct = answers.length === depth && lastPrefix === depth
-      if (correct) finishedMs = timer.stop()
+      attempts++
+      if (correct) {
+        finishedMs = timer.stop()
+        saveResult(hints ? "ヒントあり正解" : "自力正解")
+      }
       feedback = correct
         ? "正解です！"
         : "不正解です。もう一度考えてみましょう。"
-      update(
-        correct
-          ? hints || record()?.hints
-            ? "ヒントあり正解"
-            : "自力正解"
-          : undefined,
-        true,
-      )
     }
   }
   if (a === "hint") {
     if (showHints || !hints) hints++
     showHints = true
-    update()
   }
   if (a === "resume") showHints = false
   if (a === "show" || a === "miss") {
     timer.stop()
-    update("解答閲覧")
+    if (step < 0 && !correct) saveResult("解答閲覧")
     failed = a === "miss"
     step = 1
   }
