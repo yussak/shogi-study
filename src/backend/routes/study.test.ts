@@ -73,3 +73,20 @@ test.each([
   expect(response.status).toBe(400)
   expect(await response.json()).toEqual({ error })
 })
+
+test.each([
+  { positionOnly: true, compareLines: [["2g2f"], ["8h2b+"]] },
+  { positionOnly: true, scoreOnly: true },
+  { scoreOnly: true, outlookMoves: ["2g2f"], outlookLine: ["2g2f"] },
+  { outlookMoves: ["2g2f"] },
+  { outlookLine: ["2g2f"] },
+  { ply: undefined, positionOnly: true },
+])("解析の種類が一意に決まらない指定を拒否する %o", async (options) => {
+  const response = await app.request("/api/kif", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kif, ply: 2, ...options }),
+  })
+  expect(response.status).toBe(400)
+  expect(await response.json()).toEqual({ error: "解析の指定が正しくありません。" })
+})
