@@ -33,9 +33,12 @@ jobs:
       - name: Type check
         if: matrix.suite == 'vitest'
         run: npm run check
-      - name: Install Chromium
+      - name: Install Chromium and Japanese fonts
         if: matrix.suite == 'e2e'
-        run: npx playwright install --with-deps chromium
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-match sans-serif:lang=ja
       # Vitest's pretest builds the production assets. Playwright builds with source maps.
       - name: Build and test
         run: npm run coverage:${{ matrix.suite }}

@@ -284,7 +284,7 @@ E2E では検討（study）、候補比較（compare）、局面編集（editor�
 PR の作成・再開・更新時と `main` への push 時に [Test and coverage](.github/workflows/ci.yml) が動きます。追加のシークレットや環境変数は不要です。PR に新しいコミットを送ると、同じ PR で実行中の古い計測はキャンセルされます。
 
 - `vitest` は型チェックと通常ビルドを行い、単体・結合テストを計測します。
-- `e2e` は Chromium をインストールし、計測用ビルドでブラウザテストを実行します。操作別の結果は「Summarize scenarios」で確認できます。
+- `e2e` は Chromium と日本語フォント（Noto CJK）をインストールし、計測用ビルドでブラウザテストを実行します。操作別の結果は「Summarize scenarios」で確認できます。
 
 各ジョブは別の Linux ランナーで実行し、片方が失敗しても他方は続行します。実行時間と失敗したステップは PR の Checks または Actions の実行画面で確認できます。レポートが生成された場合は、同じ画面の Artifacts から `coverage-vitest-<SHA>`、`coverage-e2e-<SHA>` をダウンロードし、展開したフォルダで上記の HTML・JSON を開いてください。E2E の失敗時は `test-results/` に出力された診断情報も保存します。保存期間は7日間です。PR の SHA は GitHub がテストするマージコミットを指します。
 
