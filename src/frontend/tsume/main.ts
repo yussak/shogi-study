@@ -68,7 +68,7 @@ let remaining: string[] = []
 let playKey = ""
 let index = 0
 function statusOf(r?: RecordState) {
-  if (!r) return "未挑戦"
+  if (!r || r.result === "挑戦中") return "未クリア"
   if (r.result === "自力正解") return "正解済"
   if (r.result === "ヒントあり正解") return "正解済（ヒントあり）"
   if (r.result === "解答閲覧" && r.bestMs !== undefined)
@@ -270,23 +270,12 @@ function fields(a: Answer, i: number) {
   }
   return `<div class="move"><b>${i + 1}手目 ${i % 2 ? "△" : "▲"}</b>${field("file", "筋", Array.from("１２３４５６７８９" + (i ? "同" : "")))}${field("rank", "段", Array.from("一二三四五六七八九"))}${field("piece", "駒", [])}${field("suffix", "補足", ["打", "成", "不成", "右", "左", "直", "上", "引", "寄"])}</div>`
 }
-let started = false
-const canResume = (problemKey: string) =>
-  problemKey === playKey && started && !correct && step < 0
 function openProblem(problemKey: string) {
   el("catalog").hidden = true
   el("puzzle").hidden = false
-  window.scrollTo(0, 0)
-  if (canResume(problemKey)) {
-    timer.resume()
-    reportProblem()
-    render()
-    return
-  }
   start(problemKey)
 }
 function start(problemKey: string) {
-  started = true
   playKey = problemKey
   finishedMs = undefined
   timer.start()
@@ -310,14 +299,14 @@ function archive() {
   el("catalog").hidden = false
   const rows = bookKeys
     .map((problemKey, i) => {
-      const r = cache.get(problemKey)
-      const status = canResume(problemKey) && !r ? "中断中" : statusOf(r)
+      const saved = cache.get(problemKey)
+      const r = saved?.result === "挑戦中" ? undefined : saved
       const detail = r
         ? `<small>初回 ${r.result} ・ 回答 ${r.attempts}回 ・ ヒント ${r.hints}段階</small>`
         : ""
       return `<button data-action="pick${problemKey}" class="${r?.bestMs !== undefined ? "solved" : ""}">
       <strong>第${i + 1}問</strong>
-      <span>${status}</span><b>${r?.bestMs === undefined ? (r ? "未記録" : "―") : best(r)}</b>${detail}</button>`
+      <span>${statusOf(r)}</span><b>${r?.bestMs === undefined ? (r ? "未記録" : "―") : best(r)}</b>${detail}</button>`
     })
     .join("")
   el("catalog").innerHTML = `<div class="catalog-head">
@@ -334,7 +323,8 @@ function help() {
     ${depth === 1 ? "<p>玉を詰ます１手の筋・段・駒を選びます。成れる駒を動かすときは、補足で「成」か「不成」を選びます。ヒントは２つあります。</p>" : `<p>直前の手と同じマスに指すときは、筋で「同」を選べます。盤上の同じ種類の駒もそのマスに動けるときは、持ち駒を打つ手に「打」を付けます。</p>
     <p>誤答後の３つ目のヒントで、何手目まで合っていたか確認できます。</p>`}
     <p>初回結果は、最初に正解するか「解答を見る」を開いた時点で確定します。</p>
-    <p>ヒントを見ても計測は続きます。一覧や検討に戻るか、別のタブに切り替えると一時停止します。</p>`
+    <p>一覧に戻ると挑戦は終了し、次は最初から解き直します。初回結果が確定するまで、回答回数とヒントの利用履歴は引き継ぎます。</p>
+    <p>ヒントを見ても計測は続きます。別のタブに切り替えると一時停止します。</p>`
   modal.showModal()
   modal.scrollTop = 0
 }

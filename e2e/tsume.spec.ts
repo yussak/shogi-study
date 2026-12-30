@@ -144,7 +144,7 @@ test("誤答を含む最短タイムだけを問題別に保存し、別の問�
   await expect(f.locator("#catalog")).toBeVisible()
   await time(85000)
   await f.locator('[data-action="pick#1"]').click()
-  await time(90120)
+  await time(95120)
   await f.locator("[data-action=hint]").click()
   await f.locator("[data-action=resume]").click()
   await answer(page, line)
@@ -152,7 +152,7 @@ test("誤答を含む最短タイムだけを問題別に保存し、別の問�
   await expect(f.locator("#content")).not.toContainText("自己ベスト")
   await expect(f.locator(".result")).toContainText("自力正解")
   await f.locator("[data-action=retry]").click()
-  await time(100130)
+  await time(105130)
   await answer(page, line)
   await expect(f.locator("#clock")).toHaveText("00:10")
   await expect(f.locator("#best")).toHaveText("00:10（ヒントあり）")
@@ -243,7 +243,7 @@ test("問題一覧は番号のみで既存の番号別記録を引き継ぐ", as
   const f = await openArchive(page)
   await expect(f.locator("#catalog")).not.toContainText(/日付|前月|翌月|今日/)
   await expect(f.locator(".summary")).toContainText("正解 1 / 30")
-  await expect(f.locator(".archive button").first()).toContainText("未挑戦")
+  await expect(f.locator(".archive button").first()).toContainText("未クリア")
   await expect(f.locator(".archive button").nth(1)).toContainText("00:17")
   await f.locator(".archive button").first().click()
   await f.locator("[data-action=show]").click()
@@ -251,7 +251,7 @@ test("問題一覧は番号のみで既存の番号別記録を引き継ぐ", as
   await expect(f.locator("#problemNumber")).toHaveText("第2問")
   await expect(f.locator("#best")).toHaveText("00:17")
 })
-test("モーダル内のタップでは閉じず外側のタップで閉じて回答を保持する", async ({
+test("モーダル内のタップでは閉じず外側のタップで閉じ、再挑戦時は入力が空になる", async ({
   page,
 }) => {
   const f = await openPuzzle(page)
@@ -272,7 +272,7 @@ test("モーダル内のタップでは閉じず外側のタップで閉じて�
   await page.touchscreen.tap(box.x + 3, box.y + 3)
   await expect(f.locator("dialog")).not.toBeVisible()
   await f.locator('[data-action="pick#1"]').tap()
-  await expect(field).toHaveValue("４")
+  await expect(field).toHaveValue("")
 })
 
 test("盤と回答欄が一画面に収まり、ヒントの前後で位置と入力を保つ", async ({
@@ -310,6 +310,27 @@ test("盤と回答欄が一画面に収まり、ヒントの前後で位置と�
   }
 })
 
+test("一覧に戻ると入力と計測をリセットし、初回の回答回数とヒント履歴を保持する", async ({
+  page,
+}) => {
+  await page.clock.install()
+  const f = await openPuzzle(page)
+  await answer(page, ["４一龍", "同玉", "１二金"])
+  await f.locator("[data-action=hint]").click()
+  await page.clock.fastForward(15000)
+  await f.locator("#list").click()
+  const row = f.locator('[data-action="pick#1"]')
+  await expect(row).toContainText("未クリア")
+  await expect(row.locator("small")).toHaveCount(0)
+  await row.click()
+  await expect(f.locator("#clock")).toHaveText("00:00")
+  await expect(f.locator("[name=file]").first()).toHaveValue("")
+  await expect(f.locator("#feedback")).toBeEmpty()
+  await expect(f.locator("aside")).toHaveCount(0)
+  await answer(page, ["４一龍", "同玉", "４二金"])
+  await expect(f.locator(".result")).toContainText("ヒントあり正解 ・ 2回回答")
+})
+
 test("一覧の閲覧時間を計測せず、手数を選び直すと一覧へ戻る", async ({
   page,
 }) => {
@@ -332,7 +353,7 @@ test("一覧の閲覧時間を計測せず、手数を選び直すと一覧へ�
   await f.locator("[data-action=back]").click()
   await page.click("#selection .home-link")
   await choose()
-  await expect(f.locator('[data-action="pick#1"]')).toContainText("中断中")
+  await expect(f.locator('[data-action="pick#1"]')).toContainText("未クリア")
 })
 
 test("番号別に30問を選べて、ランダムでは一巡まで重複しない", async ({
@@ -353,7 +374,7 @@ test("番号別に30問を選べて、ランダムでは一巡まで重複しな
   await f.locator("#list").click()
   await expect(rows.last()).toContainText("正解済")
   await expect(f.locator(".summary")).toContainText("正解 1 / 30")
-  await expect(rows.first()).toContainText("未挑戦")
+  await expect(rows.first()).toContainText("未クリア")
   await f.locator("[data-action=random]").click()
   const seen = new Set<string>()
   for (let i = 0; i < 30; i++) {
@@ -439,7 +460,7 @@ test("5手詰の再回答、解説と手数別の記録", async ({ page }) => {
   await page.locator("#five-moves").click()
   await expect(five.locator(".summary")).toContainText("正解 1 / 30")
   await five.locator('[data-action="pick#2"]').click()
-  await expect(five.getByLabel("1手目の筋")).toHaveValue("２")
+  await expect(five.getByLabel("1手目の筋")).toHaveValue("")
 })
 
 test("5手詰の盤と回答欄が一画面に収まる", async ({ page }) => {
