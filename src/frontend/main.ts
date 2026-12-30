@@ -1,3 +1,4 @@
+import { blockedThreat, unknownReason } from "../shared/moveIntent.ts"
 import { readSession, saveSession, type StudySession } from "./state/session.ts"
 import { setupPositions } from "./components/positions.ts"
 import { setupNavigation } from "./navigation.ts"
@@ -228,6 +229,16 @@ async function investigate(
     const after = await analysis(n, [...moves, plan.move], token)
     if (token !== version) return
     plan.reply = after.candidates[0]
+    const candidate = root.candidates.find((c) => c.move === plan.move)
+    if (
+      candidate?.reason === unknownReason &&
+      facts.threat &&
+      plan.reply &&
+      plan.reply.move !== facts.threat.move
+    ) {
+      const reason = blockedThreat(current, plan.move, facts.threat.move)
+      if (reason) candidate.reason = reason
+    }
     plan.terminal = after.terminal
   }
   return facts
@@ -257,6 +268,7 @@ function setupEvidence(
       if (token !== version) return
       if (!result) return
       root.evidence = result
+      renderCandidateScores(root.candidates, myTurn())
       if (!whyPanel.hidden)
         showEvidence(result, root.candidates[0], myTurn(), reverse)
     } catch {
@@ -308,7 +320,10 @@ async function reviewMove(
   const entry = {
     move,
     label: position.labels.at(-1) || frames[n].label,
-    reason: position.lastReason,
+    reason:
+      position.lastReason === unknownReason
+        ? (before?.candidates.find((c) => c.move === move)?.reason ?? position.lastReason)
+        : position.lastReason,
     before,
     reply,
     trial: !!moves.length,

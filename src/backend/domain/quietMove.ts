@@ -1,0 +1,171 @@
+import {
+  type PieceType,
+  Position,
+  Square,
+  pieceTypeToStringForMove as name,
+} from "tsshogi"
+import { label } from "../../shared/moveIntent.ts"
+
+// 既存の戦術的な説明がない場合だけ、着手前後の盤面で確認できる変化を示す。
+export function quietMove(
+  before: Position,
+  after: Position,
+  from: Square | PieceType,
+  to: Square,
+) {
+  const side = before.color
+  const enemy = after.color
+  const piece = after.board.at(to)!
+  const moved = piece.type === "rook" ? "飛車" : name(piece.type)
+  const near = (a: Square, b: Square) =>
+    Math.max(Math.abs(a.file - b.file), Math.abs(a.rank - b.rank)) === 1
+  const own = after.board.listSquaresByColor(side)
+  const support = after
+    .listAttackers(to)
+    .filter((s) => after.board.at(s)?.color === side)
+  const king = after.board.findKing(side)
+  if (
+    from instanceof Square &&
+    before.board.at(from)?.type === piece.type &&
+    before.board.hasPower(from, enemy) &&
+    !after.board.hasPower(to, enemy)
+  ) {
+    const attacker = before
+      .listAttackers(from)
+      .find((s) => before.board.at(s)?.color === enemy)
+    if (attacker)
+      return {
+        purpose: moved + "を逃がす",
+        reason: `${label(attacker)}の${name(before.board.at(attacker)!.type)}が利く${label(from)}から、${moved}を${label(to)}に逃がします。`,
+      }
+  }
+  if (from instanceof Square && piece.type === "pawn") {
+    const rook = support.find(
+      (s) =>
+        s.file === to.file &&
+        after.board.at(s)?.type === "rook" &&
+        (s.rank - from.rank) * (from.rank - to.rank) > 0,
+    )
+    if (rook)
+      return {
+        purpose: "飛車先を伸ばす",
+        reason: `${label(rook)}の飛車の前の歩を進め、飛車の利きを${label(to)}まで伸ばします。`,
+      }
+    if (to.file === 1 || to.file === 9) {
+      const lance = support.find(
+        (s) => s.file === to.file && after.board.at(s)?.type === "lance",
+      )
+      if (lance)
+        return {
+          purpose: "端歩を突く",
+          reason: `端歩を突き、${label(lance)}の香の利きを${label(to)}まで伸ばします。`,
+        }
+    }
+  }
+  if (king) {
+    const guards = (pos: Position, k: Square) =>
+      pos.board
+        .listSquaresByColor(side)
+        .filter(
+          (s) =>
+            near(s, k) && ["gold", "silver"].includes(pos.board.at(s)!.type),
+        )
+    const oldKing = before.board.findKing(side)
+    const now = guards(after, king)
+    if (oldKing && piece.type === "king") {
+      const newGuard = now.find(
+        (s) =>
+          !near(s, oldKing) &&
+          after.listAttackers(king).some((a) => a.equals(s)),
+      )
+      if (newGuard)
+        return {
+          purpose: "金銀の利きに入る",
+          reason: `${label(newGuard)}の${name(after.board.at(newGuard)!.type)}が利く${label(king)}に玉を移します。`,
+        }
+    } else if (oldKing && now.length > guards(before, oldKing).length) {
+      return {
+        purpose: "玉に金銀を寄せる",
+        reason: `${label(king)}の玉の隣に${moved}を${from instanceof Square ? "寄せ" : "打ち"}、玉に隣接する金銀を${now.length}枚に増やします。`,
+      }
+    }
+  }
+  if (piece.type === "king") return
+
+  // 飛車に支えられた相手の歩の直前に、新しく利きが届いた場合。
+  for (const pawn of after.board.listSquaresByColor(enemy)) {
+    if (after.board.at(pawn)!.type !== "pawn") continue
+    const front = new Square(pawn.file, pawn.rank + (side === "black" ? 1 : -1))
+    if (
+      !front.valid ||
+      after.board.at(front) ||
+      (from instanceof Square &&
+        before.listAttackers(front).some((s) => s.equals(from)))
+    )
+      continue
+    if (!after.listAttackers(front).some((s) => s.equals(to))) continue
+    if (
+      after
+        .listAttackers(pawn)
+        .some(
+          (s) =>
+            s.file === pawn.file &&
+            (pawn.rank - s.rank) * (front.rank - pawn.rank) > 0 &&
+            after.board.at(s)?.color === enemy &&
+            after.board.at(s)?.type === "rook",
+        )
+    )
+      return {
+        purpose: "飛車先を受ける",
+        reason: `${label(to)}の${moved}で${label(front)}を押さえ、相手の飛車先の歩が進むのに備えます。`,
+      }
+  }
+  if (from instanceof Square) {
+    const opened = openedLine(before, after, from)
+    if (opened) return opened
+  }
+  const supported = own.find(
+    (s) =>
+      !s.equals(to) &&
+      !["king", "pawn"].includes(after.board.at(s)!.type) &&
+      !before.board.hasPower(s, side) &&
+      after.listAttackers(s).some((a) => a.equals(to)),
+  )
+  if (supported)
+    return {
+      purpose: "駒にひもを付ける",
+      reason: `${label(to)}の${moved}が${label(supported)}の${name(after.board.at(supported)!.type)}を新たに守ります。`,
+    }
+}
+
+function openedLine(before: Position, after: Position, from: Square) {
+  const side = before.color
+  const enemy = after.color
+  const rays = before
+    .listAttackers(from)
+    .filter(
+      (s) =>
+        before.board.at(s)?.color === side &&
+        ["bishop", "rook"].includes(before.board.at(s)!.type),
+    )
+  for (const s of rays) {
+    const major = after.board.at(s)!.type === "bishop" ? "角" : "飛車"
+    const opened = Square.all.filter(
+      (target) =>
+        after.listAttackers(target).some((a) => a.equals(s)) &&
+        !before.listAttackers(target).some((a) => a.equals(s)),
+    )
+    const target = opened.find((t) => after.board.at(t)?.color === enemy)
+    if (target)
+      return {
+        purpose: major + "の利きを通す",
+        reason: `${label(from)}を空け、${label(s)}の${major}の利きが${label(target)}の${name(after.board.at(target)!.type)}に届きます。`,
+      }
+    const spaces = opened.filter((t) => !after.board.at(t))
+    if (spaces.length >= 2)
+      return {
+        purpose: major + "の利きを通す",
+        reason: `${label(from)}を空け、${label(s)}の${major}の利きをその先の${spaces.length}マスに広げます。`,
+      }
+  }
+}
