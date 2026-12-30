@@ -1,3 +1,4 @@
+import { requiredAt } from "../../shared/arrays.ts"
 import { confirmExit, home, homeButton } from "./header.ts"
 import "../dismiss.ts"
 import { diagram } from "./diagram.ts"
@@ -129,7 +130,7 @@ const button = (id: string, label: string, cls = "") =>
   `<button class="${cls}" data-action="${id}">${label}</button>`
 let answerScroll = 0
 function render() {
-  const p = books[depth][index]
+  const p = requiredAt(books[depth], index)
   const pos = Position.newBySFEN(p.sfen)!
   const moves = failed ? p.miss : p.line
   let shown = pos.clone()
@@ -140,7 +141,7 @@ function render() {
     if (i + 1 === step) shown = pos.clone()
     return name
   })
-  diagram(shown, step > 0 ? moves[step - 1].slice(2, 4) : "")
+  diagram(shown, step > 0 ? requiredAt(moves, step - 1).slice(2, 4) : "")
   const r = record()
   const hiddenDepth = mixed && !correct && step < 0
   el("title").textContent = hiddenDepth ? "ランダム" : depth + "手詰め"
@@ -203,32 +204,33 @@ function render() {
       '#answers [name="piece"]',
     )
     for (let i = from; i < answers.length; i++) {
-      const values = Object.keys(names)
-        .filter((code) => choices[i].has(code))
-        .map((code) => names[code])
-      const select = selects[i]
+      const answer = requiredAt(answers, i)
+      const allowed = requiredAt(choices, i)
+      const values = Object.entries(names)
+        .filter(([code]) => allowed.has(code))
+        .map(([, name]) => name)
+      const select = selects.item(i)
       select.replaceChildren(
         new Option("駒", ""),
         ...values.map((value) => new Option(value, value)),
       )
-      if (answers[i].piece && !values.includes(answers[i].piece)) {
-        answers[i].piece = answers[i].suffix = ""
+      if (answer.piece && !values.includes(answer.piece)) {
+        answer.piece = answer.suffix = ""
         select.parentElement!.querySelector<HTMLSelectElement>(
           '[name="suffix"]',
         )!.value = ""
       }
-      select.value = answers[i].piece
+      select.value = answer.piece
     }
   }
   refreshPieces(0)
   for (const field of document.querySelectorAll<HTMLSelectElement>(
     "#answers select",
   )) {
-    field.disabled =
-      field.name === "rank" && answers[Number(field.dataset.row)].file === "同"
+    const row = Number(field.dataset.row)
+    const a = requiredAt(answers, row)
+    field.disabled = field.name === "rank" && a.file === "同"
     field.onchange = () => {
-      const row = Number(field.dataset.row)
-      const a = answers[row]
       a[field.name as keyof Answer] = field.value
       if (field.name === "file") {
         const rank =
@@ -322,6 +324,7 @@ function pickRandom() {
   const choices = remaining.filter((key) => key !== playKey)
   const pool = choices.length ? choices : remaining
   const key = pool[Math.floor(Math.random() * pool.length)]
+  if (!key) return
   remaining.splice(remaining.indexOf(key), 1)
   randomOrder = true
   openProblem(key)
@@ -342,7 +345,7 @@ document.addEventListener("click", (event) => {
   if (a === "next")
     return randomOrder
       ? pickRandom()
-      : start(bookKeys[(index + 1) % bookKeys.length])
+      : start(requiredAt(bookKeys, (index + 1) % bookKeys.length))
   const fields = document.getElementById("answers")
   if (fields) answerScroll = fields.scrollTop
   if (a === "extend" || a === "shorten") {
@@ -358,7 +361,7 @@ document.addEventListener("click", (event) => {
           ? "１手目の筋・段・駒を入力してください。"
           : (depth === 5 ? "５" : "３") + "手すべての筋・段・駒を入力してください。"
     } else {
-      lastPrefix = prefixLength(books[depth][index], answers)
+      lastPrefix = prefixLength(requiredAt(books[depth], index), answers)
       correct = answers.length === depth && lastPrefix === depth
       attempts++
       if (correct) {

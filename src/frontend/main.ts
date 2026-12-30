@@ -1,3 +1,4 @@
+import { requiredAt } from "../shared/arrays.ts"
 import { blockedThreat, unknownReason } from "../shared/moveIntent.ts"
 import { readSession, saveSession, type StudySession } from "./state/session.ts"
 import { setupPositions } from "./components/positions.ts"
@@ -131,7 +132,7 @@ function checkpoint() {
 
 function renderBranch(n: number, moves: string[]) {
   // A study line can contain consecutive moves by the same player.
-  let white = frames[n].sfen.split(" ")[1] === "w"
+  let white = requiredAt(frames, n).sfen.split(" ")[1] === "w"
   let ownMove = -1
   moves.forEach((move, index) => {
     if (move.startsWith("!")) white = !white
@@ -145,7 +146,7 @@ function renderBranch(n: number, moves: string[]) {
 }
 
 function recordLabel(i: number) {
-  return (i ? i + "手目　" : "") + frames[i].label
+  return (i ? i + "手目　" : "") + requiredAt(frames, i).label
 }
 
 function renderRecord(n: number, depth: number) {
@@ -185,7 +186,7 @@ function draw() {
   drawBoard(
     current,
     reverse,
-    variation.at(-1) || frames[ply].move,
+    variation.at(-1) || requiredAt(frames, ply).move,
     source,
     legal,
     (from) => {
@@ -219,10 +220,12 @@ async function investigate(
   token: number,
   root: Analysis,
 ) {
+  const first = root.candidates[0]
+  if (!first) throw Error("解説できる候補手がありません。")
   const facts: Evidence = await api(kif, n, token, {
     variation: moves,
     outlookMoves: root.candidates.map((c) => c.move),
-    outlookLine: root.candidates[0].pv.slice(0, 16),
+    outlookLine: first.pv.slice(0, 16),
   })
   if (token !== version) return
   if (!facts.checked) {
@@ -310,7 +313,9 @@ async function reviewMove(
 ) {
   const reply = data.candidates[0]
   if (!position.lastReason || (!reply && data.terminal !== "mate")) return
-  const step = moves.at(-1) || frames[n].move
+  const frame = frames[n]
+  if (!frame) return
+  const step = moves.at(-1) || frame.move
   const otherTurn = step.startsWith("!")
   const move = step.replace(/^!/, "")
   const parent = { ply: moves.length ? n : n - 1, moves: moves.slice(0, -1) }
@@ -330,7 +335,7 @@ async function reviewMove(
   }
   const entry = {
     move,
-    label: position.labels.at(-1) || frames[n].label,
+    label: position.labels.at(-1) || frame.label,
     reason,
     before,
     reply,
@@ -518,7 +523,7 @@ async function go(
     const steps = restoreLine ?? moves
     if (!line && steps.length) {
       const labels = steps.map((move, i) => {
-        const label = moveLabel(move, linePosition.labels[i])
+        const label = moveLabel(move, requiredAt(linePosition.labels, i))
           .replace(/^☗/, "▲")
           .replace(/^☖/, "△")
         return n + i + 1 + "手目 " + label
@@ -684,7 +689,7 @@ function playerSide(raw: string) {
         /^[ \t　]*(先手|後手)[ \t　]*[：:][ \t　]*プレイヤー(?:[ \t　]*(?:\(R\d+\)|（R\d+）))?[ \t　]*$/gm,
       ),
   ]
-  return players.length === 1 && players[0][1] === "後手" ? "w" : "b"
+  return players.length === 1 && players[0]?.[1] === "後手" ? "w" : "b"
 }
 function setLoading(pending: boolean) {
   $("mySide").disabled = pending
@@ -718,6 +723,7 @@ async function load(
       .join("\n")
     const game = await api(text)
     if (request !== loading || page !== location.href) return false
+    if (!game.frames[0]) throw Error("棋譜に開始局面がありません。")
     if (session && !game.frames[session.ply]) throw Error("保存した手数を復元できません。")
     cache.clear()
     kif = text

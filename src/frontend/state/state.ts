@@ -21,7 +21,7 @@ export type Trial = {
   trial: boolean
   otherTurn: boolean
 }
-export type Review = { pair: Trial[]; parent: { ply: number; moves: string[] } }
+export type Review = { pair: [Trial] | [Trial, Trial]; parent: { ply: number; moves: string[] } }
 
 export function analysisKey(n: number, moves: string[], otherTurn = false) {
   return [n, ...moves, otherTurn].join("/")
@@ -29,7 +29,7 @@ export function analysisKey(n: number, moves: string[], otherTurn = false) {
 
 export function createStudyCache() {
   const analyses = new Map<string, Balance>()
-  const trials = new Map<string, Trial[]>()
+  const trials = new Map<string, Review["pair"]>()
   function remember(key: string, result: Balance) {
     analyses.set(key, result)
     if (analyses.size > 100) analyses.delete(analyses.keys().next().value!)
@@ -58,7 +58,7 @@ export function createStudyCache() {
     },
     recordTrial(key: string, entry: Trial) {
       const other = trials.get(key)?.find((item) => item.move !== entry.move)
-      const pair = other ? [entry, other] : [entry]
+      const pair: Review["pair"] = other ? [entry, other] : [entry]
       trials.set(key, pair)
       if (trials.size > 256) trials.delete(trials.keys().next().value!)
       return pair

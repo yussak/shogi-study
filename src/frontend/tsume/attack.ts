@@ -1,3 +1,4 @@
+import { requiredAt } from "../../shared/arrays.ts"
 import { confirmExit, home, homeButton } from "./header.ts"
 import { Color, Position, Square, formatMove } from "tsshogi"
 import { createTimer } from "./timer.ts"
@@ -35,7 +36,7 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
   let since = 0
   const timer = createTimer(tick, 100)
   let unsaved: Run | undefined
-  const puzzle = ({ depth, index }: Question) => books[depth][index]
+  const puzzle = ({ depth, index }: Question) => requiredAt(books[depth], index)
   const best = (mode: Mode) =>
     runs.reduce(
       (max, r) => (r.mode === mode ? Math.max(max, stats(r).score) : max),
@@ -60,10 +61,10 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
     el("exit").onclick = () => window.parent.postMessage("back", "*")
     catalog
       .querySelectorAll<HTMLButtonElement>(".course")
-      .forEach((button, i) => (button.onclick = () => start(modes[i])))
+      .forEach((button, i) => (button.onclick = () => start(requiredAt(modes, i))))
     catalog
       .querySelectorAll<HTMLButtonElement>(".history")
-      .forEach((button, i) => (button.onclick = () => results(runs[i])))
+      .forEach((button, i) => (button.onclick = () => results(requiredAt(runs, i))))
     catalog.querySelector<HTMLButtonElement>("[data-home]")!.onclick = home
     window.scrollTo(0, 0)
   }
@@ -103,7 +104,9 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
           books[depth].forEach((_, index) => pool.push({ depth, index }))
       }
     }
-    current = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]
+    const index = Math.floor(Math.random() * pool.length)
+    current = requiredAt(pool, index)
+    pool.splice(index, 1)
     position = Position.newBySFEN(puzzle(current).sfen)!
     ply = 0
     source = ""
@@ -156,7 +159,7 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
     if (usi !== line[ply]) return record("不正解")
     position.doMove(position.createMoveByUSI(usi)!)
     if (++ply === line.length) return record("正解")
-    const reply = line[ply++]
+    const reply = requiredAt(line, ply++)
     position.doMove(position.createMoveByUSI(reply)!)
     source = ""
     diagram(position, reply.slice(2, 4))
@@ -231,8 +234,12 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
     catalog
       .querySelectorAll<HTMLButtonElement>(".history")
       .forEach((button, i) => {
-        button.disabled = !puzzle(ordered[i])
-        button.onclick = () => review(r, ordered[i])
+        const attempt = ordered[i]
+        if (!attempt || !books[attempt.depth][attempt.index]) {
+          button.disabled = true
+          return
+        }
+        button.onclick = () => review(r, attempt)
       })
     window.scrollTo(0, 0)
   }

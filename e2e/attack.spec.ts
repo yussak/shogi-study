@@ -156,3 +156,22 @@ test("結果からコース選択またはホームへ戻れる", async ({ page 
   await f.locator("[data-home]").click()
   await expect(page.locator("#home")).toBeVisible()
 })
+
+test("履歴のうち現在の問題集に存在しない問題だけ復習を無効にする", async ({ page }) => {
+  await page.evaluate(() => {
+    const date = Date.now()
+    const attempts = [999, 0].map((index) => ({
+      depth: 1, index, result: "不正解", ms: 1000,
+    }))
+    localStorage.setItem(
+      "shogi-study:attack:v1:" + date,
+      JSON.stringify({ mode: 1, date, attempts }),
+    )
+  })
+  await page.reload()
+  const f = page.frameLocator('iframe[data-depth="attack"]')
+  await f.locator(".history").click()
+  await expect(f.locator(".history").filter({ hasText: "第1000問" })).toBeDisabled()
+  await f.locator(".history").filter({ hasText: "第1問" }).click()
+  await expect(f.locator("#title")).toContainText("第1問")
+})

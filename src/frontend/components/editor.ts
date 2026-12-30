@@ -1,3 +1,4 @@
+import { requiredAt } from "../../shared/arrays.ts"
 import { $, message, pieceFace } from "./dom.ts"
 type Board = { cells: { code: string }[]; lastFrom?: number }
 type Names = Record<string, string>
@@ -26,7 +27,7 @@ const limits: Hands = { R: 2, B: 2, G: 4, S: 4, N: 4, L: 4, P: 18, K: 2 }
 const handTypes = Object.keys(limits).filter((t) => t !== "K")
 const white = (code: string) => code !== "" && code === code.toLowerCase()
 const owner = (code: string) => (white(code) ? "後手" : "先手")
-const coord = (i: number) => files[i % 9] + ranks[Math.floor(i / 9)]
+const coord = (i: number) => files.charAt(i % 9) + ranks.charAt(Math.floor(i / 9))
 
 function mustPromote(i: number, code: string) {
   const row = Math.floor(i / 9)
@@ -51,7 +52,9 @@ export function toKif(board: string[], hands: Hands, names: Names, side = "b") {
   const pawns = new Set()
   board.forEach((code, i) => {
     if (!code) return
-    counts[code.at(-1)!.toUpperCase()]--
+    const type = code.slice(-1).toUpperCase()
+    if (counts[type] === undefined) throw Error("不正な駒です。")
+    counts[type]--
     if (mustPromote(i, code))
       throw Error(
         coord(i) + "の駒は行き場がありません。成りと向きを確認してください。",
@@ -66,6 +69,7 @@ export function toKif(board: string[], hands: Hands, names: Names, side = "b") {
     const list = []
     for (const t of handTypes) {
       const n = hands[w ? t.toLowerCase() : t] || 0
+      if (counts[t] === undefined) throw Error("不正な持ち駒です。")
       counts[t] -= n
       if (n)
         list.push(
@@ -127,7 +131,7 @@ export function setupEditor(
     for (const [id, labels] of [
       ["scanFiles", files],
       ["scanRanks", ranks],
-    ]) {
+    ] as const) {
       const axis = Array.from(labels, (text) => {
         const label = document.createElement("span")
         label.textContent = text
@@ -155,7 +159,9 @@ export function setupEditor(
       if (!amount) continue
       const button = document.createElement("button")
       button.dataset.piece = code.toUpperCase()
-      const face = pieceFace(names[button.dataset.piece])
+      const name = names[button.dataset.piece]
+      if (!name) throw Error("不正な持ち駒です。")
+      const face = pieceFace(name)
       button.append(face)
       if (amount > 1) {
         const count = document.createElement("small")
@@ -189,7 +195,7 @@ export function setupEditor(
   }
   function tapSquare(i: number) {
     const cells = result.cells
-    const target = cells[i].code
+    const target = requiredAt(cells, i).code
     if (moving === undefined) {
       if (!target) {
         return
@@ -208,10 +214,12 @@ export function setupEditor(
     }
     if (typeof moving === "string") {
       if (target) return
-      hands[moving]--
+      const amount = hands[moving]
+      if (!amount) return
+      hands[moving] = amount - 1
       setPiece(i, moving)
     } else {
-      const code = cells[moving].code
+      const code = requiredAt(cells, moving).code
       if (target && white(target) !== white(code)) {
         const type = target.at(-1)!.toUpperCase()
         if (type === "K") {
@@ -219,7 +227,7 @@ export function setupEditor(
           return
         }
         const key = white(code) ? type.toLowerCase() : type
-        hands[key]++
+        hands[key] = (hands[key] ?? 0) + 1
         setPiece(moving, "")
       } else {
         setPiece(moving, target)

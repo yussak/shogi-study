@@ -16,6 +16,7 @@ export function renderCandidateScores(
     .querySelectorAll(".choice")
     .forEach((card, index) => {
       const c = candidates[index]
+      if (!c) return
       const points = card.querySelector<HTMLElement>(".pick b")!
       points.textContent =
         c.score.type === "cp"
