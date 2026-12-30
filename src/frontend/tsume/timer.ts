@@ -1,5 +1,5 @@
 // 検討画面の裏にある iframe では visibilitychange だけでは閉じたことが分からない。
-export function createTimer(onTick: (ms: number) => void) {
+export function createTimer(onTick: (ms: number) => void, interval = 1000) {
   const dialog = window.frameElement?.closest("dialog")
   let accumulated = 0
   let since: number | null = null
@@ -23,11 +23,15 @@ export function createTimer(onTick: (ms: number) => void) {
   document.addEventListener("visibilitychange", sync)
   setInterval(() => {
     if (since !== null) onTick(elapsed())
-  }, 1000)
+  }, interval)
   return {
     start() {
       accumulated = 0
       since = null
+      running = true
+      sync()
+    },
+    resume() {
       running = true
       sync()
     },

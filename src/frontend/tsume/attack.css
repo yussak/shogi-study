@@ -1,0 +1,85 @@
+.attack #catalog {
+  max-width: 520px;
+  padding: var(--page-pad) 12px;
+}
+.attack #catalog .tsume-header {
+  margin-bottom: 22px;
+}
+.attack #catalog h2 {
+  font-size: 17px;
+  margin: 26px 0 4px;
+}
+.attack #catalog p {
+  margin: 14px 0;
+  font-size: 14px;
+}
+.attack #catalog small {
+  color: #506b60;
+  font-weight: 500;
+}
+.attack .course,
+.attack .history,
+.attack #again {
+  display: flex;
+  width: 100%;
+  margin-top: 10px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.attack .course {
+  gap: 10px;
+  min-height: 68px;
+  font-size: 16px;
+}
+.attack .course small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.attack .score {
+  padding: 18px;
+  text-align: center;
+  background: #e5efe7;
+  border-radius: 12px;
+}
+.attack .score strong {
+  font-size: 26px;
+}
+.attack #catalog .score p {
+  margin: 0;
+}
+.attack #remaining {
+  font-size: 24px;
+  color: var(--ink);
+}
+.attack #remaining.urgent {
+  color: #ad381c;
+}
+.attack progress {
+  flex: 1;
+  width: 0;
+  accent-color: #186853;
+  margin-right: 10px;
+}
+.attack #skip,
+.attack .actions button {
+  min-width: 105px;
+}
+.attack .playing :is(#board > div, #hand .stock) {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.attack #hand .stock {
+  min-width: 38px;
+  height: var(--tray);
+  justify-content: center;
+}
+.attack .selected {
+  background: #96c99d;
+  box-shadow: inset 0 0 0 2px #185748;
+}
+@media (max-width: 779px) {
+  .attack #puzzle {
+    --board: clamp(185px, (100dvh - 290px) / 1.05, min(86vw, 420px));
+  }
+}

@@ -9,6 +9,7 @@ const titles = {
   import: "棋譜読み込み",
   tsume: "詰め将棋",
   random: "ランダム",
+  attack: "タイムアタック",
   one: "1手詰め",
   archive: "3手詰め",
   five: "5手詰め",
@@ -16,6 +17,7 @@ const titles = {
 type View = keyof typeof titles
 
 const books = [
+  { view: "attack", depth: "attack" },
   { view: "random", depth: "random" },
   { view: "one", depth: "1" },
   { view: "archive", depth: "3" },
@@ -70,6 +72,10 @@ export function setupNavigation(
     if (view !== "edit") $("scan").close()
     if (view !== "import") $("modal").close()
     const depth = bookDepth(view)
+    if (frame?.dataset.depth === "attack" && depth !== "attack") {
+      frame.remove()
+      frame = null
+    }
     if (frame?.dataset.depth === "random" && depth !== "random") {
       frame.contentWindow?.postMessage({ type: "stop" }, "*")
     }
@@ -144,6 +150,12 @@ export function setupNavigation(
   window.addEventListener("popstate", render)
   window.addEventListener("message", (event) => {
     if (!frame || event.source !== frame.contentWindow || !practice.open) return
+    if (event.data === "home") {
+      frame.remove()
+      frame = null
+      navigate("home")
+      return
+    }
     if (event.data === "ready") showProblem()
     if (event.data === "back") back("tsume")
     const depth = frame.dataset.depth
