@@ -85,9 +85,9 @@ test("ヒント利用と閲覧を問題別に保存し、解き直しで書き�
   await answer(page, ["４一龍", "同玉", "１二金"])
   for (let i = 0; i < 3; i++) await f.locator("[data-action=hint]").click()
   await expect(f.locator("aside").last()).toContainText("2 手")
-  await openPuzzle(page)
+  await f.locator("[data-action=resume]").click()
   await answer(page, ["４一龍", "４一玉", "４二金"])
-  await expect(f.locator(".result")).toContainText("ヒントあり正解")
+  await expect(f.locator(".result")).toContainText("ヒントあり正解 ・ 2回回答")
   await openPuzzle(page, 2)
   await expect(f.locator("#progress")).toContainText("第2問")
   await f.getByText("解答を見る").click()
@@ -310,13 +310,16 @@ test("盤と回答欄が一画面に収まり、ヒントの前後で位置と�
   }
 })
 
-test("一覧に戻ると入力と計測をリセットし、初回の回答回数とヒント履歴を保持する", async ({
+test("一覧に戻ると入力、計測、回答回数、ヒント履歴をリセットする", async ({
   page,
 }) => {
   await page.clock.install()
   const f = await openPuzzle(page)
   await answer(page, ["４一龍", "同玉", "１二金"])
   await f.locator("[data-action=hint]").click()
+  await expect(
+    page.evaluate(() => localStorage.getItem("shogi-study:daily:v1:#1")),
+  ).resolves.toBeNull()
   await page.clock.fastForward(15000)
   await f.locator("#list").click()
   const row = f.locator('[data-action="pick#1"]')
@@ -328,7 +331,29 @@ test("一覧に戻ると入力と計測をリセットし、初回の回答回�
   await expect(f.locator("#feedback")).toBeEmpty()
   await expect(f.locator("aside")).toHaveCount(0)
   await answer(page, ["４一龍", "同玉", "４二金"])
-  await expect(f.locator(".result")).toContainText("ヒントあり正解 ・ 2回回答")
+  await expect(f.locator(".result")).toContainText("自力正解 ・ 1回回答")
+  await expect(f.locator("#best")).not.toContainText("ヒントあり")
+})
+
+test("旧版の挑戦中の記録を無視し、解答閲覧時に今回の記録だけを保存する", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "shogi-study:daily:v1:#1",
+      JSON.stringify({ result: "挑戦中", attempts: 4, hints: 3 }),
+    )
+  })
+  const f = await openPuzzle(page)
+  await answer(page, ["４一龍", "同玉", "１二金"])
+  await f.locator("[data-action=hint]").click()
+  await f.locator("[data-action=resume]").click()
+  await f.getByText("解答を見る").click()
+  await openArchive(page)
+  await expect(f.locator('[data-action="pick#1"] small')).toHaveText(
+    "初回 解答閲覧 ・ 回答 1回 ・ ヒント 1段階",
+  )
 })
 
 test("一覧の閲覧時間を計測せず、手数を選び直すと一覧へ戻る", async ({
@@ -537,6 +562,7 @@ test("1手詰のヒント、再回答、解説と手数別の記録", async ({ p
   await one.locator("[data-action=miss]").click()
   await one.locator("[data-action=step2]").click()
   await one.locator("#list").click()
+  await expect(one.locator("#catalog")).toBeVisible()
   await page.reload()
   await expect(one.locator(".summary")).toContainText("正解 1 / 30")
   await one.locator("[data-action=back]").click()
