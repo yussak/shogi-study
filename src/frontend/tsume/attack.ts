@@ -1,4 +1,5 @@
 import { Color, Position, Square, formatMove } from "tsshogi"
+import { createTimer } from "./timer.ts"
 import { diagram } from "./diagram.ts"
 import {
   loadRuns,
@@ -30,9 +31,8 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
   let position: Position
   let ply = 0
   let source = ""
-  let deadline = 0
   let since = 0
-  let timer = 0
+  const timer = createTimer(tick, 100)
   let unsaved: Run | undefined
   const puzzle = ({ depth, index }: Question) => books[depth][index]
   const best = (mode: Mode) =>
@@ -74,13 +74,8 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
     game.classList.add("playing")
     el("list").textContent = "中止"
     el("list").onclick = () => {
-      el("modal").innerHTML =
-        '<h2>挑戦を中止しますか？</h2><p>記録は残りません。時間は進みます。</p><button id="abort">中止する</button>'
-      el("abort").onclick = () => {
-        stop()
-        menu()
-      }
-      modal.showModal()
+      stop()
+      menu()
     }
     el("title").textContent = label(mode)
     el("timing").innerHTML =
@@ -89,10 +84,9 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
       '<div class="heading"><b id="notice" role="status"></b><button id="skip">スキップ</button></div>'
     el("skip").onclick = () => record("スキップ")
     window.scrollTo(0, 0)
-    deadline = performance.now() + limit
+    timer.start()
     next("駒を選んでください")
     tick()
-    timer = window.setInterval(tick, 100)
   }
 
   function next(message: string) {
@@ -109,24 +103,23 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
     diagram(position, "")
     el("notice").textContent = message
     el("problemNumber").textContent = stats(run).score + "問正解"
-    since = performance.now()
+    since = timer.elapsed()
   }
 
   function stop() {
-    clearInterval(timer)
-    deadline = 0
+    timer.stop()
     modal.close()
     game.classList.remove("playing")
   }
 
   function tick() {
-    if (!deadline) return false
-    const left = deadline - performance.now()
+    if (!game.classList.contains("playing")) return false
+    const left = limit - timer.elapsed()
     if (left <= 0) {
       run.attempts.push({
         ...current,
         result: "時間切れ",
-        ms: Math.max(0, deadline - since),
+        ms: Math.max(0, limit - since),
       })
       stop()
       if (!saveRun(run)) unsaved = run
@@ -144,7 +137,7 @@ export function timeAttack(books: Record<Depth, readonly Puzzle[]>) {
 
   function record(result: Attempt["result"]) {
     if (!tick()) return
-    run.attempts.push({ ...current, result, ms: performance.now() - since })
+    run.attempts.push({ ...current, result, ms: timer.elapsed() - since })
     next(
       result === "正解" ? "○ 正解" : result === "不正解" ? "× 不正解" : result,
     )

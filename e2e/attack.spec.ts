@@ -77,3 +77,44 @@ test("全手数ミックスで全90問を重複なく詰ませられる", async 
   }, lines)
   await expect(f.locator("#problemNumber")).toHaveText("90問正解")
 })
+
+test("中止すると確認なしでコース選択に戻り、記録は残らない", async ({
+  page,
+}) => {
+  const f = page.frameLocator('iframe[data-depth="attack"]')
+  await f.locator(".course").first().click()
+  await f.locator('#hand [data-from="G*"]').click()
+  await f.locator('[data-square="5b"]').click()
+  await expect(f.locator("#problemNumber")).toHaveText("1問正解")
+  await f.getByRole("button", { name: "中止" }).click()
+  await expect(f.locator(".course").first()).toBeVisible()
+  await page.clock.fastForward(181000)
+  await page.reload()
+  await expect(f.locator(".course").first()).toContainText("自己ベスト　0問")
+  await expect(f.locator(".history")).toHaveCount(0)
+})
+
+test("別タブにいる間は残り時間と解答時間を止める", async ({ page }) => {
+  const f = page.frameLocator('iframe[data-depth="attack"]')
+  const clock = f.locator("#remaining")
+  const hide = (hidden: boolean) =>
+    clock.evaluate((element, value) => {
+      const doc = element.ownerDocument
+      Object.defineProperty(doc, "hidden", { configurable: true, value })
+      doc.dispatchEvent(new Event("visibilitychange"))
+    }, hidden)
+  await f.locator(".course").first().click()
+  await page.clock.fastForward(10000)
+  await hide(true)
+  const before = await clock.innerText()
+  await page.clock.fastForward(200000)
+  await expect(clock).toHaveText(before)
+  await hide(false)
+  await page.clock.fastForward(5000)
+  await expect(clock).not.toHaveText(before)
+  await f.locator("#skip").click()
+  await page.clock.fastForward(180000)
+  await expect(
+    f.locator(".history").filter({ hasText: "スキップ" }),
+  ).toHaveText(/　1[5-9]\.\d秒/)
+})
