@@ -106,7 +106,7 @@ test("途中の玉の移動が非合法でも、飛成後の自分の手で龍�
   expect(pieceChoices(puzzle.sfen, answers)[4]).not.toContain("+R")
 })
 
-test("3手詰でも入力途中の成りを次の候補に反映する", () => {
+test("3手詰めでも入力途中の成りを次の候補に反映する", () => {
   for (const [piece, code] of Object.entries({
     歩: "+P",
     香: "+L",

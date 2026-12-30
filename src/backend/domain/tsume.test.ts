@@ -11,7 +11,7 @@ for (const [depth, book] of [
   [5, fivePuzzles],
 ] as const) {
   for (const [i, puzzle] of book.entries()) {
-    test(`${depth}手詰 第${i + 1}問の正解と失敗例`, () => {
+    test(`${depth}手詰め 第${i + 1}問の正解と失敗例`, () => {
       expect(solve(puzzle.sfen, depth)).toEqual(puzzle.line)
       const p = initialPosition(puzzle.sfen)
       const first = after(p, puzzle.miss[0])
@@ -22,14 +22,14 @@ for (const [depth, book] of [
     })
   }
 }
-test("3手で詰む問題を5手詰に含めない", () => {
+test("3手で詰む問題を5手詰めに含めない", () => {
   expect(() => solve(puzzles[0].sfen, 5)).toThrow()
 })
 
 const solveThree = (sfen: string) => solve(sfen, 3)
-test("1手詰、複数の初手、複数の最終手を除外", () => {
+test("1手詰め、複数の初手、複数の最終手を除外", () => {
   expect(() => solveThree("8k/6+R2/9/9/9/9/9/9/9 b Sr2b4g3s4n4l18p 1")).toThrow(
-    "1手詰",
+    "1手詰め",
   )
   for (const i of [2, 4]) {
     expect(() =>
