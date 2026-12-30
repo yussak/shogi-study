@@ -1,0 +1,67 @@
+name: Test and coverage
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [vitest, e2e]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        if: matrix.suite == 'vitest'
+        run: npm run check
+      - name: Install Chromium and Japanese fonts
+        if: matrix.suite == 'e2e'
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-match sans-serif:lang=ja
+      # Vitest's pretest builds the production assets. Playwright builds with source maps.
+      - name: Build and test
+        run: npm run coverage:${{ matrix.suite }}
+      - name: Summarize scenarios
+        if: "!cancelled() && matrix.suite == 'e2e' && hashFiles('coverage/e2e/scenarios.json') != ''"
+        run: npm run coverage:scenarios
+      - name: Check report files
+        run: |
+          if [[ "${{ matrix.suite }}" == vitest ]]; then
+            test -s coverage/vitest/index.html
+            test -s coverage/vitest/coverage-summary.json
+          else
+            test -s coverage/e2e/code/index.html
+            test -s coverage/e2e/code/coverage-report.json
+            test -s coverage/e2e/scenarios.json
+          fi
+      - name: Save coverage and failure diagnostics
+        if: "!cancelled()"
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: coverage-${{ matrix.suite }}-${{ github.sha }}
+          path: |
+            coverage/${{ matrix.suite }}/
+            test-results/
+          retention-days: 7
+          if-no-files-found: error
