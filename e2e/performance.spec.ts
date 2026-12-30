@@ -27,8 +27,8 @@ test("本譜を往復しても同じ局面を再取得せず、変更のない�
   expect(requests).toEqual([3, 2])
   await page.selectOption("#mySide", "b")
   await expect(page.locator("#board > button").first()).toHaveAttribute("data-square", "9a")
-  await page.click('[data-square="8c"]')
-  await expect(page.locator('[data-square="8d"]')).toHaveClass(/valid/)
+  await page.click('[data-square="8d"]')
+  await expect(page.locator('[data-square="8e"]')).toHaveClass(/valid/)
 })
 
 test("ヒントと回答を往復しても詰め将棋の初形を描画し直さない", async ({ page }) => {
