@@ -26,7 +26,7 @@
     "build": "vite build src/frontend --outDir ../../dist --emptyOutDir && vite build src/frontend/tsume --outDir ../../../dist/tsume --base ./ --emptyOutDir",
     "prestart": "npm run build",
     "pretest": "npm run build",
-    "coverage:vitest": "npm test -- --coverage --testTimeout=30000",
+    "coverage:vitest": "npm test -- --coverage --mode coverage",
     "coverage:e2e": "playwright test --config playwright.coverage.config.ts",
     "coverage:scenarios": "node scripts/scenarios.ts"
   },

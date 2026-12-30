@@ -1,7 +1,8 @@
 import { defineConfig } from "vitest/config"
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   test: {
+    tags: [{ name: "tsume-five", timeout: mode === "coverage" ? 30000 : undefined }],
     coverage: {
       provider: "v8",
       reportOnFailure: true,
@@ -11,4 +12,4 @@ export default defineConfig({
       reporter: ["text-summary", "html", "json-summary"],
     },
   },
-})
+}))
