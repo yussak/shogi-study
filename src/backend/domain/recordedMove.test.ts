@@ -76,3 +76,20 @@ test.each([
     expect(hint(before, usi)).not.toBe(unknownReason)
   }
 })
+
+test("角を打った場合は利きの届く先を示し、移動元を仮定しない", () => {
+  const sfen = "lnsgk2nl/1r4gs1/p1pppp1pp/6p2/1p7/2P4P1/PP1PPPP1P/1S5R1/LN1GKGSNL b Bb 1"
+  const reason = hint(sfen, "B*8d")
+  expect(reason).toContain("８四")
+  expect(reason).toContain("相手の７三の歩")
+  expect(reason).toContain("自分の５七の歩")
+  expect(reason).not.toContain("６二")
+  expect(reason).not.toContain("空き")
+})
+
+test("新しい利きがない玉と香の移動でも、失った利きを確認できる", () => {
+  const king = "ln1g3nl/1r3kg2/p1p1ppspp/3ps1p2/1p5P1/2P1SP3/PPSPP1P1P/3K3R1/LN1G1G1NL w Bb 1"
+  const lance = "l5knl/1r3gg2/2n1ppspp/p1pps1p2/1p5P1/P1PPSPP2/1PS1P1N1P/2GKG2R1/LN6L w Bb 1"
+  expect(hint(king, "4b4a")).toContain("４三")
+  expect(hint(lance, "9a9b")).toContain("９一")
+})

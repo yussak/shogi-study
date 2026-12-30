@@ -1,12 +1,27 @@
-import { Position, Square, pieceTypeToStringForMove as name } from "tsshogi"
+import { type PieceType, Position, Square, pieceTypeToStringForMove as name } from "tsshogi"
 import { label } from "../../shared/moveIntent.ts"
 
 // 狙いが読めない場合は、移動した駒の利きや空いた地点に限って説明する。
-export function moveEffect(before: Position, after: Position, from: Square, to: Square) {
+export function moveEffect(before: Position, after: Position, from: Square | PieceType, to: Square) {
   const piece = after.board.at(to)!
   const side = piece.color
   const forward = side === "black" ? -1 : 1
   const ahead = new Square(to.file, to.rank + forward)
+  const reaches = (s: Square) => after.listAttackers(s).some((a) => a.equals(to))
+  if (!(from instanceof Square)) {
+    // 打った駒の利きだけを拾う。遠くのマスでも途中に駒があれば含めない。
+    const squares = Square.all.filter(reaches)
+    const occupied = squares.filter((s) => after.board.at(s))
+    const targets = occupied.length ? occupied : squares
+    if (!targets.length) return
+    const points = targets.slice(0, 4).map((s) => {
+      const target = after.board.at(s)
+      if (!target) return label(s)
+      const owner = target.color === side ? "自分" : "相手"
+      return owner + "の" + label(s) + "の" + name(target.type)
+    })
+    return `${label(to)}に打った${name(piece.type)}が${points.join("・")}に利きます。`
+  }
   if (piece.type === "pawn" && ahead.valid) {
     const fact = `${label(to)}の歩が${label(ahead)}に利きます。`
     if (to.file === 5 && ahead.rank === 5 && !after.board.at(ahead)) {
@@ -43,9 +58,22 @@ export function moveEffect(before: Position, after: Position, from: Square, to: 
   }
   const coversNewSquare = (s: Square) =>
     !s.equals(from) &&
-    after.listAttackers(s).some((a) => a.equals(to)) &&
+    reaches(s) &&
     !before.listAttackers(s).some((a) => a.equals(from))
   const target = ahead.valid && coversNewSquare(ahead) ? ahead : Square.all.find(coversNewSquare)
   if (target)
     return `${label(to)}の${name(piece.type)}が、新たに${label(target)}に利きます。`
+  if (piece.type === "king") {
+    const lost = Square.all.filter((s) =>
+      !s.equals(to) && !reaches(s) && before.listAttackers(s).some((a) => a.equals(from)),
+    )
+    if (lost.length)
+      return `${label(to)}に玉を移すと、${lost.map(label).join("・")}には玉の利きが届かなくなります。`
+  }
+  if (piece.type === "lance") {
+    const ray = Square.all.filter(reaches)
+    const end = ray.find((s) => after.board.at(s) || s.rank === (forward === -1 ? 1 : 9))
+    if (end)
+      return `${label(from)}を空けて${label(to)}に香を進めます。香の利きは${label(end)}まで届きます。`
+  }
 }

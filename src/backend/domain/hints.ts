@@ -19,7 +19,7 @@ export function hint(sfen: string, usi: string) {
   const before = Position.newBySFEN(sfen)!
   const move = before.createMoveByUSI(usi)!
   const after = before.clone()
-  if (!(move.from instanceof Square) || !after.doMove(move)) return reason
+  if (!after.doMove(move)) return reason
   return moveEffect(before, after, move.from, move.to) ?? reason
 }
 
