@@ -17,13 +17,14 @@ function handRow(position: Position, color: Color) {
 }
 export function diagram(position: Position, dest: string) {
   const [board] = position.sfen.split(" ")
+  if (!board) throw Error("盤面がありません。")
   const cells = board.split("/").flatMap((rank, y) =>
     rank
       .replace(/\d/g, (n) => ".".repeat(+n))
       .match(/\+?./g)!
       .map((code, x) => {
-        const pos = 9 - x + "abcdefghi"[y]
-        const label = 9 - x + "一二三四五六七八九"[y]
+        const pos = 9 - x + "abcdefghi".charAt(y)
+        const label = 9 - x + "一二三四五六七八九".charAt(y)
         return `<div data-square="${pos}" class="${pos === dest ? "active" : ""}" aria-label="${label}${code === "." ? "空き" : (code === code.toUpperCase() ? "先手" : "後手") + names[code.toUpperCase()]}">${code === "." ? "" : piece(code)}</div>`
       }),
   )

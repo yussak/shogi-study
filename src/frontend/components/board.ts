@@ -15,7 +15,7 @@ export const names: Record<string, string> = {
   "+B": "馬",
   "+R": "龍",
 }
-const promotionNames: Record<string, string[]> = {
+const promotionNames: Record<string, [string, string]> = {
   P: ["歩兵", "と金"],
   L: ["香車", "成香"],
   N: ["桂馬", "成桂"],
@@ -25,13 +25,15 @@ const promotionNames: Record<string, string[]> = {
 }
 export function positionName(square: string) {
   return (
-    "０１２３４５６７８９"[Number(square[0])] +
-    "一二三四五六七八九"["abcdefghi".indexOf(square[1])]
+    "０１２３４５６７８９".charAt(Number(square.charAt(0))) +
+    "一二三四五六七八九".charAt("abcdefghi".indexOf(square.charAt(1)))
   )
 }
 export function promote(piece: string, done: (plus: string) => void) {
   const dialog = $("promotion")
-  const [plain, promoted] = promotionNames[piece]
+  const options = promotionNames[piece]
+  if (!options) throw Error("成れない駒です。")
+  const [plain, promoted] = options
   $("plainPiece").textContent = plain
   $("promotedPiece").textContent = promoted
   dialog.returnValue = "cancel"
@@ -41,12 +43,17 @@ export function promote(piece: string, done: (plus: string) => void) {
   }
   dialog.showModal()
 }
+function pieceName(code: string) {
+  const name = names[code]
+  if (!name) throw Error("不正な駒です。")
+  return name
+}
 export function makeCell(piece: string, flipped = false) {
   const cell = document.createElement("button")
   cell.className = "cell"
   if (piece && piece !== ".") {
     cell.dataset.piece = piece.toUpperCase()
-    cell.append(pieceFace(names[cell.dataset.piece]))
+    cell.append(pieceFace(pieceName(cell.dataset.piece)))
     cell.classList.toggle("away", (piece === piece.toLowerCase()) !== flipped)
     cell.classList.toggle("promoted", piece.startsWith("+"))
   }
@@ -82,7 +89,7 @@ export function drawBoard(
   function choose(from?: string, to?: string) {
     if (source && to) {
       const moves = legal.filter((m) => m.startsWith(source + to))
-      if (moves.length === 1) return play(moves[0])
+      if (moves.length === 1 && moves[0]) return play(moves[0])
       if (moves.length === 2) {
         const piece =
           $("board").querySelector<HTMLElement>(".chosen")!.dataset.piece!
@@ -98,24 +105,26 @@ export function drawBoard(
     highlight()
   }
   const [diagram, side, hand] = current.split(" ")
+  if (!diagram || !side || !hand) throw Error("局面の形式が正しくありません。")
   $("turn").textContent = (side === "w") === reverse ? "自分の番" : "相手の番"
   for (const white of [false, true]) {
     const h = $(white === reverse ? "near" : "far")
     const b = h.querySelector("b")!
     b.style.visibility = "visible"
     b.textContent = white ? "△後手" : "▲先手"
-    const pieces = Array.from(hand.matchAll(/(\d*)([a-z])/gi))
-      .filter((m) => (m[2] === m[2].toLowerCase()) === white)
-      .map((m) => {
+    const pieces = Array.from(hand.matchAll(/\d*[a-z]/gi))
+      .map(([token]) => ({ code: token.slice(-1), countText: token.slice(0, -1) }))
+      .filter(({ code }) => (code === code.toLowerCase()) === white)
+      .map(({ code, countText }) => {
         const piece = document.createElement("button")
-        const name = names[m[2].toUpperCase()]
+        const name = pieceName(code.toUpperCase())
         piece.append(pieceFace(name))
-        if (m[1]) {
+        if (countText) {
           const count = document.createElement("small")
-          count.textContent = m[1]
+          count.textContent = countText
           piece.append(count)
         }
-        piece.dataset.piece = m[2].toUpperCase()
+        piece.dataset.piece = code.toUpperCase()
         const prefix = white === (side === "w") ? "" : "!"
         piece.dataset.from = prefix + piece.dataset.piece + "*"
         piece.onclick = () => choose(piece.dataset.from)
@@ -124,7 +133,7 @@ export function drawBoard(
           (white ? "後手" : "先手") +
             "の持ち駒の" +
             name +
-            (m[1] ? m[1] + "枚" : ""),
+            (countText ? countText + "枚" : ""),
         )
         return piece
       })

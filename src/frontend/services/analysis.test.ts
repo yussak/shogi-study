@@ -1,3 +1,4 @@
+import { requiredAt } from "../../shared/arrays.ts"
 import { afterEach, expect, test, vi } from "vitest"
 import { analysisKey, createStudyCache } from "../state/state.ts"
 import { createAnalysisService } from "./analysis.ts"
@@ -64,7 +65,7 @@ test("通信失敗後も同じ局面の評価値を取得でき、詳細解析�
   const queued = evaluate(0, [], 1)
   await expect(first).rejects.toThrow("通信失敗")
   await expect(queued).resolves.toEqual(score)
-  expect(JSON.parse(send.mock.calls[1][1].body)).toMatchObject({ scoreOnly: true })
+  expect(JSON.parse(requiredAt(send.mock.calls, 1)[1].body)).toMatchObject({ scoreOnly: true })
   expect(cache.candidates(analysisKey(0, []))).toBeUndefined()
   await expect(analysis(0, [], 1)).resolves.toEqual(result)
   expect(cache.candidates(analysisKey(0, []))).toEqual(result)
