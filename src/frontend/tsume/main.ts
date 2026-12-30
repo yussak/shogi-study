@@ -15,11 +15,12 @@ import {
 } from "../../shared/answers.ts"
 
 const el = (id: string) => document.getElementById(id)!
-const requested = Number(new URLSearchParams(location.search).get("tsume"))
-const depth = requested === 1 || requested === 5 ? requested : 3
-const puzzles = { 1: onePuzzles, 3: threePuzzles, 5: fivePuzzles }[depth]
-document.body.dataset.depth = String(depth)
-el("title").textContent = depth + "手詰"
+const requested = new URLSearchParams(location.search).get("tsume")
+const mixed = requested === "random"
+const books = { 1: onePuzzles, 3: threePuzzles, 5: fivePuzzles }
+const depths = [1, 3, 5] as const
+type Depth = (typeof depths)[number]
+let depth: Depth = depths.find((d) => String(d) === requested) ?? 3
 const modal = document.querySelector("dialog")!
 type RecordState = {
   hints: number
@@ -29,19 +30,28 @@ type RecordState = {
   result: "自力正解" | "ヒントあり正解" | "解答閲覧" | "挑戦中"
 }
 const fresh = (): RecordState => ({ hints: 0, attempts: 0, result: "挑戦中" })
-const bookKeys = puzzles.map((_, i) => "#" + (i + 1))
-// 既存の問題番号別の記録と互換性を保つ。
-const bookName = { 1: "one", 3: "daily", 5: "five" }[depth]
-const storageKey = `shogi-study:${bookName}:v1:`
+// 手数別の一覧とランダムで同じ問題の記録を共有する。
+const problems = new Map<string, { depth: Depth; index: number; storageKey: string }>()
+const keysByStorage = new Map<string, string>()
+for (const d of mixed ? depths : [depth]) {
+  const name = { 1: "one", 3: "daily", 5: "five" }[d]
+  books[d].forEach((_, index) => {
+    const number = "#" + (index + 1)
+    const key = mixed ? d + number : number
+    const storageKey = `shogi-study:${name}:v1:${number}`
+    problems.set(key, { depth: d, index, storageKey })
+    keysByStorage.set(storageKey, key)
+  })
+}
+const bookKeys = [...problems.keys()]
 const cache = new Map<string, RecordState>()
 let temporary = false
 function readRecords() {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)!
-      if (!key.startsWith(storageKey)) continue
-      const problemKey = key.slice(storageKey.length)
-      if (!bookKeys.includes(problemKey)) continue
+      const problemKey = keysByStorage.get(key)
+      if (!problemKey) continue
       const r = JSON.parse(localStorage.getItem(key)!)
       if (
         ["自力正解", "ヒントあり正解", "解答閲覧", "挑戦中"].includes(
@@ -61,7 +71,7 @@ function readRecords() {
 }
 readRecords()
 window.addEventListener("storage", (event) => {
-  if (event.key?.startsWith(storageKey)) readRecords()
+  if (event.key && keysByStorage.has(event.key)) readRecords()
 })
 let randomOrder = false
 let remaining: string[] = []
@@ -115,7 +125,7 @@ function update(result?: RecordState["result"], attempt = false) {
   } else if (!first) return
   cache.set(key, state)
   try {
-    localStorage.setItem(storageKey + key, JSON.stringify(state))
+    localStorage.setItem(problems.get(key)!.storageKey, JSON.stringify(state))
   } catch {
     temporary = true
   }
@@ -154,7 +164,7 @@ function diagram(position: Position, dest: string) {
   el("hand").innerHTML = handRow(position, Color.BLACK)
 }
 function render() {
-  const p = puzzles[index]
+  const p = books[depth][index]
   const pos = Position.newBySFEN(p.sfen)!
   const moves = failed ? p.miss : p.line
   let shown = pos.clone()
@@ -167,7 +177,10 @@ function render() {
   })
   diagram(shown, step > 0 ? moves[step - 1].slice(2, 4) : "")
   const r = record()
-  el("problemNumber").textContent = `第${index + 1}問`
+  const hiddenDepth = mixed && !correct && step < 0
+  document.body.dataset.depth = String(answers.length)
+  el("title").textContent = hiddenDepth ? "ランダム" : depth + "手詰め"
+  el("problemNumber").textContent = hiddenDepth ? "" : `第${index + 1}問`
   const status =
     r && r.result !== "挑戦中"
       ? `<small class="result">初回結果　${r.result} ・ ${r.attempts}回回答</small>`
@@ -178,7 +191,7 @@ function render() {
     "next",
     randomOrder
       ? "次もランダム"
-      : index === puzzles.length - 1
+      : index === bookKeys.length - 1
         ? "第1問へ"
         : "次の問題",
     "primary",
@@ -214,6 +227,10 @@ function render() {
   }
   el("content").innerHTML =
     `<div id="answers">${answers.map(fields).join("")}</div>
+  ${mixed ? `<div class="actions">
+    ${answers.length > 1 ? button("shorten", "− 2手削除") : ""}
+    ${answers.length < 5 ? button("extend", "＋ 2手追加") : ""}
+  </div>` : ""}
   <div id="feedback" role="status">${feedback}</div>${notice}
   <div class="actions">${button("hint", bulb + "ヒント")}${button("submit", lastPrefix !== null ? "再回答する" : "回答する", "primary")}${reveal}</div>`
   function refreshPieces(from: number) {
@@ -279,11 +296,13 @@ function start(problemKey: string) {
   playKey = problemKey
   finishedMs = undefined
   timer.start()
-  index = bookKeys.indexOf(problemKey)
-  reportProblem()
+  const problem = problems.get(problemKey)!
+  depth = problem.depth
+  index = problem.index
+  if (!mixed) reportProblem()
   step = -1
   failed = correct = false
-  answers = blank(depth)
+  answers = blank(mixed ? 1 : depth)
   lastPrefix = null
   feedback = ""
   showHints = false
@@ -310,14 +329,14 @@ function archive() {
     })
     .join("")
   el("catalog").innerHTML = `<div class="catalog-head">
-    <div class="heading">${button("back", "戻る")}<h1>${depth}手詰</h1>${button("help", "使い方")}</div>
+    <div class="heading">${button("back", "戻る")}<h1>${depth}手詰め</h1>${button("help", "使い方")}</div>
     <div class="summary"><b>正解 ${bookKeys.filter((k) => cache.get(k)?.bestMs !== undefined).length} / ${bookKeys.length}</b>${button("random", "ランダムに解く", "primary")}</div>
     <div class="columns"><span>問題番号</span><span>状態</span><span>最短タイム</span></div></div>
     <div class="archive">${rows}</div>
     <small>${temporary ? "記録はこの画面内のみです。" : "記録はこのブラウザに保存されます。"}</small>`
   window.scrollTo(0, 0)
 }
-el("list").onclick = () => window.parent.postMessage("list", "*")
+el("list").onclick = () => window.parent.postMessage(mixed ? "back" : "list", "*")
 function help() {
   el("modal").innerHTML = `<h2>使い方</h2>
     ${depth === 1 ? "<p>玉を詰ます１手の筋・段・駒を選びます。成れる駒を動かすときは、補足で「成」か「不成」を選びます。ヒントは２つあります。</p>" : `<p>直前の手と同じマスに指すときは、筋で「同」を選べます。盤上の同じ種類の駒もそのマスに動けるときは、持ち駒を打つ手に「打」を付けます。</p>
@@ -354,15 +373,21 @@ document.addEventListener("click", (event) => {
     return randomOrder
       ? pickRandom()
       : start(bookKeys[(index + 1) % bookKeys.length])
+  if (a === "extend" || a === "shorten") {
+    if (a === "extend") answers.push(...blank(2))
+    else answers.splice(-2)
+    feedback = ""
+  }
   if (a === "submit") {
-    if (!complete(answers, depth)) {
-      feedback =
-        depth === 1
+    if (!complete(answers, answers.length)) {
+      feedback = mixed
+        ? "すべての手の筋・段・駒を入力してください。"
+        : depth === 1
           ? "１手目の筋・段・駒を入力してください。"
           : (depth === 5 ? "５" : "３") + "手すべての筋・段・駒を入力してください。"
     } else {
-      lastPrefix = prefixLength(puzzles[index], answers)
-      correct = lastPrefix === depth
+      lastPrefix = prefixLength(books[depth][index], answers)
+      correct = answers.length === depth && lastPrefix === depth
       if (correct) finishedMs = timer.stop()
       feedback = correct
         ? "正解です！"
@@ -396,14 +421,24 @@ function reportProblem() {
   window.parent.postMessage({ type: "problem", number: index + 1 }, "*")
 }
 if (window.parent === window) {
-  location.replace("../?tsume=" + depth)
+  location.replace("../?tsume=" + (mixed ? "random" : depth))
 } else {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !modal.open)
-      window.parent.postMessage(el("puzzle").hidden ? "back" : "list", "*")
+      window.parent.postMessage(mixed || el("puzzle").hidden ? "back" : "list", "*")
   })
   window.addEventListener("message", (event) => {
-    if (event.source !== window.parent || event.data?.type !== "show") return
+    if (event.source !== window.parent) return
+    if (mixed && event.data?.type === "stop") {
+      timer.stop()
+      el("puzzle").hidden = true
+      return
+    }
+    if (event.data?.type !== "show") return
+    if (mixed) {
+      if (el("puzzle").hidden) pickRandom()
+      return
+    }
     const key = "#" + event.data.problem
     if (!bookKeys.includes(key)) return archive()
     randomOrder = false

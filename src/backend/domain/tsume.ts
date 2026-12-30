@@ -63,7 +63,7 @@ export function solve(sfen: string, depth: 1 | 3 | 5) {
   const p = initialPosition(sfen)
   const line = winningLine(p, depth)
   if (!line?.length) throw Error("解が一意ではありません")
-  if (line.length !== depth) throw Error(line.length + "手詰")
+  if (line.length !== depth) throw Error(line.length + "手詰め")
   if (
     line
       .reduce(after, p)

@@ -212,7 +212,7 @@ test("ホームから手数を選び、一覧から手数選択とホームに�
     expect(box!.height).toBeGreaterThan(600)
     await expect(
       page.frameLocator(".practice iframe").locator("#catalog h1"),
-    ).toContainText("3手詰")
+    ).toContainText("3手詰め")
     await page
       .frameLocator(".practice iframe")
       .locator("[data-action=back]")
@@ -426,10 +426,10 @@ test("駒の候補は手番ごとに重複を除き、成りや同玉を反映�
   await expect(f.locator("#diagram")).toHaveJSProperty("innerHTML", initial)
 })
 
-test("5手詰の再回答、解説と手数別の記録", async ({ page }) => {
+test("5手詰めの再回答、解説と手数別の記録", async ({ page }) => {
   await page.goto("/?tsume=5")
   const five = page.frameLocator('iframe[data-depth="5"]')
-  await expect(five.locator("#catalog h1")).toContainText("5手詰")
+  await expect(five.locator("#catalog h1")).toContainText("5手詰め")
   await expect(five.locator(".archive button")).toHaveCount(30)
   await five.locator('[data-action="pick#1"]').click()
   await expect(five.locator(".move")).toHaveCount(5)
@@ -463,7 +463,7 @@ test("5手詰の再回答、解説と手数別の記録", async ({ page }) => {
   await expect(five.getByLabel("1手目の筋")).toHaveValue("")
 })
 
-test("5手詰の盤と回答欄が一画面に収まる", async ({ page }) => {
+test("5手詰めの盤と回答欄が一画面に収まる", async ({ page }) => {
   await page.goto("/?tsume=5")
   const f = page.frameLocator(".practice iframe")
   await f.locator('[data-action="pick#1"]').click()
@@ -493,7 +493,7 @@ test("途中に誤答があっても飛成の後に龍を入力できる", async
 })
 
 for (const depth of [3, 5]) {
-  test(`${depth}手詰で「同」を選んだ行の段だけグレーアウトする`, async ({ page }) => {
+  test(`${depth}手詰めで「同」を選んだ行の段だけグレーアウトする`, async ({ page }) => {
     await page.goto(`/?tsume=${depth}&problem=1`)
     const f = page.frameLocator(".practice iframe")
     const file = f.getByLabel("2手目の筋")
@@ -512,7 +512,7 @@ for (const depth of [3, 5]) {
   })
 }
 
-test("1手詰のヒント、再回答、解説と手数別の記録", async ({ page }) => {
+test("1手詰めのヒント、再回答、解説と手数別の記録", async ({ page }) => {
   await page.goto("/")
   await page.locator(".tsume-link").click()
   await page.locator("#one-move").click()
@@ -561,4 +561,32 @@ test("検討と詰め将棋で盤の木目と駒の意匠を共有する", async
   await page.goto("/?example=opening")
   await page.waitForSelector("#board .piece i")
   expect(await page.locator("#board").evaluate(appearance)).toEqual(expected)
+})
+
+test("ランダムは手数を伏せて出題し、記録を手数別の一覧に反映する", async ({ page }) => {
+  // 全90問のうち31問目（3手詰めの第1問）を選ぶ。
+  await page.addInitScript(() => { Math.random = () => 0.334 })
+  await page.goto("/?view=tsume")
+  await page.getByRole("button", { name: "ランダム" }).click()
+  const f = page.frameLocator('iframe[data-depth="random"]')
+  await expect(f.locator("#title")).toHaveText("ランダム")
+  await expect(f.locator("#problemNumber")).toBeEmpty()
+  await expect(f.locator(".move")).toHaveCount(1)
+  await answer(page, ["４一龍"])
+  await expect(f.locator("#feedback")).toContainText("不正解")
+  await f.locator("[data-action=extend]").click()
+  await f.locator("[data-action=extend]").click()
+  await expect(f.locator(".move")).toHaveCount(5)
+  await f.locator("[data-action=shorten]").click()
+  await expect(f.locator(".move").first().locator("[name=piece]")).toHaveValue("龍")
+  await answer(page, ["４一龍", "同玉", "４二金"])
+  await expect(f.locator("#title")).toHaveText("3手詰め")
+  await f.locator("[data-action=next]").click()
+  await expect(f.locator("#title")).toHaveText("ランダム")
+  await f.locator("[data-action=show]").click()
+  await expect(f.locator("#title")).toHaveText("1手詰め")
+  await f.locator("#list").click()
+  await page.locator("#three-moves").click()
+  const three = page.frameLocator('iframe[data-depth="3"]')
+  await expect(three.locator('[data-action="pick#1"]')).toContainText("正解済")
 })
