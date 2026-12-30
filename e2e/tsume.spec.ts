@@ -618,3 +618,32 @@ test("ランダムは手数を伏せて出題し、記録を手数別の一覧�
   const three = page.frameLocator('iframe[data-depth="3"]')
   await expect(three.locator('[data-action="pick#1"]')).toContainText("正解済")
 })
+
+test("ランダムの手順を増減しても盤面と操作ボタンは動かず、回答欄だけがスクロールする", async ({ page }) => {
+  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto("/?tsume=random")
+    const f = page.frameLocator(".practice iframe")
+    const board = f.locator("#board")
+    const rows = f.locator("#answers")
+    const submit = f.locator("[data-action=submit]")
+    await expect(board).toBeVisible()
+    const initial = await board.boundingBox()
+    const controls = await submit.boundingBox()
+    for (const count of [3, 5, 3, 1]) {
+      const action = count > await f.locator(".move").count() ? "extend" : "shorten"
+      await f.locator(`[data-action=${action}]`).click()
+      await expect(f.locator(".move")).toHaveCount(count)
+      expect(await board.boundingBox()).toEqual(initial)
+      expect(await submit.boundingBox()).toEqual(controls)
+      await expect(submit).toBeInViewport({ ratio: 1 })
+      await expect(f.locator(".move").last()).toBeInViewport({ ratio: 1 })
+      expect(await rows.evaluate(e => e.scrollTop > 0)).toBe(count === 5)
+      if (count === 5) {
+        await rows.evaluate(e => { e.scrollTop = 0 })
+        await expect(f.locator(".move").first()).toBeInViewport({ ratio: 1 })
+        expect(await board.boundingBox()).toEqual(initial)
+      }
+    }
+  }
+})
