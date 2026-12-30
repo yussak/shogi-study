@@ -6,6 +6,7 @@ import {
 } from "tsshogi"
 import { label, unknownReason } from "../../shared/moveIntent.ts"
 import { legalMoves } from "../../shared/legalMoves.ts"
+import { development } from "./development.ts"
 import { quietMove } from "./quietMove.ts"
 
 export { label }
@@ -15,13 +16,16 @@ export function hint(sfen: string, usi: string) {
   return explainMove(sfen, usi).reason
 }
 
-export function explainMove(
+export function explainMove(sfen: string, usi: string, ...steps: string[]) {
+  return explainLine(sfen, [usi, ...steps])
+}
+
+export function explainLine(
   sfen: string,
-  usi: string,
-  reply?: string,
-  follow?: string,
-  ...tail: string[]
+  pv: string[],
+  alternatives: { rank: number; pv: string[] }[] = [],
 ) {
+  const [usi, reply, follow, ...tail] = pv.slice(0, 5)
   const prior = Position.newBySFEN(sfen)!
   const p = prior.clone()
   const m = p.createMoveByUSI(usi)!
@@ -373,7 +377,10 @@ export function explainMove(
   if (continuation)
     return { purpose: "", reason: "読み筋では相手の応手の後、" + captureLine }
   return (
-    quietMove(prior, p, origin, m.to) ?? { purpose: "", reason: unknownReason }
+    quietMove(prior, p, origin, m.to) ??
+    (origin instanceof Square
+      ? development(prior, p, origin, m.to, pv.slice(1, 5), alternatives)
+      : undefined) ?? { purpose: "", reason: unknownReason }
   )
 }
 

@@ -52,9 +52,9 @@ test("飛車先と端歩は後ろから利いている駒を確認する", () =>
   )
   expect(explainMove(root, "1g1f").reason).toContain("１九の香")
   expect(explainMove(root, "5i6h").reason).toContain("７九の銀")
-  expect(explainMove("8k/9/9/9/9/9/7P1/7S1/K6R1 b - 1", "2g2f").reason).toBe(
-    unknownReason,
-  )
+  const blocked = explainMove("8k/9/9/9/9/9/7P1/7S1/K6R1 b - 1", "2g2f")
+  expect(blocked.reason).toContain("２八の銀")
+  expect(blocked.reason).not.toContain("飛車")
   expect(explainMove("8k/9/9/9/9/9/8P/9/K8 b - 1", "1g1f").reason).toBe(
     unknownReason,
   )
@@ -143,4 +143,50 @@ test("初手の駒を取られた後、取り返した別の駒を追跡しな�
     1,
   )
   expect(result.candidates[0].reason).not.toContain("5手目")
+})
+
+test("銀の進出先は歩の位置と読み筋に合わせて説明する", () => {
+  const p = new Position()
+  expect(explainMove(p.sfen, "3i3h").reason).toContain("２七の歩")
+  for (const move of ["2g2f", "8c8d"]) p.doMove(p.createMoveByUSI(move)!)
+  expect(explainMove(p.sfen, "3i3h").reason).toContain("今の配置なら次に２七")
+  expect(explainMove(p.sfen.replace(" b ", " w "), "7a7b").reason).toContain(
+    "次に８三",
+  )
+  const result = summarize(
+    [
+      "info depth 8 multipv 1 score cp 20 pv 3i3h 8d8e 3h2g",
+      "info depth 8 multipv 2 score cp 10 pv 7g7f 8d8e 3i3h",
+    ],
+    "3i3h",
+    p.sfen,
+    2,
+  )
+  expect(result.candidates[0].reason).toContain(
+    "3手目に３八の銀が２七に進みます。第2候補",
+  )
+})
+
+test("同じ手数で攻撃できる駒を比較し、短い読み筋では比較を省く", () => {
+  const start = "8k/9/9/9/2p6/9/9/5S3/K8 b - 1"
+  const reason = (pv: string) =>
+    summarize(
+      [
+        "info depth 8 multipv 1 score cp 30 pv 4h5g 1a1b 5g6f",
+        "info depth 8 multipv 2 score cp 10 pv " + pv,
+      ],
+      "4h5g",
+      start,
+      2,
+    ).candidates[0].reason
+  expect(reason("4h3g 1a1b 3g2f")).toContain(
+    "７五の歩に狙いを付けます。第2候補",
+  )
+  expect(reason("4h3g")).not.toContain("第2候補")
+})
+
+test("玉の隣にある歩の守りが増える手を説明する", () => {
+  expect(
+    explainMove("8k/9/9/9/9/9/9/4P1S2/4K4 b - 1", "3h4g").reason,
+  ).toContain("５八を支えます")
 })

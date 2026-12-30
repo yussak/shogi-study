@@ -1,5 +1,5 @@
 import type { Score } from "../../../shared/types/contracts.ts"
-import { explainMove } from "../../domain/hints.ts"
+import { explainLine } from "../../domain/hints.ts"
 import { Position, formatMove } from "tsshogi"
 
 export const sfen =
@@ -56,7 +56,7 @@ export function summarize(
     const row = parseInfo(line)
     if (row && row.depth <= depth) rows.set(row.rank, row)
   }
-  const candidates = Array.from({ length: limit }, (_, i) => {
+  const ranked = Array.from({ length: limit }, (_, i) => {
     const row = rows.get(i + 1)
     if (!row || row.depth !== rows.get(1)?.depth)
       throw new Error("Incomplete MultiPV")
@@ -64,10 +64,17 @@ export function summarize(
     return {
       ...row,
       move: row.pv[0],
-      ...explainMove(start, row.pv[0], ...row.pv.slice(1, 5)),
       notation,
     }
   })
+  const candidates = ranked.map((row) => ({
+    ...row,
+    ...explainLine(
+      start,
+      row.pv,
+      ranked.filter((other) => other !== row),
+    ),
+  }))
   if (
     candidates[0].move !== bestmove ||
     new Set(candidates.map((c) => c.move)).size !== limit
