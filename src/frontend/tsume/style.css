@@ -1,4 +1,5 @@
 @import "../board.css";
+@import "./attack.css";
 
 * {
   box-sizing: border-box;

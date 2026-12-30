@@ -1,5 +1,7 @@
 import "../dismiss.ts"
-import { Color, Position, formatMove, pieceTypeToSFEN } from "tsshogi"
+import { diagram } from "./diagram.ts"
+import { timeAttack } from "./attack.ts"
+import { Position, formatMove } from "tsshogi"
 import { onePuzzles } from "../../shared/tsumeOne.ts"
 import { fivePuzzles } from "../../shared/tsumeFive.ts"
 import { puzzles as threePuzzles } from "../../shared/tsume.ts"
@@ -124,35 +126,6 @@ const bulb =
   '<svg viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9ZM10 21h4"/></svg>'
 const button = (id: string, label: string, cls = "") =>
   `<button class="${cls}" data-action="${id}">${label}</button>`
-const piece = (code: string) =>
-  `<span class="piece ${code === code.toLowerCase() ? "away" : ""} ${code.startsWith("+") ? "red" : ""}"><i>${names[code.toUpperCase()]}</i></span>`
-function handRow(position: Position, color: Color) {
-  const pieces = position
-    .hand(color)
-    .counts.filter(({ count }) => count > 0)
-    .map(({ type, count }) => {
-      const code = pieceTypeToSFEN(type)
-      return `<span class="stock" aria-label="${names[code]}${count}枚">${piece(code)}${count > 1 ? `<b>${count}</b>` : ""}</span>`
-    })
-    .join("")
-  return `<span class="stock-list">${pieces}</span>`
-}
-function diagram(position: Position, dest: string) {
-  const [board] = position.sfen.split(" ")
-  const cells = board.split("/").flatMap((rank, y) =>
-    rank
-      .replace(/\d/g, (n) => ".".repeat(+n))
-      .match(/\+?./g)!
-      .map((code, x) => {
-        const pos = 9 - x + "abcdefghi"[y]
-        const label = 9 - x + "一二三四五六七八九"[y]
-        return `<div class="${pos === dest ? "active" : ""}" aria-label="${label}${code === "." ? "空き" : (code === code.toUpperCase() ? "先手" : "後手") + names[code.toUpperCase()]}">${code === "." ? "" : piece(code)}</div>`
-      }),
-  )
-  el("board").innerHTML = cells.join("")
-  el("whiteHand").innerHTML = handRow(position, Color.WHITE)
-  el("hand").innerHTML = handRow(position, Color.BLACK)
-}
 let answerScroll = 0
 function render() {
   const p = books[depth][index]
@@ -412,7 +385,9 @@ document.addEventListener("click", (event) => {
 function reportProblem() {
   window.parent.postMessage({ type: "problem", number: index + 1 }, "*")
 }
-if (window.parent === window) {
+if (requested === "attack") {
+  timeAttack(books)
+} else if (window.parent === window) {
   location.replace("../?tsume=" + (mixed ? "random" : depth))
 } else {
   document.addEventListener("keydown", (event) => {

@@ -1,0 +1,79 @@
+import { onePuzzles } from "../src/shared/tsumeOne.ts"
+import { puzzles } from "../src/shared/tsume.ts"
+import { fivePuzzles } from "../src/shared/tsumeFive.ts"
+import { expect, test } from "@playwright/test"
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0
+  })
+  await page.clock.install()
+  await page.goto("/?view=tsume")
+  await page.getByRole("button", { name: /タイムアタック/ }).click()
+})
+
+test("5手詰めの自動応手、成り、記録と復習", async ({ page }) => {
+  const f = page.frameLocator('iframe[data-depth="attack"]')
+  await f.locator(".course").filter({ hasText: "5手詰め" }).click()
+  await f.locator('#hand [data-from="N*"]').click()
+  await f.locator('[data-square="2c"]').click()
+  await expect(f.locator('[data-square="2a"]')).toHaveText("玉")
+  await f.locator('[data-square="2c"]').click()
+  await f.locator('[data-square="3a"]').click()
+  await f.locator('#hand [data-from="L*"]').click()
+  await f.locator('[data-square="1b"]').click()
+  await expect(f.locator("#problemNumber")).toHaveText("1問正解")
+  await f.locator("#skip").click()
+  await page.clock.fastForward(181000)
+  await expect(f.locator(".score")).toContainText("1問正解")
+  await expect(f.locator(".history")).toHaveCount(3)
+  await page.reload()
+  await expect(f.locator(".course").nth(2)).toContainText("自己ベスト　1問")
+  await f.locator(".history").click()
+  await f.locator(".history").last().click()
+  for (let i = 0; i < 5; i++) await f.locator("#forward").click()
+  await expect(f.locator('[data-square="1b"]')).toHaveText("香")
+})
+
+test("ミックスでは手数を隠し、誤答で次へ進む", async ({ page }) => {
+  const f = page.frameLocator('iframe[data-depth="attack"]')
+  await f.locator(".course").last().click()
+  await expect(f.locator("#title")).toHaveText("全手数ミックス")
+  await f.locator('#hand [data-from="G*"]').click()
+  await f.locator('[data-square="4b"]').click()
+  await expect(f.locator("#notice")).toHaveText("× 不正解")
+  await page.clock.fastForward(181000)
+  await expect(f.locator(".score")).toContainText("正答率 0%")
+  await expect(f.locator(".history")).toHaveCount(2)
+})
+
+test("全手数ミックスで全90問を重複なく詰ませられる", async ({ page }) => {
+  const f = page.frameLocator('iframe[data-depth="attack"]')
+  await f.locator(".course").last().click()
+  // 乱数を0に固定すると、残りの先頭から順に出題される。
+  const lines = [...onePuzzles, ...puzzles, ...fivePuzzles].map((p) => p.line)
+  await f.locator("#puzzle").evaluate((game, lines) => {
+    const click = (selector: string) =>
+      game.ownerDocument.querySelector<HTMLElement>(selector)!.click()
+    for (const [i, line] of lines.entries()) {
+      for (let j = 0; j < line.length; j += 2) {
+        const usi = line[j]
+        const from = usi.slice(0, 2)
+        click(
+          from.endsWith("*")
+            ? `#hand [data-from="${from}"]`
+            : `[data-square="${from}"]`,
+        )
+        click(`[data-square="${usi.slice(2, 4)}"]`)
+        if (game.ownerDocument.querySelector("dialog[open]"))
+          click(usi.endsWith("+") ? "#plus" : "#plain")
+      }
+      if (
+        game.querySelector("#problemNumber")!.textContent !==
+        i + 1 + "問正解"
+      )
+        throw Error("第" + (i + 1) + "問 " + line.join(" "))
+    }
+  }, lines)
+  await expect(f.locator("#problemNumber")).toHaveText("90問正解")
+})
