@@ -68,12 +68,13 @@ export function positionalIntent(
     if (i % 2 === 0) {
       if (tracked?.equals(m.to)) {
         // 突いた歩が相手の歩に取られ、直後に同じ地点で取り返す手順。
+        const nextMove = steps[i + 1]
         if (
           piece.type === "pawn" &&
           m.pieceType === "pawn" &&
-          i + 1 < steps.length
+          nextMove !== undefined
         ) {
-          const take = line.createMoveByUSI(steps[i + 1])
+          const take = line.createMoveByUSI(nextMove)
           if (
             take &&
             take.to.equals(to) &&
@@ -242,7 +243,7 @@ export function positionalIntent(
       !canMove(before, from, s),
   )
   if (
-    paths.length &&
+    paths[0] &&
     (paths.length > 1 || paths[0].file !== to.file || forward.length > 1)
   ) {
     const choices = points(paths.slice(0, 3))

@@ -7,7 +7,7 @@ export function initialPosition(sfen: string) {
     !p ||
     p.color !== Color.BLACK ||
     p.board.isChecked(Color.WHITE) ||
-    !/^([^kK]*k[^kK]*)$/.test(sfen.split(" ")[0]) ||
+    !/^([^kK]*k[^kK]*)$/.test(sfen.split(" ")[0] ?? "") ||
     Object.entries(countNotExistingPieces(p)).some(
       ([type, n]) => n !== (type === "king" ? 1 : 0),
     )

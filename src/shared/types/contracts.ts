@@ -1,7 +1,9 @@
+import type { NonEmpty } from "../arrays.ts"
+
 export type Score =
   { type: "cp"; value: number } | { type: "mate"; value: number | "+" | "-" }
 export type Game = {
-  frames: { sfen: string; label: string; move: string }[]
+  frames: NonEmpty<{ sfen: string; label: string; move: string }>
   result: string
 }
 export type Candidate = {
@@ -10,9 +12,9 @@ export type Candidate = {
   depth: number
   rank: number
   score: Score
-  pv: string[]
+  pv: NonEmpty<string>
   move: string
-  notation: string[]
+  notation: NonEmpty<string>
 }
 export type PositionResult = {
   sfen: string

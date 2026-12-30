@@ -11,8 +11,8 @@ test("飛車の共通の狙いと位置による手筋の違い", () => {
     ["R*8a"],
   ])
   expect(facts.common).toEqual(["３一の金を狙う"])
-  expect(facts.rows[1].note).toContain("７七飛成")
-  expect(facts.rows[2].note).toContain("８六の金")
+  expect(facts.rows[1]?.note).toContain("７七飛成")
+  expect(facts.rows[2]?.note).toContain("８六の金")
   expect(root.sfen).toBe(before)
 })
 test("同じ手、違法な手、手番の変更、長すぎる読み筋を拒否", () => {
@@ -31,7 +31,7 @@ test("同じ手、違法な手、手番の変更、長すぎる読み筋を拒�
 
 test("７一飛なら７七への銀打ちの王手に飛車で対応できる", () => {
   const rows = compareLines(root, [["R*6a"], ["R*7a"], ["R*8a"]]).rows
-  expect(rows[1].note).toContain("７七銀打")
-  expect(rows[1].note).toContain("７一の飛")
-  expect(rows[0].note).not.toContain("７七銀打")
+  expect(rows[1]?.note).toContain("７七銀打")
+  expect(rows[1]?.note).toContain("７一の飛")
+  expect(rows[0]?.note).not.toContain("７七銀打")
 })

@@ -1,3 +1,4 @@
+import { isNonEmpty } from "../../../shared/arrays.ts"
 import type { Score } from "../../../shared/types/contracts.ts"
 import { explainLine } from "../../domain/hints.ts"
 import { Position, formatMove } from "tsshogi"
@@ -17,7 +18,9 @@ export function parseInfo(line: string) {
   const rank = line.match(/\bmultipv (\d+)\b/)?.[1] ?? "1"
   const score = line.match(/\bscore (cp|mate) ([+-]?\d+|[+-])(?= |$)/)
   const moves = line.match(/\bpv (.+)$/)
-  if (!d || !rank || !score || !moves) return
+  if (!d?.[1] || !rank || !score?.[2] || !moves?.[1]) return
+  const pv = moves[1].trim().split(/\s+/)
+  if (!isNonEmpty(pv) || !pv[0]) return
   const raw = score[2]
   if (score[1] === "cp" && !Number.isInteger(Number(raw))) return
   return {
@@ -29,7 +32,7 @@ export function parseInfo(line: string) {
           type: "mate",
           value: raw === "+" || raw === "-" ? raw : Number(raw),
         }) satisfies Score,
-    pv: moves[1].trim().split(/\s+/),
+    pv,
   }
 }
 
@@ -61,6 +64,7 @@ export function summarize(
     if (!row || row.depth !== rows.get(1)?.depth)
       throw new Error("Incomplete MultiPV")
     const notation = replay(row.pv, start)
+    if (!isNonEmpty(notation)) throw new Error("Empty PV")
     return {
       ...row,
       move: row.pv[0],
@@ -76,6 +80,7 @@ export function summarize(
     ),
   }))
   if (
+    !isNonEmpty(candidates) ||
     candidates[0].move !== bestmove ||
     new Set(candidates.map((c) => c.move)).size !== limit
   )

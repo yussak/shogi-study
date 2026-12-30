@@ -8,6 +8,7 @@ import { label } from "./hints.ts"
 
 function describe(root: Position, line: string[]) {
   const p = root.clone()
+  if (!line[0]) throw Error("Empty line")
   const first = p.createMoveByUSI(line[0])
   if (!first || first.usi !== line[0] || !p.isValidMove(first))
     throw Error("Invalid move")
@@ -133,7 +134,7 @@ function difference(a: Line, b: Line) {
   const distinct = a.reach.filter(
     (s) => !b.reach.some((t) => t.equals(s)) && !s.equals(b.first.to),
   )
-  if (distinct.length) {
+  if (distinct[0]) {
     const defense = cover(a, distinct)
     if (defense) return defense
     const file = distinct.every((s) => s.file === a.first.to.file)
@@ -177,13 +178,15 @@ export function compareLines(root: Position, lines: unknown) {
   )
     throw Error("Invalid comparison")
   const all = lines.map((l) => describe(root, l))
-  const common = [...all[0].effects].filter((e) =>
+  const [first, second] = all
+  if (!first || !second) throw Error("Invalid comparison")
+  const common = [...first.effects].filter((e) =>
     all.every((a) => a.effects.has(e)),
   )
   return {
     common: common.slice(0, 2),
     rows: all.map((a, i) => {
-      const b = all[i ? 0 : 1]
+      const b = i ? first : second
       return {
         title: a.title,
         note: difference(a, b),

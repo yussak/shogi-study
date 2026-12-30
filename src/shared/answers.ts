@@ -34,10 +34,10 @@ export function pieceChoices(sfen: string, answers: Answer[]) {
   const pos = Position.newBySFEN(sfen)!
   let last: Move | undefined
   let replay = true
-  const pending = [new Set<string>(), new Set<string>()]
+  const pending = [new Set<string>(), new Set<string>()] as const
   return answers.map(({ file, rank, piece, suffix }, i) => {
     const side = i % 2 === 0 ? Color.BLACK : Color.WHITE
-    const codes = new Set(pending[i % 2])
+    const codes = new Set(pending[side === Color.BLACK ? 0 : 1])
     for (const square of pos.board.listSquaresByColor(side))
       codes.add(pieceTypeToSFEN(pos.board.at(square)!.type))
     for (const { type, count } of pos.hand(side).counts)
@@ -59,7 +59,7 @@ export function pieceChoices(sfen: string, answers: Answer[]) {
     if (!replay && suffix === "成") {
       const type = stringToPieceType(piece)
       if (type && isPromotable(type) && codes.has(pieceTypeToSFEN(type)))
-        pending[i % 2].add(pieceTypeToSFEN(promotedPieceType(type)))
+        pending[side === Color.BLACK ? 0 : 1].add(pieceTypeToSFEN(promotedPieceType(type)))
     }
     return codes
   })

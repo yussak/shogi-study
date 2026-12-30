@@ -105,7 +105,7 @@ const endgame = `後手の持駒：銀　
 先手の持駒：金　
 先手番
 手数----指手---------消費時間--`
-let frames: Game["frames"] = [],
+let frames: Game["frames"][number][] = [],
   ply = 0,
   kif = "",
   reverse = false,
