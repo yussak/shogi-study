@@ -1,4 +1,4 @@
-import { $, span } from "./dom.ts"
+import { $, pieceFace, span } from "./dom.ts"
 export const names: Record<string, string> = {
   P: "歩",
   L: "香",
@@ -46,7 +46,7 @@ export function makeCell(piece: string, flipped = false) {
   cell.className = "cell"
   if (piece && piece !== ".") {
     cell.dataset.piece = piece.toUpperCase()
-    cell.append(span(names[cell.dataset.piece]))
+    cell.append(pieceFace(names[cell.dataset.piece]))
     cell.classList.toggle("away", (piece === piece.toLowerCase()) !== flipped)
     cell.classList.toggle("promoted", piece.startsWith("+"))
   }
@@ -109,7 +109,7 @@ export function drawBoard(
       .map((m) => {
         const piece = document.createElement("button")
         const name = names[m[2].toUpperCase()]
-        piece.append(span(name))
+        piece.append(pieceFace(name))
         if (m[1]) {
           const count = document.createElement("small")
           count.textContent = m[1]

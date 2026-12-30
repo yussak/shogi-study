@@ -523,3 +523,21 @@ test("1手詰のヒント、再回答、解説と手数別の記録", async ({ p
   const three = page.frameLocator('iframe[data-depth="3"]')
   await expect(three.locator(".summary")).toContainText("正解 0 / 30")
 })
+
+test("検討と詰め将棋で盤の木目と駒の意匠を共有する", async ({ page }) => {
+  function appearance(board: Element) {
+    const face = getComputedStyle(board.querySelector(".piece i")!)
+    return {
+      wood: getComputedStyle(board, "::before").backgroundImage,
+      edge: getComputedStyle(board).boxShadow,
+      shape: face.clipPath,
+      finish: face.backgroundImage,
+      font: face.fontFamily,
+    }
+  }
+  const puzzle = await openPuzzle(page)
+  const expected = await puzzle.locator("#board").evaluate(appearance)
+  await page.goto("/?example=opening")
+  await page.waitForSelector("#board .piece i")
+  expect(await page.locator("#board").evaluate(appearance)).toEqual(expected)
+})

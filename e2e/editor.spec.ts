@@ -43,10 +43,10 @@ test("編集を開くと平手が表示され、対局と同じ駒を選んで�
   await page.waitForSelector("#board .away span")
   const style = (id: string) =>
     page.locator(id).evaluate((el) => {
-      const piece = getComputedStyle(el.querySelector(".away span")!)
+      const piece = getComputedStyle(el.querySelector(".away .piece i")!)
       return [
         getComputedStyle(el).backgroundImage,
-        getComputedStyle(el.querySelector(".cell")!).border,
+        getComputedStyle(el.querySelector(".cell")!).borderRight,
         piece.clipPath,
         piece.backgroundImage,
         piece.transform,

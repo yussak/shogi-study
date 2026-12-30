@@ -1,4 +1,4 @@
-import { $, message } from "./dom.ts"
+import { $, message, pieceFace } from "./dom.ts"
 type Board = { cells: { code: string }[]; lastFrom?: number }
 type Names = Record<string, string>
 type Hands = Record<string, number>
@@ -155,8 +155,7 @@ export function setupEditor(
       if (!amount) continue
       const button = document.createElement("button")
       button.dataset.piece = code.toUpperCase()
-      const face = document.createElement("span")
-      face.textContent = names[button.dataset.piece]
+      const face = pieceFace(names[button.dataset.piece])
       button.append(face)
       if (amount > 1) {
         const count = document.createElement("small")

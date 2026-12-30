@@ -49,3 +49,12 @@ export const span = (text: string) => {
   s.textContent = text
   return s
 }
+
+export function pieceFace(name: string) {
+  const piece = span("")
+  piece.className = "piece"
+  const face = document.createElement("i")
+  face.textContent = name
+  piece.append(face)
+  return piece
+}
