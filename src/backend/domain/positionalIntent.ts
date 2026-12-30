@@ -35,7 +35,7 @@ function compare(
   return ""
 }
 
-export function development(
+export function positionalIntent(
   before: Position,
   after: Position,
   from: Square,

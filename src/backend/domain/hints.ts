@@ -6,7 +6,7 @@ import {
 } from "tsshogi"
 import { label, unknownReason } from "../../shared/moveIntent.ts"
 import { legalMoves } from "../../shared/legalMoves.ts"
-import { development } from "./development.ts"
+import { positionalIntent } from "./positionalIntent.ts"
 import { quietMove } from "./quietMove.ts"
 
 export { label }
@@ -381,7 +381,7 @@ export function explainLine(
   return (
     quietMove(prior, p, origin, m.to) ??
     (origin instanceof Square
-      ? development(prior, p, origin, m.to, steps, alternatives)
+      ? positionalIntent(prior, p, origin, m.to, steps, alternatives)
       : undefined) ?? { purpose: "", reason: unknownReason }
   )
 }
