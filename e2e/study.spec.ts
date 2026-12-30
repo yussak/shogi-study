@@ -278,6 +278,26 @@ test("初回読み込みから解析完了まで盤面と手数操作の位置�
   after.forEach((top, i) => expect(Math.abs(top - before[i])).toBeLessThan(1))
 })
 
+test("後手で再開しても相手の初手５六歩の意味を確認できる", async ({ page }) => {
+  await page.goto("/")
+  await page.click("#study")
+  await page.click("#open")
+  await page.fill("#input", `手合割：平手
+先手：Lv11 ひよ音 7級
+後手：プレイヤー(R939)
+手数----指手---------消費時間--
+1 ５六歩(57)
+*#定跡手
+2 中断`)
+  await page.click("#load")
+  await expect(page.locator("#turn")).toHaveText("自分の番")
+  await page.click("#analyze")
+  const review = page.locator("#review")
+  await expect(review).toContainText("５五", { timeout: 30000 })
+  await expect(review).toContainText("中飛車も選べます")
+  await expect(review).not.toContainText("特定できません")
+})
+
 for (const name of ["プレイヤー(R939)", "プレイヤー（R939）"]) {
   test(`ぴよ将棋の後手：${name}を自分として中断局面を開く`, async ({ page }) => {
     await page.goto("/")

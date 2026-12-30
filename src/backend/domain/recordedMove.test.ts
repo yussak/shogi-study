@@ -2,6 +2,7 @@ import { Position } from "tsshogi"
 import { expect, test } from "vitest"
 import { legalMoves } from "../../shared/legalMoves.ts"
 import { unknownReason } from "../../shared/moveIntent.ts"
+import { reviewLine } from "../services/analysis.ts"
 import { hint } from "./hints.ts"
 import { describePosition, loadGame } from "../services/game.ts"
 
@@ -47,4 +48,31 @@ test("香の移動、玉の前進、歩の利きを区別し、裏付けのな�
   expect(hint(root, "5i5h")).toContain("５七")
   expect(hint(root, "4g4f")).toContain("４五")
   expect(hint("8k/9/9/9/9/9/4P4/9/K8 b - 1", "5g5f")).not.toContain("中飛車")
+})
+
+test("実戦手と検討手の応手をつなぎ、手番を変えた仮想の応手は除外する", () => {
+  const start = "手合割：平手\n手数----指手---------消費時間--"
+  const kif = start + "\n1 ５六歩(57)\n2 中断"
+  for (const study of [loadGame(kif, 1), loadGame(start, 0, ["5g5f"])]) {
+    if (!("branch" in study)) throw Error("棋譜を復元できません")
+    expect(reviewLine(study, ["3c3d", "5f5e"])).toContain("５六の歩が５五")
+    expect(reviewLine(study, ["8c8d", "7g7f"])).toBe(unknownReason)
+  }
+  const reversed = loadGame(kif, 1, [], true)
+  if (!("branch" in reversed)) throw Error("棋譜を復元できません")
+  expect(reviewLine(reversed, ["5f5e"])).toBeUndefined()
+})
+
+test.each([
+  ['角換わり','7g7f 8c8d 2g2f 8d8e 8h7g 3c3d 7i8h 4a3b 7g2b+ 3a2b 8h7g 2b3c'],
+  ['四間飛車','7g7f 3c3d 2g2f 4c4d 2f2e 2b3c 3i4h 8b4b 5i6h 5a6b 6h7h 6b7b'],
+  ['中飛車','5g5f 3c3d 2h5h 8c8d 5f5e 8d8e 7g7f 6a5b 8h7g 5a4b'],
+  ['相掛かり','2g2f 8c8d 2f2e 8d8e 6i7h 4a3b 2e2d 2c2d 2h2d P*2c']
+])("%s の序盤例を一手ずつ確認する", (_, line) => {
+  const p = new Position()
+  for (const usi of line.split(" ")) {
+    const before = p.sfen
+    expect(p.doMove(p.createMoveByUSI(usi)!)).toBe(true)
+    expect(hint(before, usi)).not.toBe(unknownReason)
+  }
 })
