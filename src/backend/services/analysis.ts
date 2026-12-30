@@ -4,7 +4,9 @@ import type {
 } from "../../shared/types/contracts.ts"
 import { trends } from "../domain/positionNotes.ts"
 import { analyze } from "../infrastructure/engine/engine.ts"
-import type { Study } from "./game.ts"
+import { unknownReason } from "../../shared/moveIntent.ts"
+import { explainMove } from "../domain/hints.ts"
+import { lastMove, type Study } from "./game.ts"
 
 let busy = false
 export function runAnalysis(
@@ -20,10 +22,18 @@ export function runAnalysis(
   })
 }
 
-export async function analyzePosition(
-  { game, ply, branch }: Study,
-  scoreOnly: boolean,
-) {
+// 実戦手が着手前の上位候補に入らなくても、着手後の読み筋をつなげられる。
+export function reviewLine(study: Study, pv: string[]) {
+  const last = lastMove(study)
+  // 手番を反転して調べた仮想局面の読み筋は、実戦手に連結しない。
+  if (!last || !pv.length || study.branch.sfen.split(" ")[1] === last.previous.split(" ")[1]) return
+  const { previous, move } = last
+  if (explainMove(previous, move).reason !== unknownReason) return
+  return explainMove(previous, move, ...pv).reason
+}
+
+export async function analyzePosition(study: Study, scoreOnly: boolean) {
+  const { game, ply, branch } = study
   const data = branch.engineStart
     ? await runAnalysis(
         branch.engineStart,
@@ -48,6 +58,7 @@ export async function analyzePosition(
     } satisfies Evaluation
   return {
     ...data,
+    reviewReason: reviewLine(study, data.candidates[0]?.pv ?? []),
     trends: trends(branch.position, data.candidates),
   } satisfies AnalysisResult
 }

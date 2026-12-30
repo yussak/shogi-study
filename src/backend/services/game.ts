@@ -41,16 +41,22 @@ export function loadGame(
   }
 }
 
-export function describePosition({ game, ply, branch }: Study): PositionResult {
-  const legal = studyMoves(branch.position)
+export function lastMove({ game, ply, branch }: Study) {
   const move = branch.history.at(-1) || game.frames[ply].move
   const previous = branch.history.length
     ? branch.previous
     : game.frames[ply - 1]?.sfen
+  return move && previous ? { move, previous } : undefined
+}
+
+export function describePosition(study: Study): PositionResult {
+  const { game, ply, branch } = study
+  const legal = studyMoves(branch.position)
+  const last = lastMove(study)
   return {
     sfen: branch.sfen,
     labels: branch.labels,
-    lastReason: move && previous ? hint(previous, move) : null,
+    lastReason: last ? hint(last.previous, last.move) : null,
     legal,
     notes: positionNotes(
       branch.position,

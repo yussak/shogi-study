@@ -317,13 +317,16 @@ async function reviewMove(
     // Keep the current analysis usable if the previous position failed.
   }
   if (token !== version) return
+  let reason = position.lastReason
+  if (data.reviewReason !== undefined || reason === unknownReason) {
+    const candidate = before?.candidates.find((c) => c.move === move)
+    const line = [candidate?.reason, data.reviewReason].find((r) => r && r !== unknownReason)
+    if (line) reason = reason === unknownReason ? line : reason + line
+  }
   const entry = {
     move,
     label: position.labels.at(-1) || frames[n].label,
-    reason:
-      position.lastReason === unknownReason
-        ? (before?.candidates.find((c) => c.move === move)?.reason ?? position.lastReason)
-        : position.lastReason,
+    reason,
     before,
     reply,
     trial: !!moves.length,

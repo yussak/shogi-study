@@ -7,13 +7,20 @@ import {
 import { label, unknownReason } from "../../shared/moveIntent.ts"
 import { legalMoves } from "../../shared/legalMoves.ts"
 import { positionalIntent } from "./positionalIntent.ts"
+import { moveEffect } from "./moveEffect.ts"
 import { quietMove } from "./quietMove.ts"
 
 export { label }
 
 // Explain observable changes, independently of the engine's score.
 export function hint(sfen: string, usi: string) {
-  return explainMove(sfen, usi).reason
+  const reason = explainMove(sfen, usi).reason
+  if (reason !== unknownReason) return reason
+  const before = Position.newBySFEN(sfen)!
+  const move = before.createMoveByUSI(usi)!
+  const after = before.clone()
+  if (!after.doMove(move)) return reason
+  return moveEffect(before, after, move.from, move.to) ?? reason
 }
 
 export function explainMove(sfen: string, usi: string, ...steps: string[]) {
