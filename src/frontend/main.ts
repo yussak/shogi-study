@@ -168,11 +168,16 @@ function renderRecord(n: number, depth: number) {
   $("prev").disabled = $("first").disabled = index === 0
   $("next").disabled = $("last").disabled = index === labels.length - 1
 }
+// 通信失敗は各処理で表示する。同期イベントから開始した処理の予期しない例外も残す。
+function reportStudyError(error: unknown) {
+  console.error(error)
+  $("position-message").textContent = message(error)
+}
 function play(move: string) {
   if (!legal.includes(move)) return
   if ($("surface").getBoundingClientRect().top < 0)
     $("surface").scrollIntoView({ block: "start" })
-  go(ply, [...variation, move], { afterMove: true })
+  go(ply, [...variation, move], { afterMove: true }).catch(reportStudyError)
 }
 $("undo").onclick = () => go(ply, variation.slice(0, -1))
 $("reset").onclick = () => go(ply)
@@ -201,7 +206,7 @@ function myTurn() {
   return (current.split(" ")[1] === "w") === reverse
 }
 
-let deferredBalance: (() => void) | undefined
+let deferredBalance: (() => Promise<void>) | undefined
 let latest: Balance | undefined,
   reviewState: Review | undefined,
   balanceTimer: number | undefined
@@ -579,7 +584,7 @@ async function go(
     const cached = cache.balance(key)
     if (cached) updateBalance(cached)
     else if (!(afterMove && !reply.hidden)) {
-      balanceTimer = setTimeout(async function evaluateWhenVisible() {
+      const evaluateWhenVisible = async () => {
         if ($("workspace").hidden) {
           deferredBalance = evaluateWhenVisible
           return
@@ -596,6 +601,9 @@ async function go(
             $("balance").classList.add("failed")
           }
         }
+      }
+      balanceTimer = setTimeout(() => {
+        evaluateWhenVisible().catch(reportStudyError)
       }, 300)
     }
     button.onclick = () =>
@@ -758,10 +766,11 @@ function exampleRoute() {
   return params.get("example") ?? (params.get("mode") === "dojo" ? "endgame" : null)
 }
 
-const enterStudy = setupNavigation(openEditor, () => {
+async function beginStudy() {
   if (frames.length) {
-    deferredBalance?.()
+    const resume = deferredBalance
     deferredBalance = undefined
+    await resume?.()
     return
   }
   const route = exampleRoute()
@@ -769,14 +778,21 @@ const enterStudy = setupNavigation(openEditor, () => {
   // A newly opened example starts fresh. Reloading that example resumes it.
   const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined
   if (session && (!route || (route === session.example && navigation?.type === "reload"))) {
-    load(session.kif, session.side, session)
+    await load(session.kif, session.side, session)
     return
   }
   if (route === "opening") {
     $("record").hidden = false
-    load(example, "w")
-  } else if (route === "middlegame") load(middlegame)
+    await load(example, "w")
+  } else if (route === "middlegame") await load(middlegame)
   else if (route === "endgame")
-    load(endgame)
-  else load(initial)
-}, () => frames.length > 0 || !!readSession())
+    await load(endgame)
+  else await load(initial)
+}
+const enterStudy = setupNavigation(
+  openEditor,
+  () => {
+    beginStudy().catch(reportStudyError)
+  },
+  () => frames.length > 0 || !!readSession(),
+)
