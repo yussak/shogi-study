@@ -248,10 +248,13 @@ flowchart LR
 
 ```sh
 npm run check
+npm run lint
 npm test
 npx playwright install chromium
 npm run e2e
 ```
+
+`npm run lint` は Oxlint で `src/` の型情報を参照し、Promise の処理漏れと非同期関数の誤用を検出します。例えば `load(kif)` の戻り値を放置した場合（`no-floating-promises`）や、`() => void` 型の変数に非同期関数を代入した場合（`no-misused-promises`）に失敗します。
 
 E2Eテストはポート3123でサーバーを自動起動します。既存の Chromium を使う場合は、インストールを省き、環境変数 `CHROMIUM_PATH` に実行ファイルのパスを指定できます。
 
