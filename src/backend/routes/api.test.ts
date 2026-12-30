@@ -34,10 +34,7 @@ test.each([
 
 test.each([
   [{ compareLines: [["7g7f"]] }, "比較する手順を再現できません。"],
-  [
-    { outlookMoves: ["7g7f", "2g2f", "5g5f", "6g6f"], outlookLine: ["7g7f"] },
-    "候補手が正しくありません。",
-  ],
+  [{ outlookMoves: ["7g7f", "2g2f", "5g5f", "6g6f"], outlookLine: ["7g7f"] }, "候補手が正しくありません。"],
   [{ outlookMoves: [null], outlookLine: ["7g7f"] }, "候補手が正しくありません。"],
   [{ outlookMoves: ["7g7f"], outlookLine: [] }, "読み筋が正しくありません。"],
   [{ outlookMoves: ["7g7f"], outlookLine: ["2g2f"] }, "読み筋が正しくありません。"],
