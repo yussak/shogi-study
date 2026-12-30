@@ -687,7 +687,7 @@ textarea {
 }
 @media (max-width: 760px) and (max-height: 810px) {
   #surface {
-    max-width: max(320px, 100svh - 382px);
+    max-width: max(326px, 100svh - 376px);
     margin: auto;
   }
   header {
