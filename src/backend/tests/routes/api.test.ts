@@ -1,9 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest"
-import { app } from "../app.ts"
-import { runAnalysis } from "../services/analysis.ts"
+import { app } from "../../app.ts"
+import { runAnalysis } from "../../services/analysis.ts"
 
 const analyze = vi.hoisted(() => vi.fn())
-vi.mock("../infrastructure/engine/engine.ts", () => ({ analyze }))
+vi.mock("../../infrastructure/engine/engine.ts", () => ({ analyze }))
 afterEach(() => {
   analyze.mockReset()
 })

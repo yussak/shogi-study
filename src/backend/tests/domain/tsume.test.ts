@@ -1,10 +1,10 @@
-import { requiredAt } from "../../shared/arrays.ts"
+import { requiredAt } from "../../../shared/arrays.ts"
 import { expect, test } from "vitest"
-import { puzzles } from "../../shared/tsume.ts"
-import { onePuzzles } from "../../shared/tsumeOne.ts"
-import { fivePuzzles } from "../../shared/tsumeFive.ts"
-import { after, initialPosition, solve, winningLine } from "./tsume.ts"
-import { legalMoves } from "./kif.ts"
+import { puzzles } from "../../../shared/tsume.ts"
+import { onePuzzles } from "../../../shared/tsumeOne.ts"
+import { fivePuzzles } from "../../../shared/tsumeFive.ts"
+import { after, initialPosition, solve, winningLine } from "../../domain/tsume.ts"
+import { legalMoves } from "../../domain/kif.ts"
 
 for (const [depth, book] of [
   [1, onePuzzles],

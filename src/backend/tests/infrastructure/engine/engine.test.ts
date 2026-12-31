@@ -1,9 +1,9 @@
 import { EventEmitter } from "node:events"
 import { PassThrough } from "node:stream"
 import { afterEach, expect, test, vi } from "vitest"
-import { app } from "../../app.ts"
-import { runAnalysis } from "../../services/analysis.ts"
-import { analyze } from "./engine.ts"
+import { app } from "../../../app.ts"
+import { runAnalysis } from "../../../services/analysis.ts"
+import { analyze } from "../../../infrastructure/engine/engine.ts"
 
 const spawn = vi.hoisted(() => vi.fn())
 vi.mock("node:child_process", () => ({ spawn }))

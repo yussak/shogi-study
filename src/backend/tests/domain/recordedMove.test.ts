@@ -1,10 +1,10 @@
 import { Position } from "tsshogi"
 import { expect, test } from "vitest"
-import { legalMoves } from "../../shared/legalMoves.ts"
-import { unknownReason } from "../../shared/moveIntent.ts"
-import { reviewLine } from "../services/analysis.ts"
-import { hint } from "./hints.ts"
-import { describePosition, loadGame } from "../services/game.ts"
+import { legalMoves } from "../../../shared/legalMoves.ts"
+import { unknownReason } from "../../../shared/moveIntent.ts"
+import { reviewLine } from "../../services/analysis.ts"
+import { hint } from "../../domain/hints.ts"
+import { describePosition, loadGame } from "../../services/game.ts"
 
 const root = new Position().sfen
 
