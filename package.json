@@ -6,7 +6,9 @@
     "@hono/node-server": "^2.1.13",
     "@mizarjp/yaneuraou.k-p": "^7.6.3-alpha.0",
     "hono": "^5.0.5",
-    "tsshogi": "^2.3.4"
+    "tsshogi": "^2.3.4",
+    "drizzle-orm": "^0.45.1",
+    "postgres": "^3.4.12"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
@@ -17,7 +19,8 @@
     "oxlint-tsgolint": "^7.1.2000",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "drizzle-kit": "^0.31.8"
   },
   "scripts": {
     "start": "node src/backend/server.ts",
@@ -31,7 +34,11 @@
     "coverage:vitest": "npm test -- --coverage --mode coverage",
     "coverage:e2e": "playwright test --config playwright.coverage.config.ts",
     "coverage:scenarios": "node scripts/scenarios.ts",
-    "lint": "oxlint --type-aware src"
+    "lint": "oxlint --type-aware src",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node src/backend/db/cli.ts migrate",
+    "db:seed": "node src/backend/db/cli.ts seed",
+    "test:db": "node --test src/backend/tests/db.integration.ts"
   },
   "engines": {
     "node": "26.x"

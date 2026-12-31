@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: shogi
+      POSTGRES_PASSWORD: shogi
+      POSTGRES_DB: shogi_dev
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U shogi -d shogi_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  pgdata:
