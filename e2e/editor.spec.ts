@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./test.ts"
 test("編集をキャンセルした後も、平手のまま検討を開始できる", async ({ page }) => {
   await page.goto("/")
   await expect(page.locator("#modes")).toHaveCount(0)
@@ -43,10 +43,10 @@ test("編集を開くと平手が表示され、対局と同じ駒を選んで�
   await page.waitForSelector("#board .away span")
   const style = (id: string) =>
     page.locator(id).evaluate((el) => {
-      const piece = getComputedStyle(el.querySelector(".away span")!)
+      const piece = getComputedStyle(el.querySelector(".away .piece i")!)
       return [
         getComputedStyle(el).backgroundImage,
-        getComputedStyle(el.querySelector(".cell")!).border,
+        getComputedStyle(el.querySelector(".cell")!).borderRight,
         piece.clipPath,
         piece.backgroundImage,
         piece.transform,

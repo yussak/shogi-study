@@ -1,3 +1,5 @@
+import { requiredAt } from "../shared/arrays.ts"
+import { blockedThreat, unknownReason } from "../shared/moveIntent.ts"
 import { readSession, saveSession, type StudySession } from "./state/session.ts"
 import { setupPositions } from "./components/positions.ts"
 import { setupNavigation } from "./navigation.ts"
@@ -104,7 +106,7 @@ const endgame = `後手の持駒：銀　
 先手の持駒：金　
 先手番
 手数----指手---------消費時間--`
-let frames: Game["frames"] = [],
+let frames: Game["frames"][number][] = [],
   ply = 0,
   kif = "",
   reverse = false,
@@ -130,7 +132,7 @@ function checkpoint() {
 
 function renderBranch(n: number, moves: string[]) {
   // A study line can contain consecutive moves by the same player.
-  let white = frames[n].sfen.split(" ")[1] === "w"
+  let white = requiredAt(frames, n).sfen.split(" ")[1] === "w"
   let ownMove = -1
   moves.forEach((move, index) => {
     if (move.startsWith("!")) white = !white
@@ -144,7 +146,7 @@ function renderBranch(n: number, moves: string[]) {
 }
 
 function recordLabel(i: number) {
-  return (i ? i + "手目　" : "") + frames[i].label
+  return (i ? i + "手目　" : "") + requiredAt(frames, i).label
 }
 
 function renderRecord(n: number, depth: number) {
@@ -167,11 +169,16 @@ function renderRecord(n: number, depth: number) {
   $("prev").disabled = $("first").disabled = index === 0
   $("next").disabled = $("last").disabled = index === labels.length - 1
 }
+// 通信失敗は各処理で表示する。同期イベントから開始した処理の予期しない例外も残す。
+function reportStudyError(error: unknown) {
+  console.error(error)
+  $("position-message").textContent = message(error)
+}
 function play(move: string) {
   if (!legal.includes(move)) return
   if ($("surface").getBoundingClientRect().top < 0)
     $("surface").scrollIntoView({ block: "start" })
-  go(ply, [...variation, move], { afterMove: true })
+  go(ply, [...variation, move], { afterMove: true }).catch(reportStudyError)
 }
 $("undo").onclick = () => go(ply, variation.slice(0, -1))
 $("reset").onclick = () => go(ply)
@@ -179,7 +186,7 @@ function draw() {
   drawBoard(
     current,
     reverse,
-    variation.at(-1) || frames[ply].move,
+    variation.at(-1) || requiredAt(frames, ply).move,
     source,
     legal,
     (from) => {
@@ -200,7 +207,7 @@ function myTurn() {
   return (current.split(" ")[1] === "w") === reverse
 }
 
-let deferredBalance: (() => void) | undefined
+let deferredBalance: (() => Promise<void>) | undefined
 let latest: Balance | undefined,
   reviewState: Review | undefined,
   balanceTimer: number | undefined
@@ -213,10 +220,12 @@ async function investigate(
   token: number,
   root: Analysis,
 ) {
+  const first = root.candidates[0]
+  if (!first) throw Error("解説できる候補手がありません。")
   const facts: Evidence = await api(kif, n, token, {
     variation: moves,
     outlookMoves: root.candidates.map((c) => c.move),
-    outlookLine: root.candidates[0].pv.slice(0, 16),
+    outlookLine: first.pv.slice(0, 16),
   })
   if (token !== version) return
   if (!facts.checked) {
@@ -228,6 +237,16 @@ async function investigate(
     const after = await analysis(n, [...moves, plan.move], token)
     if (token !== version) return
     plan.reply = after.candidates[0]
+    const candidate = root.candidates.find((c) => c.move === plan.move)
+    if (
+      candidate?.reason === unknownReason &&
+      facts.threat &&
+      plan.reply &&
+      plan.reply.move !== facts.threat.move
+    ) {
+      const reason = blockedThreat(current, plan.move, facts.threat.move)
+      if (reason) candidate.reason = reason
+    }
     plan.terminal = after.terminal
   }
   return facts
@@ -257,6 +276,7 @@ function setupEvidence(
       if (token !== version) return
       if (!result) return
       root.evidence = result
+      renderCandidateScores(root.candidates, myTurn())
       if (!whyPanel.hidden)
         showEvidence(result, root.candidates[0], myTurn(), reverse)
     } catch {
@@ -293,7 +313,9 @@ async function reviewMove(
 ) {
   const reply = data.candidates[0]
   if (!position.lastReason || (!reply && data.terminal !== "mate")) return
-  const step = moves.at(-1) || frames[n].move
+  const frame = frames[n]
+  if (!frame) return
+  const step = moves.at(-1) || frame.move
   const otherTurn = step.startsWith("!")
   const move = step.replace(/^!/, "")
   const parent = { ply: moves.length ? n : n - 1, moves: moves.slice(0, -1) }
@@ -305,10 +327,16 @@ async function reviewMove(
     // Keep the current analysis usable if the previous position failed.
   }
   if (token !== version) return
+  let reason = position.lastReason
+  if (data.reviewReason !== undefined || reason === unknownReason) {
+    const candidate = before?.candidates.find((c) => c.move === move)
+    const line = [candidate?.reason, data.reviewReason].find((r) => r && r !== unknownReason)
+    if (line) reason = reason === unknownReason ? line : reason + line
+  }
   const entry = {
     move,
-    label: position.labels.at(-1) || frames[n].label,
-    reason: position.lastReason,
+    label: position.labels.at(-1) || frame.label,
+    reason,
     before,
     reply,
     trial: !!moves.length,
@@ -495,7 +523,7 @@ async function go(
     const steps = restoreLine ?? moves
     if (!line && steps.length) {
       const labels = steps.map((move, i) => {
-        const label = moveLabel(move, linePosition.labels[i])
+        const label = moveLabel(move, requiredAt(linePosition.labels, i))
           .replace(/^☗/, "▲")
           .replace(/^☖/, "△")
         return n + i + 1 + "手目 " + label
@@ -561,7 +589,7 @@ async function go(
     const cached = cache.balance(key)
     if (cached) updateBalance(cached)
     else if (!(afterMove && !reply.hidden)) {
-      balanceTimer = setTimeout(async function evaluateWhenVisible() {
+      const evaluateWhenVisible = async () => {
         if ($("workspace").hidden) {
           deferredBalance = evaluateWhenVisible
           return
@@ -578,6 +606,9 @@ async function go(
             $("balance").classList.add("failed")
           }
         }
+      }
+      balanceTimer = setTimeout(() => {
+        evaluateWhenVisible().catch(reportStudyError)
       }, 300)
     }
     button.onclick = () =>
@@ -655,10 +686,10 @@ function playerSide(raw: string) {
     ...raw
       .replace(/^\uFEFF/, "")
       .matchAll(
-        /^[ \t　]*(先手|後手)[ \t　]*[：:][ \t　]*プレイヤー[ \t　]*$/gm,
+        /^[ \t　]*(先手|後手)[ \t　]*[：:][ \t　]*プレイヤー(?:[ \t　]*(?:\(R\d+\)|（R\d+）))?[ \t　]*$/gm,
       ),
   ]
-  return players.length === 1 && players[0][1] === "後手" ? "w" : "b"
+  return players.length === 1 && players[0]?.[1] === "後手" ? "w" : "b"
 }
 function setLoading(pending: boolean) {
   $("mySide").disabled = pending
@@ -692,6 +723,7 @@ async function load(
       .join("\n")
     const game = await api(text)
     if (request !== loading || page !== location.href) return false
+    if (!game.frames[0]) throw Error("棋譜に開始局面がありません。")
     if (session && !game.frames[session.ply]) throw Error("保存した手数を復元できません。")
     cache.clear()
     kif = text
@@ -740,10 +772,11 @@ function exampleRoute() {
   return params.get("example") ?? (params.get("mode") === "dojo" ? "endgame" : null)
 }
 
-const enterStudy = setupNavigation(openEditor, () => {
+async function beginStudy() {
   if (frames.length) {
-    deferredBalance?.()
+    const resume = deferredBalance
     deferredBalance = undefined
+    await resume?.()
     return
   }
   const route = exampleRoute()
@@ -751,14 +784,21 @@ const enterStudy = setupNavigation(openEditor, () => {
   // A newly opened example starts fresh. Reloading that example resumes it.
   const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined
   if (session && (!route || (route === session.example && navigation?.type === "reload"))) {
-    load(session.kif, session.side, session)
+    await load(session.kif, session.side, session)
     return
   }
   if (route === "opening") {
     $("record").hidden = false
-    load(example, "w")
-  } else if (route === "middlegame") load(middlegame)
+    await load(example, "w")
+  } else if (route === "middlegame") await load(middlegame)
   else if (route === "endgame")
-    load(endgame)
-  else load(initial)
-}, () => frames.length > 0 || !!readSession())
+    await load(endgame)
+  else await load(initial)
+}
+const enterStudy = setupNavigation(
+  openEditor,
+  () => {
+    beginStudy().catch(reportStudyError)
+  },
+  () => frames.length > 0 || !!readSession(),
+)

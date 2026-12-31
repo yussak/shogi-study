@@ -7,14 +7,14 @@
   <section id="catalog" aria-label="問題一覧"></section>
   <main id="puzzle" hidden>
     <section id="progress">
-      <div class="heading">
+      <header class="tsume-header">
         <button id="list">一覧に戻る</button>
-        <h1 id="title"></h1>
-        <span id="problemNumber"></span>
-      </div>
+        <div><h1 id="title"></h1><span id="problemNumber"></span></div>
+        <button id="home">ホーム</button>
+      </header>
       <div id="timing"></div>
     </section>
-    <section id="diagram" aria-label="詰将棋の局面">
+    <section id="diagram" aria-label="詰め将棋の局面">
       <div class="hand" id="whiteHand" role="group" aria-label="後手の持ち駒"></div>
       <div class="board-wrap">
         <div id="files">
@@ -27,7 +27,7 @@
           ><span>五</span><span>六</span><span>七</span><span>八</span
           ><span>九</span>
         </div>
-        <div id="board"></div>
+        <div id="board" class="squares"></div>
       </div>
       <div class="hand" id="hand" role="group" aria-label="先手の持ち駒"></div>
     </section>

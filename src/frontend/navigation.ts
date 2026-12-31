@@ -8,13 +8,17 @@ const titles = {
   edit: "盤面編集",
   import: "棋譜読み込み",
   tsume: "詰め将棋",
-  one: "1手詰",
-  archive: "3手詰",
-  five: "5手詰",
+  random: "ランダム",
+  attack: "タイムアタック",
+  one: "1手詰め",
+  archive: "3手詰め",
+  five: "5手詰め",
 }
 type View = keyof typeof titles
 
 const books = [
+  { view: "attack", depth: "attack" },
+  { view: "random", depth: "random" },
   { view: "one", depth: "1" },
   { view: "archive", depth: "3" },
   { view: "five", depth: "5" },
@@ -68,6 +72,13 @@ export function setupNavigation(
     if (view !== "edit") $("scan").close()
     if (view !== "import") $("modal").close()
     const depth = bookDepth(view)
+    if (frame?.dataset.depth === "attack" && depth !== "attack") {
+      frame.remove()
+      frame = null
+    }
+    if (frame?.dataset.depth === "random" && depth !== "random") {
+      frame.contentWindow?.postMessage({ type: "stop" }, "*")
+    }
     if (!depth) practice.close()
     window.scrollTo(0, 0)
     if (view === "study") beginStudy()
@@ -80,7 +91,8 @@ export function setupNavigation(
     }
     if (depth) {
       if (frame && frame.dataset.depth !== depth) {
-        frame.contentWindow?.postMessage({ type: "show", problem: null }, "*")
+        if (frame.dataset.depth !== "random")
+          frame.contentWindow?.postMessage({ type: "show", problem: null }, "*")
         frame.hidden = true
       }
       frame = practice.querySelector<HTMLIFrameElement>(
@@ -138,6 +150,12 @@ export function setupNavigation(
   window.addEventListener("popstate", render)
   window.addEventListener("message", (event) => {
     if (!frame || event.source !== frame.contentWindow || !practice.open) return
+    if (event.data === "home") {
+      frame.remove()
+      frame = null
+      navigate("home")
+      return
+    }
     if (event.data === "ready") showProblem()
     if (event.data === "back") back("tsume")
     const depth = frame.dataset.depth

@@ -1,6 +1,6 @@
 import { Position } from "tsshogi"
 import { test, expect } from "vitest"
-import { outlookFacts, lineEvidence } from "./outlook.ts"
+import { outlookFacts, lineEvidence } from "../../domain/outlook.ts"
 
 const fixture = "6g1k/7p1/6S1p/9/4+B4/9/pp7/1G5+r1/K8 b Gs 1"
 
@@ -14,7 +14,7 @@ test("駒の合計と玉の安全を分け、第1候補と異なる方針を選�
   expect(facts.black.escapes).toBe(1)
   expect(facts.white.escapes).toBe(2)
   expect(facts.plans.map(x => x.kind)).toEqual(["受け","攻め"])
-  expect(facts.plans[0].move).toBe("5e2h")
+  expect(facts.plans[0]?.move).toBe("5e2h")
   expect(p.sfen).toBe(before)
 })
 

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
-import { app } from "./app.ts"
-import { replay } from "./infrastructure/engine/analysis.ts"
+import { app } from "../app.ts"
+import { replay } from "../infrastructure/engine/analysis.ts"
 
 test("real engine returns three distinct legal lines via Hono", async () => {
   const res = await app.request("/api/analysis")
@@ -30,7 +30,7 @@ test("serves the board at the root", async () => {
     ["css", "text/css"],
   ]) {
     const asset = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)]
-      .map((match) => match[1])
+      .map((match) => match[1] ?? "")
       .find((path) => path.endsWith("." + extension))
     expect(asset).toBeDefined()
     const file = await app.request(asset!)
@@ -77,5 +77,6 @@ test("interruption and commentary do not advance the position", async () => {
 test("invalid moves, unknown input and out of range ply fail before search", async () => {
   for (const kif of ["garbage", interrupted.replace("７六歩", "７五歩")])
     expect((await requestKif(kif)).status).toBe(400)
-  expect((await requestKif(interrupted, 4)).status).toBe(400)
+  for (const ply of [-1, 0.5, 4])
+    expect((await requestKif(interrupted, ply)).status).toBe(400)
 })

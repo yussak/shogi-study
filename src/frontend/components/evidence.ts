@@ -11,7 +11,7 @@ import {
 
 export function showEvidence(
   { black, white, plans, threat, checked, events }: Evidence,
-  first: Candidate,
+  first: Candidate | undefined,
   mine: boolean,
   reverse: boolean,
 ) {
@@ -125,7 +125,7 @@ export function showEvidence(
     ).className = "whyLine"
   }
   if (
-    best.reply?.score.type === "cp" &&
+    best?.reply?.score.type === "cp" &&
     other?.reply?.score.type === "cp" &&
     best.reply.depth === other.reply.depth
   ) {

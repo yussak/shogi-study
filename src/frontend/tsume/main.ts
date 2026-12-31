@@ -1,5 +1,9 @@
+import { requiredAt } from "../../shared/arrays.ts"
+import { confirmExit, home, homeButton } from "./header.ts"
 import "../dismiss.ts"
-import { Color, Position, formatMove, pieceTypeToSFEN } from "tsshogi"
+import { diagram } from "./diagram.ts"
+import { timeAttack } from "./attack.ts"
+import { Position, formatMove } from "tsshogi"
 import { onePuzzles } from "../../shared/tsumeOne.ts"
 import { fivePuzzles } from "../../shared/tsumeFive.ts"
 import { puzzles as threePuzzles } from "../../shared/tsume.ts"
@@ -15,38 +19,45 @@ import {
 } from "../../shared/answers.ts"
 
 const el = (id: string) => document.getElementById(id)!
-const requested = Number(new URLSearchParams(location.search).get("tsume"))
-const depth = requested === 1 || requested === 5 ? requested : 3
-const puzzles = { 1: onePuzzles, 3: threePuzzles, 5: fivePuzzles }[depth]
-document.body.dataset.depth = String(depth)
-el("title").textContent = depth + "手詰"
+const requested = new URLSearchParams(location.search).get("tsume")
+const mixed = requested === "random"
+const books = { 1: onePuzzles, 3: threePuzzles, 5: fivePuzzles }
+const depths = [1, 3, 5] as const
+type Depth = (typeof depths)[number]
+let depth: Depth = depths.find((d) => String(d) === requested) ?? 3
 const modal = document.querySelector("dialog")!
 type RecordState = {
   hints: number
   attempts: number
   bestMs?: number
   bestWithHint?: boolean
-  result: "自力正解" | "ヒントあり正解" | "解答閲覧" | "挑戦中"
+  result: "自力正解" | "ヒントあり正解" | "解答閲覧"
 }
-const fresh = (): RecordState => ({ hints: 0, attempts: 0, result: "挑戦中" })
-const bookKeys = puzzles.map((_, i) => "#" + (i + 1))
-// 既存の問題番号別の記録と互換性を保つ。
-const bookName = { 1: "one", 3: "daily", 5: "five" }[depth]
-const storageKey = `shogi-study:${bookName}:v1:`
+// 手数別の一覧とランダムで同じ問題の記録を共有する。
+const problems = new Map<string, { depth: Depth; index: number; storageKey: string }>()
+const keysByStorage = new Map<string, string>()
+for (const d of mixed ? depths : [depth]) {
+  const name = { 1: "one", 3: "daily", 5: "five" }[d]
+  books[d].forEach((_, index) => {
+    const number = "#" + (index + 1)
+    const key = mixed ? d + number : number
+    const storageKey = `shogi-study:${name}:v1:${number}`
+    problems.set(key, { depth: d, index, storageKey })
+    keysByStorage.set(storageKey, key)
+  })
+}
+const bookKeys = [...problems.keys()]
 const cache = new Map<string, RecordState>()
 let temporary = false
 function readRecords() {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)!
-      if (!key.startsWith(storageKey)) continue
-      const problemKey = key.slice(storageKey.length)
-      if (!bookKeys.includes(problemKey)) continue
+      const problemKey = keysByStorage.get(key)
+      if (!problemKey) continue
       const r = JSON.parse(localStorage.getItem(key)!)
       if (
-        ["自力正解", "ヒントあり正解", "解答閲覧", "挑戦中"].includes(
-          r?.result,
-        ) &&
+        ["自力正解", "ヒントあり正解", "解答閲覧"].includes(r?.result) &&
         Number.isInteger(r.attempts) &&
         Number.isInteger(r.hints)
       ) {
@@ -61,14 +72,14 @@ function readRecords() {
 }
 readRecords()
 window.addEventListener("storage", (event) => {
-  if (event.key?.startsWith(storageKey)) readRecords()
+  if (event.key && keysByStorage.has(event.key)) readRecords()
 })
 let randomOrder = false
 let remaining: string[] = []
 let playKey = ""
 let index = 0
 function statusOf(r?: RecordState) {
-  if (!r) return "未挑戦"
+  if (!r) return "未クリア"
   if (r.result === "自力正解") return "正解済"
   if (r.result === "ヒントあり正解") return "正解済（ヒントあり）"
   if (r.result === "解答閲覧" && r.bestMs !== undefined)
@@ -76,7 +87,6 @@ function statusOf(r?: RecordState) {
   return r.result
 }
 let finishedMs: number | undefined
-let improved = false
 const timer = createTimer((ms) => {
   const clock = document.getElementById("clock")
   if (clock) clock.textContent = duration(ms)
@@ -93,31 +103,23 @@ let correct = false
 let answers = blank(depth)
 let showHints = false
 let hints = 0
+let attempts = 0
 const record = () => cache.get(playKey)
-function update(result?: RecordState["result"], attempt = false) {
+function saveResult(result: RecordState["result"]) {
   const key = playKey
   if (!temporary) readRecords()
-  const state = record() ?? fresh()
-  const first = state.result === "挑戦中"
-  if (first) {
-    state.hints = Math.max(hints, state.hints)
-    if (attempt) state.attempts++
-    if (result)
-      state.result =
-        result === "自力正解" && state.hints ? "ヒントあり正解" : result
-  }
+  const previous = record()
+  const state: RecordState = previous ?? { result, attempts, hints }
   if (
-    attempt &&
     finishedMs !== undefined &&
     (state.bestMs === undefined || finishedMs < state.bestMs)
   ) {
-    improved = state.bestMs !== undefined
     state.bestMs = finishedMs
-    state.bestWithHint = !!(first ? state.hints : hints)
-  } else if (!first) return
+    state.bestWithHint = hints > 0
+  } else if (previous) return
   cache.set(key, state)
   try {
-    localStorage.setItem(storageKey + key, JSON.stringify(state))
+    localStorage.setItem(problems.get(key)!.storageKey, JSON.stringify(state))
   } catch {
     temporary = true
   }
@@ -126,37 +128,9 @@ const bulb =
   '<svg viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9ZM10 21h4"/></svg>'
 const button = (id: string, label: string, cls = "") =>
   `<button class="${cls}" data-action="${id}">${label}</button>`
-const piece = (code: string) =>
-  `<span class="piece ${code === code.toLowerCase() ? "away" : ""} ${code.startsWith("+") ? "red" : ""}"><i>${names[code.toUpperCase()]}</i></span>`
-function handRow(position: Position, color: Color) {
-  const pieces = position
-    .hand(color)
-    .counts.filter(({ count }) => count > 0)
-    .map(({ type, count }) => {
-      const code = pieceTypeToSFEN(type)
-      return `<span class="stock" aria-label="${names[code]}${count}枚">${piece(code)}${count > 1 ? `<b>${count}</b>` : ""}</span>`
-    })
-    .join("")
-  return `<span class="stock-list">${pieces}</span>`
-}
-function diagram(position: Position, dest: string) {
-  const [board] = position.sfen.split(" ")
-  const cells = board.split("/").flatMap((rank, y) =>
-    rank
-      .replace(/\d/g, (n) => ".".repeat(+n))
-      .match(/\+?./g)!
-      .map((code, x) => {
-        const pos = 9 - x + "abcdefghi"[y]
-        const label = 9 - x + "一二三四五六七八九"[y]
-        return `<div class="${pos === dest ? "active" : ""}" aria-label="${label}${code === "." ? "空き" : (code === code.toUpperCase() ? "先手" : "後手") + names[code.toUpperCase()]}">${code === "." ? "" : piece(code)}</div>`
-      }),
-  )
-  el("board").innerHTML = cells.join("")
-  el("whiteHand").innerHTML = handRow(position, Color.WHITE)
-  el("hand").innerHTML = handRow(position, Color.BLACK)
-}
+let answerScroll = 0
 function render() {
-  const p = puzzles[index]
+  const p = requiredAt(books[depth], index)
   const pos = Position.newBySFEN(p.sfen)!
   const moves = failed ? p.miss : p.line
   let shown = pos.clone()
@@ -167,20 +141,21 @@ function render() {
     if (i + 1 === step) shown = pos.clone()
     return name
   })
-  diagram(shown, step > 0 ? moves[step - 1].slice(2, 4) : "")
+  diagram(shown, step > 0 ? requiredAt(moves, step - 1).slice(2, 4) : "")
   const r = record()
-  el("problemNumber").textContent = `第${index + 1}問`
-  const status =
-    r && r.result !== "挑戦中"
-      ? `<small class="result">初回結果　${r.result} ・ ${r.attempts}回回答</small>`
-      : ""
+  const hiddenDepth = mixed && !correct && step < 0
+  el("title").textContent = hiddenDepth ? "ランダム" : depth + "手詰め"
+  el("problemNumber").textContent = hiddenDepth ? "" : `第${index + 1}問`
+  const status = r
+    ? `<small class="result">初回結果　${r.result} ・ ${r.attempts}回回答</small>`
+    : ""
   el("timing").innerHTML =
     `<span>${r?.bestMs !== undefined ? "正解済" : statusOf(r)}</span><span>${finishedMs !== undefined ? "今回" : step >= 0 ? "計測終了" : "経過"} <b id="clock">${finishedMs !== undefined ? duration(finishedMs) : step >= 0 ? "—" : duration(timer.elapsed())}</b></span><span>最短 <b id="best">${best(r)}</b></span>`
   const nextButton = button(
     "next",
     randomOrder
       ? "次もランダム"
-      : index === puzzles.length - 1
+      : index === bookKeys.length - 1
         ? "第1問へ"
         : "次の問題",
     "primary",
@@ -199,7 +174,7 @@ function render() {
   const reveal = button("show", "解答を見る")
   if (correct) {
     el("content").innerHTML = `<h2 id="feedback" class="good">${feedback}</h2>
-    ${improved ? "<strong>自己ベスト更新！</strong>" : ""}${status}${notice}
+    ${status}${notice}
     <div class="actions">${button("retry", "再挑戦")}${reveal}${nextButton}</div>`
     return
   }
@@ -216,40 +191,46 @@ function render() {
   }
   el("content").innerHTML =
     `<div id="answers">${answers.map(fields).join("")}</div>
+  ${mixed ? `<div class="actions">
+    ${answers.length > 1 ? button("shorten", "− 2手削除") : ""}
+    ${answers.length < 5 ? button("extend", "＋ 2手追加") : ""}
+  </div>` : ""}
   <div id="feedback" role="status">${feedback}</div>${notice}
   <div class="actions">${button("hint", bulb + "ヒント")}${button("submit", lastPrefix !== null ? "再回答する" : "回答する", "primary")}${reveal}</div>`
+  el("answers").scrollTop = answerScroll
   function refreshPieces(from: number) {
     const choices = pieceChoices(p.sfen, answers)
     const selects = document.querySelectorAll<HTMLSelectElement>(
       '#answers [name="piece"]',
     )
     for (let i = from; i < answers.length; i++) {
-      const values = Object.keys(names)
-        .filter((code) => choices[i].has(code))
-        .map((code) => names[code])
-      const select = selects[i]
+      const answer = requiredAt(answers, i)
+      const allowed = requiredAt(choices, i)
+      const values = Object.entries(names)
+        .filter(([code]) => allowed.has(code))
+        .map(([, name]) => name)
+      const select = selects.item(i)
       select.replaceChildren(
         new Option("駒", ""),
         ...values.map((value) => new Option(value, value)),
       )
-      if (answers[i].piece && !values.includes(answers[i].piece)) {
-        answers[i].piece = answers[i].suffix = ""
+      if (answer.piece && !values.includes(answer.piece)) {
+        answer.piece = answer.suffix = ""
         select.parentElement!.querySelector<HTMLSelectElement>(
           '[name="suffix"]',
         )!.value = ""
       }
-      select.value = answers[i].piece
+      select.value = answer.piece
     }
   }
   refreshPieces(0)
   for (const field of document.querySelectorAll<HTMLSelectElement>(
     "#answers select",
   )) {
-    field.disabled =
-      field.name === "rank" && answers[Number(field.dataset.row)].file === "同"
+    const row = Number(field.dataset.row)
+    const a = requiredAt(answers, row)
+    field.disabled = field.name === "rank" && a.file === "同"
     field.onchange = () => {
-      const row = Number(field.dataset.row)
-      const a = answers[row]
       a[field.name as keyof Answer] = field.value
       if (field.name === "file") {
         const rank =
@@ -272,36 +253,28 @@ function fields(a: Answer, i: number) {
   }
   return `<div class="move"><b>${i + 1}手目 ${i % 2 ? "△" : "▲"}</b>${field("file", "筋", Array.from("１２３４５６７８９" + (i ? "同" : "")))}${field("rank", "段", Array.from("一二三四五六七八九"))}${field("piece", "駒", [])}${field("suffix", "補足", ["打", "成", "不成", "右", "左", "直", "上", "引", "寄"])}</div>`
 }
-let started = false
-const canResume = (problemKey: string) =>
-  problemKey === playKey && started && !correct && step < 0
 function openProblem(problemKey: string) {
   el("catalog").hidden = true
   el("puzzle").hidden = false
-  window.scrollTo(0, 0)
-  if (canResume(problemKey)) {
-    timer.resume()
-    reportProblem()
-    render()
-    return
-  }
   start(problemKey)
 }
 function start(problemKey: string) {
-  started = true
   playKey = problemKey
   finishedMs = undefined
-  improved = false
   timer.start()
-  index = bookKeys.indexOf(problemKey)
-  reportProblem()
+  const problem = problems.get(problemKey)!
+  depth = problem.depth
+  index = problem.index
+  if (!mixed) reportProblem()
   step = -1
   failed = correct = false
-  answers = blank(depth)
+  answerScroll = 0
+  answers = blank(mixed ? 1 : depth)
   lastPrefix = null
   feedback = ""
   showHints = false
   hints = 0
+  attempts = 0
   modal.close()
   render()
   window.scrollTo(0, 0)
@@ -314,30 +287,35 @@ function archive() {
   const rows = bookKeys
     .map((problemKey, i) => {
       const r = cache.get(problemKey)
-      const status = canResume(problemKey) && !r ? "中断中" : statusOf(r)
       const detail = r
         ? `<small>初回 ${r.result} ・ 回答 ${r.attempts}回 ・ ヒント ${r.hints}段階</small>`
         : ""
       return `<button data-action="pick${problemKey}" class="${r?.bestMs !== undefined ? "solved" : ""}">
       <strong>第${i + 1}問</strong>
-      <span>${status}</span><b>${r?.bestMs === undefined ? (r ? "未記録" : "―") : best(r)}</b>${detail}</button>`
+      <span>${statusOf(r)}</span><b>${r?.bestMs === undefined ? (r ? "未記録" : "―") : best(r)}</b>${detail}</button>`
     })
     .join("")
   el("catalog").innerHTML = `<div class="catalog-head">
-    <div class="heading">${button("back", "戻る")}<h1>${depth}手詰</h1>${button("help", "使い方")}</div>
-    <div class="summary"><b>正解 ${bookKeys.filter((k) => cache.get(k)?.bestMs !== undefined).length} / ${bookKeys.length}</b>${button("random", "ランダムに解く", "primary")}</div>
+    <header class="tsume-header">${button("back", "戻る")}<h1>${depth}手詰め</h1>${homeButton}</header>
+    <div class="summary"><b>正解 ${bookKeys.filter((k) => cache.get(k)?.bestMs !== undefined).length} / ${bookKeys.length}</b>${button("help", "使い方")}${button("random", "ランダムに解く", "primary")}</div>
     <div class="columns"><span>問題番号</span><span>状態</span><span>最短タイム</span></div></div>
     <div class="archive">${rows}</div>
     <small>${temporary ? "記録はこの画面内のみです。" : "記録はこのブラウザに保存されます。"}</small>`
+  el("catalog").querySelector<HTMLButtonElement>("[data-home]")!.onclick = home
   window.scrollTo(0, 0)
 }
-el("list").onclick = () => window.parent.postMessage("list", "*")
+el("home").onclick = () => {
+  if (correct || step >= 0) home()
+  else confirmExit(timer, home)
+}
+el("list").onclick = () => window.parent.postMessage(mixed ? "back" : "list", "*")
 function help() {
   el("modal").innerHTML = `<h2>使い方</h2>
     ${depth === 1 ? "<p>玉を詰ます１手の筋・段・駒を選びます。成れる駒を動かすときは、補足で「成」か「不成」を選びます。ヒントは２つあります。</p>" : `<p>直前の手と同じマスに指すときは、筋で「同」を選べます。盤上の同じ種類の駒もそのマスに動けるときは、持ち駒を打つ手に「打」を付けます。</p>
     <p>誤答後の３つ目のヒントで、何手目まで合っていたか確認できます。</p>`}
-    <p>初回結果は、最初に正解するか「解答を見る」を開いた時点で確定します。再挑戦で更新できるのは最短タイムです。</p>
-    <p>ヒントを見ても計測は続きます。一覧や検討に戻るか、別のタブに切り替えると一時停止します。</p>`
+    <p>初回結果は、最初に正解するか「解答を見る」を開いた時点で確定します。</p>
+    <p>途中で一覧に戻ると、回答回数やヒントの利用履歴もリセットされます。</p>
+    <p>ヒントを見ても計測は続きます。別のタブに切り替えると一時停止します。</p>`
   modal.showModal()
   modal.scrollTop = 0
 }
@@ -346,6 +324,7 @@ function pickRandom() {
   const choices = remaining.filter((key) => key !== playKey)
   const pool = choices.length ? choices : remaining
   const key = pool[Math.floor(Math.random() * pool.length)]
+  if (!key) return
   remaining.splice(remaining.indexOf(key), 1)
   randomOrder = true
   openProblem(key)
@@ -366,57 +345,76 @@ document.addEventListener("click", (event) => {
   if (a === "next")
     return randomOrder
       ? pickRandom()
-      : start(bookKeys[(index + 1) % bookKeys.length])
+      : start(requiredAt(bookKeys, (index + 1) % bookKeys.length))
+  const fields = document.getElementById("answers")
+  if (fields) answerScroll = fields.scrollTop
+  if (a === "extend" || a === "shorten") {
+    if (a === "extend") answers.push(...blank(2))
+    else answers.splice(-2)
+    feedback = ""
+  }
   if (a === "submit") {
-    if (!complete(answers, depth)) {
-      feedback =
-        depth === 1
+    if (!complete(answers, answers.length)) {
+      feedback = mixed
+        ? "すべての手の筋・段・駒を入力してください。"
+        : depth === 1
           ? "１手目の筋・段・駒を入力してください。"
           : (depth === 5 ? "５" : "３") + "手すべての筋・段・駒を入力してください。"
     } else {
-      lastPrefix = prefixLength(puzzles[index], answers)
-      correct = lastPrefix === depth
-      if (correct) finishedMs = timer.stop()
+      lastPrefix = prefixLength(requiredAt(books[depth], index), answers)
+      correct = answers.length === depth && lastPrefix === depth
+      attempts++
+      if (correct) {
+        finishedMs = timer.stop()
+        saveResult(hints ? "ヒントあり正解" : "自力正解")
+      }
       feedback = correct
         ? "正解です！"
         : "不正解です。もう一度考えてみましょう。"
-      update(
-        correct
-          ? hints || record()?.hints
-            ? "ヒントあり正解"
-            : "自力正解"
-          : undefined,
-        true,
-      )
     }
   }
   if (a === "hint") {
     if (showHints || !hints) hints++
     showHints = true
-    update()
   }
   if (a === "resume") showHints = false
   if (a === "show" || a === "miss") {
     timer.stop()
-    update("解答閲覧")
+    if (step < 0 && !correct) saveResult("解答閲覧")
     failed = a === "miss"
     step = 1
   }
   if (a.startsWith("step")) step = Number(a.slice(4))
   render()
+  if (a === "extend") {
+    const rows = el("answers")
+    rows.scrollTop = rows.scrollHeight
+  }
 })
 function reportProblem() {
   window.parent.postMessage({ type: "problem", number: index + 1 }, "*")
 }
-if (window.parent === window) {
-  location.replace("../?tsume=" + depth)
+if (requested === "attack") {
+  timeAttack(books)
+} else if (window.parent === window) {
+  location.replace("../?tsume=" + (mixed ? "random" : depth))
 } else {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !modal.open)
-      window.parent.postMessage(el("puzzle").hidden ? "back" : "list", "*")
+      window.parent.postMessage(mixed || el("puzzle").hidden ? "back" : "list", "*")
   })
   window.addEventListener("message", (event) => {
-    if (event.source !== window.parent || event.data?.type !== "show") return
+    if (event.source !== window.parent) return
+    if (mixed && event.data?.type === "stop") {
+      timer.stop()
+      el("puzzle").hidden = true
+      return
+    }
+    if (event.data?.type !== "show") return
+    if (mixed) {
+      if (el("puzzle").hidden) pickRandom()
+      return
+    }
     const key = "#" + event.data.problem
     if (!bookKeys.includes(key)) return archive()
     randomOrder = false

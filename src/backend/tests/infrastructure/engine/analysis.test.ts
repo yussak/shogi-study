@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { Position } from "tsshogi"
-import { parseInfo, replay, sfen, summarize } from "./analysis.ts"
+import { parseInfo, replay, sfen, summarize } from "../../../infrastructure/engine/analysis.ts"
 
 test("fixture is the position after two pawn moves", () => {
   const p = new Position()
@@ -46,5 +46,14 @@ test("銀成と銀不成の表記を残し、どちらの王手も同じラベ�
   )
   expect(candidates.map((c) => c.purpose)).toEqual(["王手", "王手"])
   expect(candidates[0].notation[0]).toContain("２二銀成")
-  expect(candidates[1].notation[0]).toContain("２二銀不成")
+  expect(candidates[1]?.notation[0]).toContain("２二銀不成")
+})
+
+test("空の読み筋や候補なしの探索結果を採用しない", () => {
+  for (const pv of ["", "   "]) {
+    const line = "info depth 8 score cp 12 pv " + pv
+    expect(parseInfo(line)).toBeUndefined()
+    expect(() => summarize([line], "2g2f", sfen, 1)).toThrow("Incomplete")
+  }
+  expect(() => summarize([], "2g2f", sfen, 0)).toThrow("Inconsistent")
 })

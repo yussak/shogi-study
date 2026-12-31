@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../shared/arrays.ts"
 import { formatMove, Position, pieceTypeToSFEN } from "tsshogi"
 import { expect, test } from "vitest"
 import {
@@ -5,10 +6,10 @@ import {
   complete,
   pieceChoices,
   prefixLength,
-} from "../../shared/answers.ts"
-import { onePuzzles } from "../../shared/tsumeOne.ts"
-import { fivePuzzles } from "../../shared/tsumeFive.ts"
-import { puzzles } from "../../shared/tsume.ts"
+} from "../../../shared/answers.ts"
+import { onePuzzles } from "../../../shared/tsumeOne.ts"
+import { fivePuzzles } from "../../../shared/tsumeFive.ts"
+import { puzzles } from "../../../shared/tsume.ts"
 
 const moves = [
   ["４一龍", "４一玉", "４二金打"],
@@ -20,23 +21,25 @@ const moves = [
 ]
 for (const [i, line] of moves.entries())
   test("第" + (i + 1) + "問の入力", () => {
+    const puzzle = requiredAt(puzzles, i)
     const answers = line.map((s) => ({
-      file: s[0],
-      rank: s[1],
-      piece: s[2],
+      file: s.charAt(0),
+      rank: s.charAt(1),
+      piece: s.charAt(2),
       suffix: s.slice(3),
     }))
     expect(complete(answers)).toBe(true)
-    expect(prefixLength(puzzles[i], answers)).toBe(3)
-    answers[1].file = "同"
-    answers[1].rank = ""
-    expect(prefixLength(puzzles[i], answers)).toBe(3)
-    answers[2].suffix = "不成"
-    expect(prefixLength(puzzles[i], answers)).toBe(2)
-    answers[1].piece = "歩"
-    expect(prefixLength(puzzles[i], answers)).toBe(1)
-    answers[0].file = "９"
-    expect(prefixLength(puzzles[i], answers)).toBe(0)
+    expect(prefixLength(puzzle, answers)).toBe(3)
+    const reply = requiredAt(answers, 1)
+    reply.file = "同"
+    reply.rank = ""
+    expect(prefixLength(puzzle, answers)).toBe(3)
+    requiredAt(answers, 2).suffix = "不成"
+    expect(prefixLength(puzzle, answers)).toBe(2)
+    reply.piece = "歩"
+    expect(prefixLength(puzzle, answers)).toBe(1)
+    requiredAt(answers, 0).file = "９"
+    expect(prefixLength(puzzle, answers)).toBe(0)
   })
 test("未入力のままでは回答できない", () => {
   expect(complete(blank())).toBe(false)
@@ -53,9 +56,9 @@ test("全問の手順を入力欄から回答できる", () => {
         /^[１２３４５６７８９][一二三四五六七八九][玉飛角金銀桂香歩龍馬と杏圭全](打|成|不成|右|左|直|上|引|寄)?$/,
       )
       return {
-        file: name[0],
-        rank: name[1],
-        piece: name[2],
+        file: name.charAt(0),
+        rank: name.charAt(1),
+        piece: name.charAt(2),
         suffix: name.slice(3),
       }
     })
@@ -63,7 +66,7 @@ test("全問の手順を入力欄から回答できる", () => {
     const initial = Position.newBySFEN(puzzle.sfen)!
     for (const [i, usi] of puzzle.line.entries()) {
       const move = initial.createMoveByUSI(usi)!
-      expect(choices[i].has(pieceTypeToSFEN(move.pieceType))).toBe(true)
+      expect(choices[i]?.has(pieceTypeToSFEN(move.pieceType))).toBe(true)
       initial.doMove(move)
     }
     expect(complete(answers, puzzle.line.length)).toBe(true)
@@ -82,17 +85,17 @@ test("成駒を取ると元の種類が手駒になり、同玉で取られた�
     new Set(["K"]),
     new Set(["G", "S"]),
   ])
-  answers[1].piece = ""
+  requiredAt(answers, 1).piece = ""
   expect(pieceChoices(sfen, answers)[2]).toEqual(new Set(["+R", "G", "S"]))
 })
 
 test("途中の玉の移動が非合法でも、飛成後の自分の手で龍を選べる", () => {
-  const puzzle = fivePuzzles[0]
+  const puzzle = requiredAt(fivePuzzles, 0)
   const answers = ["２三桂", "２二玉", "３一飛成", "１二玉", "１三龍"].map(
     (s) => ({
-      file: s[0],
-      rank: s[1],
-      piece: s[2],
+      file: s.charAt(0),
+      rank: s.charAt(1),
+      piece: s.charAt(2),
       suffix: s.slice(3),
     }),
   )
@@ -100,13 +103,13 @@ test("途中の玉の移動が非合法でも、飛成後の自分の手で龍�
   expect(choices[3]).not.toContain("+R")
   expect(choices[4]).toContain("+R")
   expect(prefixLength(puzzle, answers)).toBe(1)
-  answers[1].rank = ""
+  requiredAt(answers, 1).rank = ""
   expect(pieceChoices(puzzle.sfen, answers)[4]).toContain("+R")
-  answers[2].suffix = "不成"
+  requiredAt(answers, 2).suffix = "不成"
   expect(pieceChoices(puzzle.sfen, answers)[4]).not.toContain("+R")
 })
 
-test("3手詰でも入力途中の成りを次の候補に反映する", () => {
+test("3手詰めでも入力途中の成りを次の候補に反映する", () => {
   for (const [piece, code] of Object.entries({
     歩: "+P",
     香: "+L",

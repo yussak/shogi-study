@@ -16,3 +16,8 @@ test("比較は応手側の点数を反転し、50点差までなら差を強調
   expect(verdict([row("A", 0), row("B", 90, 6)], true)).toContain("深さ")
   expect(verdict([row("A", 0), row("B", 3, 8, "mate")], true)).toBe("")
 })
+
+test("比較対象や応手がなければ評価差を表示しない", () => {
+  expect(verdict([], true)).toBe("")
+  expect(verdict([row("A", 100), { title: "B" }], true)).toBe("")
+})

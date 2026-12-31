@@ -5,6 +5,8 @@ import {
   outlook,
   assess,
   isMatedScore,
+  moveLabel,
+  reasonFor,
 } from "./feedback.ts"
 const cp = (value: number) => ({ type: "cp", value }) as const
 const mate = (value: number | "+" | "-") => ({ type: "mate", value }) as const
@@ -80,4 +82,38 @@ test("推定勝率は視点を反転しても合計100％で、詰みだけが�
   expect(outlook(cp(-9999)).width).toBe(1)
   expect(outlook(mate("+")).width).toBe(100)
   expect(outlook(mate("-")).width).toBe(0)
+})
+
+test.each([
+  [100, "互角", "互角"],
+  [101, "やや有利", "やや不利"],
+  [499, "やや有利", "やや不利"],
+  [500, "優勢", "劣勢"],
+  [1199, "優勢", "劣勢"],
+  [1200, "大きく優勢", "大きく劣勢"],
+] as const)("評価値の絶対値が%dのとき両側の形勢を判定する", (value, plus, minus) => {
+  expect(outlook(cp(value)).label).toBe(plus)
+  expect(outlook(cp(-value)).label).toBe(minus)
+})
+
+test("解析前の局面は判定を保留し、詰み筋があれば探索深さが異なっても示す", () => {
+  const reply = { score: mate("-"), depth: 6 }
+  expect(assess(undefined, "6g6f", reply).label).toBe("判定保留")
+  const win = assess(before, "6g6f", reply)
+  expect(win.label).toBe("詰み筋")
+  expect(win.alternative).toBeUndefined()
+  expect(grade(mate(-3), cp(0))).toBe("相手に詰み筋")
+  expect(opposite(mate("+"))).toEqual(mate("-"))
+})
+
+test("持ち駒を打つ手だけに「打」を一度付ける", () => {
+  expect(moveLabel("G*5b", "５二金")).toBe("５二金打")
+  expect(moveLabel("G*5b", "５二金打")).toBe("５二金打")
+  expect(moveLabel("5c5b", "５二金")).toBe("５二金")
+})
+
+test("相手の着手の解説では自分と相手の視点を入れ替える", () => {
+  const reason = "自分の角で相手の飛車を狙う"
+  expect(reasonFor(reason, true)).toBe(reason)
+  expect(reasonFor(reason, false)).toBe("相手の角で自分の飛車を狙う")
 })

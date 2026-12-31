@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test"
+import { test, expect, type Page } from "./test.ts"
 
 test.use({ hasTouch: true, timezoneId: "Asia/Tokyo" })
 async function openArchive(page: Page) {
@@ -85,9 +85,9 @@ test("ヒント利用と閲覧を問題別に保存し、解き直しで書き�
   await answer(page, ["４一龍", "同玉", "１二金"])
   for (let i = 0; i < 3; i++) await f.locator("[data-action=hint]").click()
   await expect(f.locator("aside").last()).toContainText("2 手")
-  await openPuzzle(page)
+  await f.locator("[data-action=resume]").click()
   await answer(page, ["４一龍", "４一玉", "４二金"])
-  await expect(f.locator(".result")).toContainText("ヒントあり正解")
+  await expect(f.locator(".result")).toContainText("ヒントあり正解 ・ 2回回答")
   await openPuzzle(page, 2)
   await expect(f.locator("#progress")).toContainText("第2問")
   await f.getByText("解答を見る").click()
@@ -144,14 +144,15 @@ test("誤答を含む最短タイムだけを問題別に保存し、別の問�
   await expect(f.locator("#catalog")).toBeVisible()
   await time(85000)
   await f.locator('[data-action="pick#1"]').click()
-  await time(90120)
+  await time(95120)
   await f.locator("[data-action=hint]").click()
   await f.locator("[data-action=resume]").click()
   await answer(page, line)
   await expect(f.locator("#best")).toHaveText("00:10（ヒントあり）")
+  await expect(f.locator("#content")).not.toContainText("自己ベスト")
   await expect(f.locator(".result")).toContainText("自力正解")
   await f.locator("[data-action=retry]").click()
-  await time(100130)
+  await time(105130)
   await answer(page, line)
   await expect(f.locator("#clock")).toHaveText("00:10")
   await expect(f.locator("#best")).toHaveText("00:10（ヒントあり）")
@@ -211,7 +212,7 @@ test("ホームから手数を選び、一覧から手数選択とホームに�
     expect(box!.height).toBeGreaterThan(600)
     await expect(
       page.frameLocator(".practice iframe").locator("#catalog h1"),
-    ).toContainText("3手詰")
+    ).toContainText("3手詰め")
     await page
       .frameLocator(".practice iframe")
       .locator("[data-action=back]")
@@ -242,7 +243,7 @@ test("問題一覧は番号のみで既存の番号別記録を引き継ぐ", as
   const f = await openArchive(page)
   await expect(f.locator("#catalog")).not.toContainText(/日付|前月|翌月|今日/)
   await expect(f.locator(".summary")).toContainText("正解 1 / 30")
-  await expect(f.locator(".archive button").first()).toContainText("未挑戦")
+  await expect(f.locator(".archive button").first()).toContainText("未クリア")
   await expect(f.locator(".archive button").nth(1)).toContainText("00:17")
   await f.locator(".archive button").first().click()
   await f.locator("[data-action=show]").click()
@@ -250,7 +251,7 @@ test("問題一覧は番号のみで既存の番号別記録を引き継ぐ", as
   await expect(f.locator("#problemNumber")).toHaveText("第2問")
   await expect(f.locator("#best")).toHaveText("00:17")
 })
-test("モーダル内のタップでは閉じず外側のタップで閉じて回答を保持する", async ({
+test("モーダル内のタップでは閉じず外側のタップで閉じ、再挑戦時は入力が空になる", async ({
   page,
 }) => {
   const f = await openPuzzle(page)
@@ -271,7 +272,7 @@ test("モーダル内のタップでは閉じず外側のタップで閉じて�
   await page.touchscreen.tap(box.x + 3, box.y + 3)
   await expect(f.locator("dialog")).not.toBeVisible()
   await f.locator('[data-action="pick#1"]').tap()
-  await expect(field).toHaveValue("４")
+  await expect(field).toHaveValue("")
 })
 
 test("盤と回答欄が一画面に収まり、ヒントの前後で位置と入力を保つ", async ({
@@ -309,6 +310,52 @@ test("盤と回答欄が一画面に収まり、ヒントの前後で位置と�
   }
 })
 
+test("一覧に戻ると入力、計測、回答回数、ヒント履歴をリセットする", async ({
+  page,
+}) => {
+  await page.clock.install()
+  const f = await openPuzzle(page)
+  await answer(page, ["４一龍", "同玉", "１二金"])
+  await f.locator("[data-action=hint]").click()
+  await expect(
+    page.evaluate(() => localStorage.getItem("shogi-study:daily:v1:#1")),
+  ).resolves.toBeNull()
+  await page.clock.fastForward(15000)
+  await f.locator("#list").click()
+  const row = f.locator('[data-action="pick#1"]')
+  await expect(row).toContainText("未クリア")
+  await expect(row.locator("small")).toHaveCount(0)
+  await row.click()
+  await expect(f.locator("#clock")).toHaveText("00:00")
+  await expect(f.locator("[name=file]").first()).toHaveValue("")
+  await expect(f.locator("#feedback")).toBeEmpty()
+  await expect(f.locator("aside")).toHaveCount(0)
+  await answer(page, ["４一龍", "同玉", "４二金"])
+  await expect(f.locator(".result")).toContainText("自力正解 ・ 1回回答")
+  await expect(f.locator("#best")).not.toContainText("ヒントあり")
+})
+
+test("旧版の挑戦中の記録を無視し、解答閲覧時に今回の記録だけを保存する", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "shogi-study:daily:v1:#1",
+      JSON.stringify({ result: "挑戦中", attempts: 4, hints: 3 }),
+    )
+  })
+  const f = await openPuzzle(page)
+  await answer(page, ["４一龍", "同玉", "１二金"])
+  await f.locator("[data-action=hint]").click()
+  await f.locator("[data-action=resume]").click()
+  await f.getByText("解答を見る").click()
+  await openArchive(page)
+  await expect(f.locator('[data-action="pick#1"] small')).toHaveText(
+    "初回 解答閲覧 ・ 回答 1回 ・ ヒント 1段階",
+  )
+})
+
 test("一覧の閲覧時間を計測せず、手数を選び直すと一覧へ戻る", async ({
   page,
 }) => {
@@ -331,7 +378,7 @@ test("一覧の閲覧時間を計測せず、手数を選び直すと一覧へ�
   await f.locator("[data-action=back]").click()
   await page.click("#selection .home-link")
   await choose()
-  await expect(f.locator('[data-action="pick#1"]')).toContainText("中断中")
+  await expect(f.locator('[data-action="pick#1"]')).toContainText("未クリア")
 })
 
 test("番号別に30問を選べて、ランダムでは一巡まで重複しない", async ({
@@ -352,7 +399,7 @@ test("番号別に30問を選べて、ランダムでは一巡まで重複しな
   await f.locator("#list").click()
   await expect(rows.last()).toContainText("正解済")
   await expect(f.locator(".summary")).toContainText("正解 1 / 30")
-  await expect(rows.first()).toContainText("未挑戦")
+  await expect(rows.first()).toContainText("未クリア")
   await f.locator("[data-action=random]").click()
   const seen = new Set<string>()
   for (let i = 0; i < 30; i++) {
@@ -404,10 +451,10 @@ test("駒の候補は手番ごとに重複を除き、成りや同玉を反映�
   await expect(f.locator("#diagram")).toHaveJSProperty("innerHTML", initial)
 })
 
-test("5手詰の再回答、解説と手数別の記録", async ({ page }) => {
+test("5手詰めの再回答、解説と手数別の記録", async ({ page }) => {
   await page.goto("/?tsume=5")
   const five = page.frameLocator('iframe[data-depth="5"]')
-  await expect(five.locator("#catalog h1")).toContainText("5手詰")
+  await expect(five.locator("#catalog h1")).toContainText("5手詰め")
   await expect(five.locator(".archive button")).toHaveCount(30)
   await five.locator('[data-action="pick#1"]').click()
   await expect(five.locator(".move")).toHaveCount(5)
@@ -438,10 +485,10 @@ test("5手詰の再回答、解説と手数別の記録", async ({ page }) => {
   await page.locator("#five-moves").click()
   await expect(five.locator(".summary")).toContainText("正解 1 / 30")
   await five.locator('[data-action="pick#2"]').click()
-  await expect(five.getByLabel("1手目の筋")).toHaveValue("２")
+  await expect(five.getByLabel("1手目の筋")).toHaveValue("")
 })
 
-test("5手詰の盤と回答欄が一画面に収まる", async ({ page }) => {
+test("5手詰めの盤と回答欄が一画面に収まる", async ({ page }) => {
   await page.goto("/?tsume=5")
   const f = page.frameLocator(".practice iframe")
   await f.locator('[data-action="pick#1"]').click()
@@ -471,7 +518,7 @@ test("途中に誤答があっても飛成の後に龍を入力できる", async
 })
 
 for (const depth of [3, 5]) {
-  test(`${depth}手詰で「同」を選んだ行の段だけグレーアウトする`, async ({ page }) => {
+  test(`${depth}手詰めで「同」を選んだ行の段だけグレーアウトする`, async ({ page }) => {
     await page.goto(`/?tsume=${depth}&problem=1`)
     const f = page.frameLocator(".practice iframe")
     const file = f.getByLabel("2手目の筋")
@@ -490,7 +537,7 @@ for (const depth of [3, 5]) {
   })
 }
 
-test("1手詰のヒント、再回答、解説と手数別の記録", async ({ page }) => {
+test("1手詰めのヒント、再回答、解説と手数別の記録", async ({ page }) => {
   await page.goto("/")
   await page.locator(".tsume-link").click()
   await page.locator("#one-move").click()
@@ -515,10 +562,104 @@ test("1手詰のヒント、再回答、解説と手数別の記録", async ({ p
   await one.locator("[data-action=miss]").click()
   await one.locator("[data-action=step2]").click()
   await one.locator("#list").click()
+  await expect(one.locator("#catalog")).toBeVisible()
   await page.reload()
   await expect(one.locator(".summary")).toContainText("正解 1 / 30")
   await one.locator("[data-action=back]").click()
   await page.locator("#three-moves").click()
   const three = page.frameLocator('iframe[data-depth="3"]')
   await expect(three.locator(".summary")).toContainText("正解 0 / 30")
+})
+
+test("検討と詰め将棋で盤の木目と駒の意匠を共有する", async ({ page }) => {
+  function appearance(board: Element) {
+    const face = getComputedStyle(board.querySelector(".piece i")!)
+    return {
+      wood: getComputedStyle(board, "::before").backgroundImage,
+      edge: getComputedStyle(board).boxShadow,
+      shape: face.clipPath,
+      finish: face.backgroundImage,
+      font: face.fontFamily,
+    }
+  }
+  const puzzle = await openPuzzle(page)
+  const expected = await puzzle.locator("#board").evaluate(appearance)
+  await page.goto("/?example=opening")
+  await page.waitForSelector("#board .piece i")
+  expect(await page.locator("#board").evaluate(appearance)).toEqual(expected)
+})
+
+test("ランダムは手数を伏せて出題し、記録を手数別の一覧に反映する", async ({ page }) => {
+  // 全90問のうち31問目（3手詰めの第1問）を選ぶ。
+  await page.addInitScript(() => { Math.random = () => 0.334 })
+  await page.goto("/?view=tsume")
+  await page.getByRole("button", { name: "ランダム" }).click()
+  const f = page.frameLocator('iframe[data-depth="random"]')
+  await expect(f.locator("#title")).toHaveText("ランダム")
+  await expect(f.locator("#problemNumber")).toBeEmpty()
+  await expect(f.locator(".move")).toHaveCount(1)
+  await answer(page, ["４一龍"])
+  await expect(f.locator("#feedback")).toContainText("不正解")
+  expect(await page.evaluate(() => localStorage.getItem("shogi-study:daily:v1:#1"))).toBeNull()
+  await f.locator("[data-action=extend]").click()
+  await f.locator("[data-action=extend]").click()
+  await expect(f.locator(".move")).toHaveCount(5)
+  await f.locator("[data-action=shorten]").click()
+  await expect(f.locator(".move").first().locator("[name=piece]")).toHaveValue("龍")
+  await answer(page, ["４一龍", "同玉", "４二金"])
+  await expect(f.locator("#title")).toHaveText("3手詰め")
+  await expect(f.locator(".result")).toContainText("2回回答")
+  await f.locator("[data-action=next]").click()
+  await expect(f.locator("#title")).toHaveText("ランダム")
+  await f.locator("[data-action=show]").click()
+  await expect(f.locator("#title")).toHaveText("1手詰め")
+  await f.locator("#list").click()
+  await page.locator("#three-moves").click()
+  const three = page.frameLocator('iframe[data-depth="3"]')
+  await expect(three.locator('[data-action="pick#1"]')).toContainText("正解済")
+})
+
+test("ランダムの手順を増減しても盤面と操作ボタンは動かず、回答欄だけがスクロールする", async ({ page }) => {
+  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto("/?tsume=random")
+    const f = page.frameLocator(".practice iframe")
+    const board = f.locator("#board")
+    const rows = f.locator("#answers")
+    const submit = f.locator("[data-action=submit]")
+    await expect(board).toBeVisible()
+    const initial = await board.boundingBox()
+    const controls = await submit.boundingBox()
+    for (const count of [3, 5, 3, 1]) {
+      const action = count > await f.locator(".move").count() ? "extend" : "shorten"
+      await f.locator(`[data-action=${action}]`).click()
+      await expect(f.locator(".move")).toHaveCount(count)
+      expect(await board.boundingBox()).toEqual(initial)
+      expect(await submit.boundingBox()).toEqual(controls)
+      await expect(submit).toBeInViewport({ ratio: 1 })
+      await expect(f.locator(".move").last()).toBeInViewport({ ratio: 1 })
+      expect(await rows.evaluate(e => e.scrollTop > 0)).toBe(count === 5)
+      if (count === 5) {
+        await rows.evaluate(e => { e.scrollTop = 0 })
+        await expect(f.locator(".move").first()).toBeInViewport({ ratio: 1 })
+        expect(await board.boundingBox()).toEqual(initial)
+      }
+    }
+  }
+})
+
+test("回答中はホーム移動を確認し、問題一覧からは直接ホームに戻れる", async ({ page }) => {
+  await page.goto("/?tsume=3&problem=1")
+  const f = page.frameLocator('iframe[data-depth="3"]')
+  const field = f.locator("[name=file]").first()
+  await field.selectOption("４")
+  await f.locator("#home").click()
+  await f.getByText("続ける").click()
+  await expect(field).toHaveValue("４")
+  await f.locator("#home").click()
+  await f.getByText("中止する", { exact: true }).click()
+  await expect(page.locator("#home")).toBeVisible()
+  await page.goto("/?tsume=3")
+  await f.locator("[data-home]").click()
+  await expect(page.locator("#home")).toBeVisible()
 })

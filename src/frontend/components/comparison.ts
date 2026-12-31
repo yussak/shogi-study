@@ -1,3 +1,4 @@
+import { requiredAt } from "../../shared/arrays.ts"
 import { $, message } from "./dom.ts"
 import type { Candidate, Comparison, AnalysisResult } from "../../shared/types/contracts.ts"
 import { displayScore, scoreText } from "../services/feedback.ts"
@@ -24,18 +25,19 @@ function element(tag: string, text: string) {
 // A child score belongs to the replying side. Compare choices for the
 // mover, but keep the visible numbers in the viewer's perspective.
 export function verdict(rows: Choice[], mine: boolean) {
-  if (!rows.length) return ""
   const scored: { title: string; depth: number; value: number }[] = []
   for (const { title, reply } of rows) {
     if (reply?.score.type !== "cp") return ""
     scored.push({ title, depth: reply.depth, value: reply.score.value })
   }
-  if (!scored.every((r) => r.depth === scored[0].depth))
-    return "探索の深さが異なるため、点差は比較できません。"
   const ranked = scored.sort((a, b) => a.value - b.value)
-  const gap = ranked.at(-1)!.value - ranked[0].value
-  if (gap <= 50) return "評価はほぼ同じです（最大差" + gap + "点）。"
   const best = ranked[0]
+  const worst = ranked.at(-1)
+  if (!best || !worst) return ""
+  if (!ranked.every((r) => r.depth === best.depth))
+    return "探索の深さが異なるため、点差は比較できません。"
+  const gap = worst.value - best.value
+  if (gap <= 50) return "評価はほぼ同じです（最大差" + gap + "点）。"
   const close = ranked.filter((r) => r.value - best.value <= 50)
   return (
     (mine ? "自分" : "相手") +
@@ -50,11 +52,10 @@ function showResults(
   mine: boolean,
 ) {
   const panel = $("compareResults")
-  const rows = facts.rows.map((row, i) => ({
-    ...row,
-    reply: analyses[i].candidates[0],
-    terminal: analyses[i].terminal,
-  }))
+  const rows = facts.rows.map((row, i) => {
+    const { candidates, terminal } = requiredAt(analyses, i)
+    return { ...row, reply: candidates[0], terminal }
+  })
   const summary = verdict(rows, mine)
   panel.replaceChildren()
   if (summary) panel.append(element("b", summary))
@@ -208,7 +209,7 @@ export function openComparison({
           const chosen = source + square + plus
           toggle(chosen)
         })
-      } else if (possible.length === 1) {
+      } else if (possible.length === 1 && possible[0]) {
         toggle(possible[0])
       } else {
         source =
@@ -235,7 +236,7 @@ export function openComparison({
     run.onclick = $("compareAgain").onclick = null
   }
   run.onclick = async () => {
-    const active = () => dialog.open && board.contains(buttons[0])
+    const active = () => dialog.open && board.contains(buttons[0] ?? null)
     const choices = [...selected]
     options.inert = true
     run.disabled = true
@@ -250,7 +251,7 @@ export function openComparison({
       }
       const lines = choices.map((m, i) => [
         m,
-        ...(data[i].candidates[0]?.pv ?? []).slice(0, 15),
+        ...(requiredAt(data, i).candidates[0]?.pv ?? []).slice(0, 15),
       ])
       const facts = await describe(lines)
       if (!active()) return

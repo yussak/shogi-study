@@ -1,7 +1,9 @@
+import type { NonEmpty } from "../arrays.ts"
+
 export type Score =
   { type: "cp"; value: number } | { type: "mate"; value: number | "+" | "-" }
 export type Game = {
-  frames: { sfen: string; label: string; move: string }[]
+  frames: NonEmpty<{ sfen: string; label: string; move: string }>
   result: string
 }
 export type Candidate = {
@@ -10,9 +12,9 @@ export type Candidate = {
   depth: number
   rank: number
   score: Score
-  pv: string[]
+  pv: NonEmpty<string>
   move: string
-  notation: string[]
+  notation: NonEmpty<string>
 }
 export type PositionResult = {
   sfen: string
@@ -58,18 +60,33 @@ export type Facts = {
 }
 export type Evaluation = { score?: Score; terminal?: string }
 export type AnalysisResult = {
+  reviewReason?: string
   candidates: Candidate[]
   trends: string[]
   terminal?: string
 }
-export type Search = {
+// 変数経由でも別の処理のオプションを混ぜられないよう、未使用の指定を禁止する。
+type NoLines = { compareLines?: never; outlookMoves?: never; outlookLine?: never }
+type NoFlags = { positionOnly?: false; scoreOnly?: false }
+
+type BaseOptions = {
   variation: string[]
   otherTurn?: boolean
+}
+export type Search = BaseOptions & NoLines & {
+  positionOnly?: false
   scoreOnly?: boolean
 }
-export type Options = Search & {
-  positionOnly?: boolean
-  compareLines?: string[][]
-  outlookMoves?: string[]
-  outlookLine?: string[]
-}
+export type Options =
+  | Search
+  | (BaseOptions & NoLines & { positionOnly: true; scoreOnly?: false })
+  | (BaseOptions & NoFlags & {
+      compareLines: string[][]
+      outlookMoves?: never
+      outlookLine?: never
+    })
+  | (BaseOptions & NoFlags & {
+      compareLines?: never
+      outlookMoves: string[]
+      outlookLine: string[]
+    })
