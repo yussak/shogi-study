@@ -1,7 +1,7 @@
-import { attacks } from "./attacks.ts"
-import { adjacent, forwardSquare } from "./coordinates.ts"
 import { Color, PieceType, Position, Square, pieceTypeToStringForMove as name } from "tsshogi"
 import { label } from "../../shared/moveIntent.ts"
+import { attacks } from "./attacks.ts"
+import { adjacent, forwardSquare } from "./coordinates.ts"
 
 // 既存の戦術的な説明がない場合だけ、着手前後の盤面で確認できる変化を示す。
 export function quietMove(before: Position, after: Position, from: Square | PieceType, to: Square) {

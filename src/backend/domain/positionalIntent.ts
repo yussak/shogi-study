@@ -1,7 +1,7 @@
-import { attacks, canMove } from "./attacks.ts"
-import { adjacent } from "./coordinates.ts"
 import { Color, PieceType, Position, Square, pieceTypeToStringForMove as name } from "tsshogi"
 import { label } from "../../shared/moveIntent.ts"
+import { attacks, canMove } from "./attacks.ts"
+import { adjacent } from "./coordinates.ts"
 
 const points = (squares: Square[]) => squares.map(label).join("・")
 function advances(side: Color, from: Square, to: Square) {

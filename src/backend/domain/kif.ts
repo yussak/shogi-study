@@ -1,5 +1,3 @@
-import type { Game } from "../../shared/types/contracts.ts"
-import { legalMoves } from "../../shared/legalMoves.ts"
 import {
   Color,
   countNotExistingPieces,
@@ -9,7 +7,8 @@ import {
   Position,
   formatMove,
 } from "tsshogi"
-
+import type { Game } from "../../shared/types/contracts.ts"
+import { legalMoves } from "../../shared/legalMoves.ts"
 import { requireLegalMove } from "./usi.ts"
 
 const MAX_RECORD_ENTRIES = 512

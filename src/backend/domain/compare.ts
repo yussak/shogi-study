@@ -9,7 +9,6 @@ import {
 import { isNonEmpty, type NonEmpty } from "../../shared/arrays.ts"
 import { label } from "../../shared/moveIntent.ts"
 import { attacks } from "./attacks.ts"
-
 import { requireLegalMove } from "./usi.ts"
 
 const MIN_COMPARISON_LINES = 2

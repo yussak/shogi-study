@@ -1,4 +1,3 @@
-import { relativeSquare, forwardSquare } from "./coordinates.ts"
 import {
   Color,
   type Piece,
@@ -8,6 +7,7 @@ import {
   pieceTypeToStringForMove as name,
 } from "tsshogi"
 import { label } from "../../shared/moveIntent.ts"
+import { relativeSquare, forwardSquare } from "./coordinates.ts"
 import { attacks } from "./attacks.ts"
 
 const MAX_DROP_TARGETS = 4
