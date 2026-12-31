@@ -58,9 +58,9 @@ type Line = ReturnType<typeof describe>
 function divergence(a: Line, b: Line) {
   if (a.first.pieceType !== b.first.pieceType) return ""
   const other = b.after.clone()
-  let from = a.first.to.usi
+  let from: string | undefined = a.first.to.usi
   for (const [i, step] of a.steps.entries()) {
-    const moved = i % 2 === 1 && step.usi.startsWith(from)
+    const moved = from !== undefined && i % 2 === 1 && step.usi.startsWith(from)
     const usi = moved ? b.first.to.usi + step.usi.slice(2) : step.usi
     const m = other.createMoveByUSI(usi)
     if (!m || !other.isValidMove(m)) {
@@ -73,7 +73,7 @@ function divergence(a: Line, b: Line) {
         "の形では同じように指せません。"
       )
     }
-    if (moved) from = ""
+    if (moved) from = undefined
     if (step.captured && !m.capturedPieceType)
       return (
         step.text +

@@ -35,3 +35,15 @@ test("７一飛なら７七への銀打ちの王手に飛車で対応できる",
   expect(rows[1]?.note).toContain("７一の飛")
   expect(rows[0]?.note).not.toContain("７七銀打")
 })
+
+test("別々の金が５八に合流した後は、歩の移動元を置き換えない", () => {
+  const position = Position.newBySFEN("4k4/9/9/9/9/9/1P7/9/3G1G2K b - 1")!
+  const { rows } = compareLines(position, [
+    ["6i6h", "5a5b", "6h5h", "5b5c", "8g8f"],
+    ["4i4h", "5a5b", "4h5h", "5b5c", "8g8f"],
+  ])
+  expect(rows.map((row) => row.note)).toEqual([
+    "６八の金は７七・６七・７八に利きます。",
+    "４八の金は４七・３七・３八に利きます。",
+  ])
+})
