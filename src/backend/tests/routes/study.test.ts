@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { app } from "../app.ts"
+import { app } from "../../app.ts"
 
 const kif =
   "手合割：平手\n手数----指手---------消費時間--\n1 ７六歩(77)\n2 ３四歩(33)\n3 ２六歩(27)"

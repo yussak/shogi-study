@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { Position } from "tsshogi"
-import { legalMoves, studyMoves, studyPosition } from "./kif.ts"
+import { legalMoves, studyMoves, studyPosition } from "../../domain/kif.ts"
 
 test("forced promotion, double pawn, and dead drops", () => {
   const sfen = "8k/4P4/9/9/9/9/9/9/K8 b P 1"

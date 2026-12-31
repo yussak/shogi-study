@@ -1,4 +1,4 @@
-import { requiredAt } from "../../shared/arrays.ts"
+import { requiredAt } from "../../../shared/arrays.ts"
 import { formatMove, Position, pieceTypeToSFEN } from "tsshogi"
 import { expect, test } from "vitest"
 import {
@@ -6,10 +6,10 @@ import {
   complete,
   pieceChoices,
   prefixLength,
-} from "../../shared/answers.ts"
-import { onePuzzles } from "../../shared/tsumeOne.ts"
-import { fivePuzzles } from "../../shared/tsumeFive.ts"
-import { puzzles } from "../../shared/tsume.ts"
+} from "../../../shared/answers.ts"
+import { onePuzzles } from "../../../shared/tsumeOne.ts"
+import { fivePuzzles } from "../../../shared/tsumeFive.ts"
+import { puzzles } from "../../../shared/tsume.ts"
 
 const moves = [
   ["４一龍", "４一玉", "４二金打"],

@@ -1,9 +1,9 @@
-import { requiredAt } from "../../shared/arrays.ts"
+import { requiredAt } from "../../../shared/arrays.ts"
 import { expect, test } from "vitest"
 import { Position } from "tsshogi"
-import { blockedThreat, unknownReason } from "../../shared/moveIntent.ts"
-import { summarize } from "../infrastructure/engine/analysis.ts"
-import { explainMove } from "./hints.ts"
+import { blockedThreat, unknownReason } from "../../../shared/moveIntent.ts"
+import { summarize } from "../../infrastructure/engine/analysis.ts"
+import { explainMove } from "../../domain/hints.ts"
 
 const rook = "6g1k/7p1/6S1p/9/9/1g7/p8/1K5+B1/9 b RGPs 5"
 const dojo = "6g1k/7p1/6S1p/9/4+B4/9/pp7/1G5+r1/K8 b Gs 1"

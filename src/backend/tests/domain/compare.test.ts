@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { Position } from "tsshogi"
-import { compareLines } from "./compare.ts"
+import { compareLines } from "../../domain/compare.ts"
 
 const root = Position.newBySFEN("6g1k/7p1/6S1p/9/9/1g7/p8/1K5+B1/9 b RGPs 5")!
 test("飛車の共通の狙いと位置による手筋の違い", () => {

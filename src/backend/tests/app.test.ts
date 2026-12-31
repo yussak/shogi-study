@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
-import { app } from "./app.ts"
-import { replay } from "./infrastructure/engine/analysis.ts"
+import { app } from "../app.ts"
+import { replay } from "../infrastructure/engine/analysis.ts"
 
 test("real engine returns three distinct legal lines via Hono", async () => {
   const res = await app.request("/api/analysis")

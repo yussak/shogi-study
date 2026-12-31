@@ -1,8 +1,8 @@
-import { explainMove } from "./hints.ts"
+import { explainMove } from "../../domain/hints.ts"
 import { expect, test } from "vitest"
 import { Position } from "tsshogi"
-import { positionNotes, trends } from "./positionNotes.ts"
-import { studyPosition } from "./kif.ts"
+import { positionNotes, trends } from "../../domain/positionNotes.ts"
+import { studyPosition } from "../../domain/kif.ts"
 
 const sfen =
   "lnsgkgsnl/1r5b1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL b - 3"
