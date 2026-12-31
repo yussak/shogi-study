@@ -1,17 +1,24 @@
-import { type NonEmpty } from "../../shared/arrays.ts"
 import {
+  type Move,
+  Color,
+  PieceType,
   unpromotedPieceType,
   Position,
   Square,
   pieceTypeToStringForMove as name,
 } from "tsshogi"
+import { type NonEmpty } from "../../shared/arrays.ts"
 import { label, unknownReason } from "../../shared/moveIntent.ts"
 import { legalMoves } from "../../shared/legalMoves.ts"
+import { attacks, canMove } from "./attacks.ts"
+import { relativeSquare, forwardSquare, adjacent } from "./coordinates.ts"
 import { positionalIntent } from "./positionalIntent.ts"
 import { moveEffect } from "./moveEffect.ts"
 import { quietMove } from "./quietMove.ts"
 
 export { label }
+
+const MAX_CONTINUATION_MOVES = 8
 
 // Explain observable changes, independently of the engine's score.
 export function hint(sfen: string, usi: string) {
@@ -28,173 +35,148 @@ export function explainMove(sfen: string, usi: string, ...steps: string[]) {
   return explainLine(sfen, [usi, ...steps])
 }
 
+function openingIntent(before: Position, move: Move) {
+  const side = before.color
+  // Use coordinates relative to the mover so the patterns work on both sides.
+  const sq = (file: number, rank: number) => relativeSquare(side, file, rank)
+  const at = (f: number, r: number) => before.board.at(sq(f, r))
+  const own = (f: number, r: number, piece: PieceType) =>
+    at(f, r)?.color === side && at(f, r)?.type === piece
+  const dest = (f: number, r: number) => move.to.equals(sq(f, r))
+  const point = (f: number, r: number) => label(sq(f, r))
+  if (
+    move.pieceType === PieceType.GOLD &&
+    dest(7, 8) &&
+    own(8, 7, PieceType.PAWN) &&
+    own(8, 8, PieceType.BISHOP)
+  )
+    return {
+      purpose: "飛車先を受ける",
+      reason:
+        "金で" +
+        point(8, 7) +
+        "の歩と" +
+        point(8, 8) +
+        "の角を守ります。相手の飛車先からの攻めに備える手です。",
+    }
+  if (move.pieceType === PieceType.PAWN && dest(7, 6) && own(8, 8, PieceType.BISHOP) && !at(6, 6)) {
+    const exchange =
+      [5, 4, 3].every((i) => !at(i, i)) &&
+      at(2, 2)?.type === PieceType.BISHOP &&
+      at(2, 2)?.color !== side
+    return {
+      purpose: "角道を開く",
+      reason:
+        point(8, 8) +
+        "の角の通り道を開きます。" +
+        (exchange
+          ? "相手の" + point(2, 2) + "の角まで利きが届き、双方が角交換を狙えます。"
+          : "角が" + point(6, 6) + "まで動けるようになります。"),
+    }
+  }
+  if (
+    move.pieceType === PieceType.PAWN &&
+    dest(2, 5) &&
+    own(2, 8, PieceType.ROOK) &&
+    !at(2, 7) &&
+    !at(2, 4) &&
+    at(2, 3)?.color !== side &&
+    at(2, 3)?.type === PieceType.PAWN
+  )
+    return {
+      purpose: "飛車先を伸ばす",
+      reason:
+        "飛車の前の歩を伸ばします。次に" +
+        point(2, 4) +
+        "歩とぶつけ、相手が歩で取れば飛車で取り返す狙いです。",
+    }
+}
+
+function describeCheck(to: Square, moved: string, response: Move | null, continuation: string) {
+  let reason = "王手で相手の応手を限定します。"
+  if (response?.to.equals(to) && response.capturedPieceType)
+    reason =
+      "読み筋では、相手は" +
+      name(response.pieceType) +
+      "で" +
+      label(to) +
+      "の" +
+      moved +
+      "を取ります。"
+  else if (response?.pieceType === PieceType.KING)
+    reason = "読み筋では、王手で相手の玉を" + label(response.to) + "へ追います。"
+  else if (response)
+    reason =
+      "読み筋では、相手は" + label(response.to) + name(response.pieceType) + "で王手をしのぎます。"
+  return { purpose: "王手", reason: reason + continuation }
+}
+
 export function explainLine(
   sfen: string,
   pv: NonEmpty<string>,
   alternatives: { rank: number; pv: string[] }[] = [],
 ) {
-  const steps = pv.slice(1, 9)
+  const steps = pv.slice(1, 1 + MAX_CONTINUATION_MOVES)
   const usi = pv[0]
   const [reply, follow] = steps
-  const prior = Position.newBySFEN(sfen)!
-  const p = prior.clone()
-  const m = p.createMoveByUSI(usi)!
-  const side = p.color
-  const checked = p.checked
-  p.doMove(m)
-  // Use coordinates relative to the mover so the patterns work on both sides.
-  const sq = (f: number, r: number) =>
-    side === "black" ? new Square(f, r) : new Square(10 - f, 10 - r)
-  const at = (f: number, r: number) => prior.board.at(sq(f, r))
-  const own = (f: number, r: number, piece: string) =>
-    at(f, r)?.color === side && at(f, r)?.sfen.toUpperCase() === piece
-  const dest = (f: number, r: number) => m.to.equals(sq(f, r))
-  const point = (f: number, r: number) => label(sq(f, r))
-  if (
-    !p.checked &&
-    !checked &&
-    !m.capturedPieceType &&
-    m.from instanceof Square
-  ) {
-    if (
-      m.pieceType === "gold" &&
-      dest(7, 8) &&
-      own(8, 7, "P") &&
-      own(8, 8, "B")
-    )
-      return {
-        purpose: "飛車先を受ける",
-        reason:
-          "金で" +
-          point(8, 7) +
-          "の歩と" +
-          point(8, 8) +
-          "の角を守ります。相手の飛車先からの攻めに備える手です。",
-      }
-    if (m.pieceType === "pawn" && dest(7, 6) && own(8, 8, "B") && !at(6, 6)) {
-      const exchange =
-        [5, 4, 3].every((i) => !at(i, i)) &&
-        at(2, 2)?.sfen.toUpperCase() === "B" &&
-        at(2, 2)?.color !== side
-      return {
-        purpose: "角道を開く",
-        reason:
-          point(8, 8) +
-          "の角の通り道を開きます。" +
-          (exchange
-            ? "相手の" +
-              point(2, 2) +
-              "の角まで利きが届き、双方が角交換を狙えます。"
-            : "角が" + point(6, 6) + "まで動けるようになります。"),
-      }
-    }
-    if (
-      m.pieceType === "pawn" &&
-      dest(2, 5) &&
-      own(2, 8, "R") &&
-      !at(2, 7) &&
-      !at(2, 4) &&
-      at(2, 3)?.color !== side &&
-      at(2, 3)?.type === "pawn"
-    )
-      return {
-        purpose: "飛車先を伸ばす",
-        reason:
-          "飛車の前の歩を伸ばします。次に" +
-          point(2, 4) +
-          "歩とぶつけ、相手が歩で取れば飛車で取り返す狙いです。",
-      }
+  const before = Position.newBySFEN(sfen)!
+  const after = before.clone()
+  const move = after.createMoveByUSI(usi)!
+  const side = before.color
+  after.doMove(move)
+  if (!after.checked && !before.checked && !move.capturedPieceType && move.from instanceof Square) {
+    const opening = openingIntent(before, move)
+    if (opening) return opening
   }
-  const enemy = p.color
-  const king = p.board.findKing(enemy)
-  const moved = name(p.board.at(m.to)!.type)
-  const captured = m.capturedPieceType
+  const enemy = after.color
+  const king = after.board.findKing(enemy)
+  const moved = name(after.board.at(move.to)!.type)
+  const captured = move.capturedPieceType
   const gained = captured && unpromotedPieceType(captured)
-  const response = reply ? p.createMoveByUSI(reply) : null
-  const line = p.clone()
-  const next =
-    response && line.doMove(response) && follow
-      ? line.createMoveByUSI(follow)
-      : null
+  const response = reply ? after.createMoveByUSI(reply) : null
+  const line = after.clone()
+  const next = response && line.doMove(response) && follow ? line.createMoveByUSI(follow) : null
   const captureLine =
     next && next.capturedPieceType
       ? label(next.to) + "の" + name(next.capturedPieceType) + "を取れます。"
       : ""
 
   const continuation = captureLine ? "続いて" + captureLine : ""
-  if (p.checked) {
-    let reason = "王手で相手の応手を限定します。"
-    if (response?.to.equals(m.to) && response.capturedPieceType)
-      reason =
-        "読み筋では、相手は" +
-        name(response.pieceType) +
-        "で" +
-        label(m.to) +
-        "の" +
-        moved +
-        "を取ります。"
-    else if (response?.pieceType === "king")
-      reason =
-        "読み筋では、王手で相手の玉を" + label(response.to) + "へ追います。"
-    else if (response)
-      reason =
-        "読み筋では、相手は" +
-        label(response.to) +
-        name(response.pieceType) +
-        "で王手をしのぎます。"
-    return { purpose: "王手", reason: reason + continuation }
-  }
+  if (after.checked) return describeCheck(move.to, moved, response, continuation)
 
-  const ring = king
-    ? Square.all.filter(
-        (s) =>
-          !s.equals(king) &&
-          Math.abs(s.file - king.file) <= 1 &&
-          Math.abs(s.rank - king.rank) <= 1,
-      )
-    : []
+  const ring = king ? Square.all.filter((square) => adjacent(square, king)) : []
   const guards = (position: Position, from: Square) =>
-    ring.filter((s) => position.listAttackers(s).some((a) => a.equals(from)))
-  const describe = (s: Square) => label(s) + "の" + name(p.board.at(s)!.type)
+    ring.filter((s) => attacks(position, from, s))
+  const describe = (s: Square) => label(s) + "の" + name(after.board.at(s)!.type)
   const points = (squares: Square[]) => squares.map(label).join("・")
-  const attack = p.clone()
+  const attack = after.clone()
   attack.setColor(side)
-  const legal = (pos: Position, from: Square, to: Square) => {
-    const move = pos.createMove(from, to)
-    return (
-      !!move && (pos.isValidMove(move) || pos.isValidMove(move.withPromote()))
-    )
-  }
-  const targets = p.board
+  const targets = after.board
     .listSquaresByColor(enemy)
     .filter(
       (s) =>
-        legal(attack, m.to, s) &&
-        (!(m.from instanceof Square) || !legal(prior, m.from, s)),
+        canMove(attack, move.to, s) &&
+        (!(move.from instanceof Square) || !canMove(before, move.from, s)),
     )
-  const valuable = targets.filter((s) => p.board.at(s)!.type !== "pawn")
+  const valuable = targets.filter((s) => after.board.at(s)!.type !== PieceType.PAWN)
   if (valuable.length >= 2)
     return {
       purpose: "両取り",
-      reason:
-        moved +
-        "で" +
-        valuable.slice(0, 2).map(describe).join("と") +
-        "を同時に狙います。",
+      reason: moved + "で" + valuable.slice(0, 2).map(describe).join("と") + "を同時に狙います。",
     }
 
   if (
     captured &&
-    next?.pieceType === "king" &&
+    next?.pieceType === PieceType.KING &&
     next.capturedPieceType &&
     response?.capturedPieceType &&
     response.to.equals(next.to) &&
-    prior.listAttackers(next.to).some((s) => s.equals(m.to))
+    attacks(before, move.to, next.to)
   ) {
     return {
       purpose: "玉で取り返す準備",
       reason:
-        label(m.to) +
+        label(move.to) +
         "の" +
         name(captured) +
         "を取って" +
@@ -206,11 +188,11 @@ export function explainLine(
         "を取られても、玉で取り返せます。",
     }
   }
-  if (gained && next && next.from === gained && !prior.hand(side).count(gained))
+  if (gained && next && next.from === gained && !before.hand(side).count(gained))
     return {
       purpose: "取った" + name(gained) + "を活用",
       reason:
-        label(m.to) +
+        label(move.to) +
         "の" +
         name(captured!) +
         "を取り、" +
@@ -221,47 +203,38 @@ export function explainLine(
     }
 
   if (captured) {
-    const defended = guards(prior, m.to).filter(
+    const defended = guards(before, move.to).filter(
       (s) =>
-        !p
-          .listAttackers(s)
-          .some((a) => p.board.at(a)?.color === enemy && !a.equals(king!)),
+        !after.listAttackers(s).some((a) => after.board.at(a)?.color === enemy && !a.equals(king!)),
     )
     if (defended.length)
       return {
         purpose: "玉の守りを崩す",
         reason:
-          label(m.to) +
+          label(move.to) +
           "の" +
           name(captured) +
           "を取ると、相手の玉以外に" +
           points(defended) +
           "を守る駒がなくなります。",
       }
-    if (captured === "pawn") {
-      const push = new Square(
-        m.to.file,
-        m.to.rank + (enemy === "black" ? -1 : 1),
-      )
-      const threat = prior.clone()
+    if (captured === PieceType.PAWN) {
+      const push = forwardSquare(enemy, move.to)
+      const threat = before.clone()
       threat.setColor(enemy)
-      const pawn = push.valid && threat.createMove(m.to, push)
+      const pawn = push.valid && threat.createMove(move.to, push)
       if (pawn && threat.isValidMove(pawn.withPromote()))
         return {
           purpose: "歩成を防ぐ",
-          reason:
-            label(m.to) +
-            "の歩を先に取り、" +
-            label(push) +
-            "にと金を作らせません。",
+          reason: label(move.to) + "の歩を先に取り、" + label(push) + "にと金を作らせません。",
         }
     }
   }
   for (const target of valuable) {
-    const protectedSquares = guards(p, target)
+    const protectedSquares = guards(after, target)
     if (protectedSquares.length)
       return {
-        purpose: "守りの" + name(p.board.at(target)!.type) + "を狙う",
+        purpose: "守りの" + name(after.board.at(target)!.type) + "を狙う",
         reason:
           "相手の玉のそばで" +
           points(protectedSquares) +
@@ -271,48 +244,41 @@ export function explainLine(
       }
   }
   if (king) {
-    const previous = prior.clone()
+    const previous = before.clone()
     previous.setColor(enemy)
     const blocked = ring.filter(
       (s) =>
-        legal(previous, king, s) &&
-        !legal(p, king, s) &&
-        p.board.hasPower(s, side),
+        canMove(previous, king, s) && !canMove(after, king, s) && after.board.hasPower(s, side),
     )
     if (blocked.length)
       return {
         purpose: "退路を狭める",
-        reason:
-          points(blocked) +
-          "に利きが届き、相手の玉がそこへ逃げられなくなります。",
+        reason: points(blocked) + "に利きが届き、相手の玉がそこへ逃げられなくなります。",
       }
   }
-  if (m.pieceType === "pawn" && !m.promote) {
-    const to = new Square(m.to.file, m.to.rank + (side === "black" ? -1 : 1))
-    const push = to.valid && attack.createMove(m.to, to)
+  if (move.pieceType === PieceType.PAWN && !move.promote) {
+    const to = forwardSquare(side, move.to)
+    const push = to.valid && attack.createMove(move.to, to)
     if (push && attack.isValidMove(push.withPromote()))
       return {
         purpose: "と金を狙う",
         reason:
           "この歩が残れば、次に" +
           label(to) +
-          (push.capturedPieceType
-            ? "の" + name(push.capturedPieceType) + "を取って"
-            : "に進んで") +
+          (push.capturedPieceType ? "の" + name(push.capturedPieceType) + "を取って" : "に進んで") +
           "と金を作れます。",
       }
   }
-  const origin = m.from
-  const ownKing = p.board.findKing(side)
+  const origin = move.from
+  const ownKing = after.board.findKing(side)
   if (
     ownKing &&
     response?.capturedPieceType &&
-    !response.to.equals(m.to) &&
+    !response.to.equals(move.to) &&
     Math.abs(response.to.file - ownKing.file) <= 1 &&
     Math.abs(response.to.rank - ownKing.rank) <= 1 &&
-    p.listAttackers(response.to).some((s) => s.equals(m.to)) &&
-    (!(origin instanceof Square) ||
-      !prior.listAttackers(response.to).some((s) => s.equals(origin)))
+    attacks(after, move.to, response.to) &&
+    (!(origin instanceof Square) || !attacks(before, origin, response.to))
   ) {
     return {
       purpose: "玉の守りを厚くする",
@@ -320,32 +286,31 @@ export function explainLine(
         "相手が狙う" +
         describe(response.to) +
         "に、" +
-        label(m.to) +
+        label(move.to) +
         "の" +
         moved +
         "で守りを加えます。",
     }
   }
-  const protectedPiece = p.board
+  const protectedPiece = after.board
     .listSquaresByColor(side)
     .find(
       (s) =>
-        !s.equals(m.to) &&
-        !prior.board.hasPower(s, side) &&
-        p.board.hasPower(s, side) &&
-        p.board.hasPower(s, enemy),
+        !s.equals(move.to) &&
+        !before.board.hasPower(s, side) &&
+        after.board.hasPower(s, side) &&
+        after.board.hasPower(s, enemy),
     )
   if (protectedPiece)
     return {
-      purpose: name(p.board.at(protectedPiece)!.type) + "を守る",
-      reason:
-        "相手が狙う" + describe(protectedPiece) + "に新しく守りが付きます。",
+      purpose: name(after.board.at(protectedPiece)!.type) + "を守る",
+      reason: "相手が狙う" + describe(protectedPiece) + "に新しく守りが付きます。",
     }
   if (valuable[0])
     return {
-      purpose: name(p.board.at(valuable[0])!.type) + "を狙う",
+      purpose: name(after.board.at(valuable[0])!.type) + "を狙う",
       reason:
-        label(m.to) +
+        label(move.to) +
         "の" +
         moved +
         "で" +
@@ -354,18 +319,18 @@ export function explainLine(
         continuation,
     }
   if (
-    m.promote &&
-    (m.pieceType === "rook" || m.pieceType === "bishop") &&
-    (side === "black" ? m.to.rank <= 3 : m.to.rank >= 7)
+    move.promote &&
+    (move.pieceType === PieceType.ROOK || move.pieceType === PieceType.BISHOP) &&
+    (side === Color.BLACK ? move.to.rank <= 3 : move.to.rank >= 7)
   ) {
     return {
       purpose: "敵陣に侵入",
       reason:
-        label(m.to) +
+        label(move.to) +
         "に" +
         moved +
         "を作り、" +
-        (m.pieceType === "rook" ? "斜め" : "縦横") +
+        (move.pieceType === PieceType.ROOK ? "斜め" : "縦横") +
         "にも一マス動けるようになります。" +
         continuation,
     }
@@ -374,7 +339,7 @@ export function explainLine(
     return {
       purpose: "",
       reason:
-        label(m.to) +
+        label(move.to) +
         "の" +
         name(captured) +
         "を取り、" +
@@ -382,14 +347,13 @@ export function explainLine(
         "を持ち駒にします。" +
         continuation,
     }
-  const plan = reply && follow && followPiece(p, m.to, steps)
+  const plan = reply && follow && followPiece(after, move.to, steps)
   if (plan) return plan
-  if (continuation)
-    return { purpose: "", reason: "読み筋では相手の応手の後、" + captureLine }
+  if (continuation) return { purpose: "", reason: "読み筋では相手の応手の後、" + captureLine }
   return (
-    quietMove(prior, p, origin, m.to) ??
+    quietMove(before, after, origin, move.to) ??
     (origin instanceof Square
-      ? positionalIntent(prior, p, origin, m.to, steps, alternatives)
+      ? positionalIntent(before, after, origin, move.to, steps, alternatives)
       : undefined) ?? { purpose: "", reason: unknownReason }
   )
 }
@@ -422,12 +386,7 @@ function followPiece(after: Position, start: Square, steps: string[]) {
     if (move.capturedPieceType)
       return {
         purpose: name(move.capturedPieceType) + "を取る手順",
-        reason:
-          prefix +
-          label(at) +
-          "の" +
-          name(move.capturedPieceType) +
-          "を取ります。",
+        reason: prefix + label(at) + "の" + name(move.capturedPieceType) + "を取ります。",
       }
     if (line.checked)
       return {

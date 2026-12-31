@@ -1,14 +1,11 @@
-import { Position, Square, pieceTypeToStringForMove as name } from "tsshogi"
+import { Color, PieceType, Position, Square, pieceTypeToStringForMove as name } from "tsshogi"
 import { label } from "../../shared/moveIntent.ts"
+import { attacks, canMove } from "./attacks.ts"
+import { adjacent } from "./coordinates.ts"
 
 const points = (squares: Square[]) => squares.map(label).join("・")
-const reaches = (p: Position, from: Square, target: Square) =>
-  p.listAttackers(target).some((s) => s.equals(from))
-
-// 相手の応手を仮定せず、現時点の配置で次の進出先を調べる。
-function canMove(p: Position, from: Square, to: Square) {
-  const move = p.createMove(from, to)
-  return !!move && (p.isValidMove(move) || p.isValidMove(move.withPromote()))
+function advances(side: Color, from: Square, to: Square) {
+  return side === Color.BLACK ? from.rank > to.rank : from.rank < to.rank
 }
 
 type Line = { rank: number; pv: string[] }
@@ -29,13 +26,12 @@ function compare(
       const m = p.createMoveByUSI(usi)
       if (!m || !p.doMove(m)) return ""
     }
-    if (!effect(p))
-      return `第${line.rank}候補の${ply}手目では、${label(target)}${difference}。`
+    if (!effect(p)) return `第${line.rank}候補の${ply}手目では、${label(target)}${difference}。`
   }
   return ""
 }
 
-export function positionalIntent(
+function continuationIntent(
   before: Position,
   after: Position,
   from: Square,
@@ -46,18 +42,6 @@ export function positionalIntent(
   const side = before.color
   const enemy = after.color
   const piece = after.board.at(to)!
-  if (
-    before.checked ||
-    after.checked ||
-    before.board.at(from)?.type !== piece.type
-  )
-    return
-  const moved = name(piece.type)
-  const advance = (a: Square, b: Square) =>
-    side === "black" ? a.rank > b.rank : a.rank < b.rank
-  const next = after.clone()
-  next.setColor(side)
-
   // 初手の駒が再び動く手順と、空けた地点に別の駒が進む手順を区別する。
   const line = after.clone()
   let tracked: Square | undefined = to
@@ -70,17 +54,12 @@ export function positionalIntent(
         // 突いた歩が相手の歩に取られ、直後に同じ地点で取り返す手順。
         const nextMove = steps[i + 1]
         if (
-          piece.type === "pawn" &&
-          m.pieceType === "pawn" &&
+          piece.type === PieceType.PAWN &&
+          m.pieceType === PieceType.PAWN &&
           nextMove !== undefined
         ) {
           const take = line.createMoveByUSI(nextMove)
-          if (
-            take &&
-            take.to.equals(to) &&
-            take.from instanceof Square &&
-            line.isValidMove(take)
-          )
+          if (take && take.to.equals(to) && take.from instanceof Square && line.isValidMove(take))
             return {
               purpose: "歩をぶつける",
               reason: `${label(to)}で歩をぶつけます。読み筋では${i + 2}手目に相手の歩に取られ、${label(take.from)}の${name(take.pieceType)}で取り返します。`,
@@ -96,8 +75,7 @@ export function positionalIntent(
     if (!follows && !m.to.equals(from)) continue
     const who = label(m.from) + "の" + name(m.pieceType)
     const prefix = follows ? "" : label(from) + "を空け、"
-    const text =
-      prefix + `読み筋では${i + 2}手目に${who}が${label(m.to)}に進みます。`
+    const text = prefix + `読み筋では${i + 2}手目に${who}が${label(m.to)}に進みます。`
     const own = line.clone()
     own.setColor(side)
     const target = line.board
@@ -116,17 +94,15 @@ export function positionalIntent(
         i + 2,
         target,
         (p) =>
-          !p.board.at(target)?.equals(line.board.at(target)!) ||
-          p.board.hasPower(target, side),
+          !p.board.at(target)?.equals(line.board.at(target)!) || p.board.hasPower(target, side),
         "の" + victim + "にはまだ利きが届きません",
       )
       return {
         purpose: "攻めの準備",
-        reason:
-          text + label(target) + "の" + victim + "に狙いを付けます。" + diff,
+        reason: text + label(target) + "の" + victim + "に狙いを付けます。" + diff,
       }
     }
-    if (!route && advance(m.from, m.to) && !m.capturedPieceType && !m.promote) {
+    if (!route && advances(side, m.from, m.to) && !m.capturedPieceType && !m.promote) {
       const arrival = line.board.at(m.to)!
       route =
         text +
@@ -140,11 +116,30 @@ export function positionalIntent(
         )
     }
   }
-  if (route && piece.type !== "king")
-    return { purpose: "駒の進出", reason: route }
+  if (route && piece.type !== PieceType.KING) return { purpose: "駒の進出", reason: route }
+}
+
+export function positionalIntent(
+  before: Position,
+  after: Position,
+  from: Square,
+  to: Square,
+  steps: string[],
+  alternatives: Line[],
+) {
+  const side = before.color
+  const enemy = after.color
+  const piece = after.board.at(to)!
+  if (before.checked || after.checked || before.board.at(from)?.type !== piece.type) return
+  const moved = name(piece.type)
+  const next = after.clone()
+  next.setColor(side)
+
+  const continuation = continuationIntent(before, after, from, to, steps, alternatives)
+  if (continuation) return continuation
 
   const king = after.board.findKing(side)
-  if (!king || piece.type === "king") return
+  if (!king || piece.type === PieceType.KING) return
   if (after.board.hasPower(to, enemy)) return
   // 味方が通れるようになったマス。特に歩を突いて桂や銀の進路を空ける手。
   const freed = after
@@ -152,10 +147,10 @@ export function positionalIntent(
     .find(
       (s) =>
         !s.equals(to) &&
-        advance(s, from) &&
+        advances(side, s, from) &&
         !after.board.hasPower(from, enemy) &&
         after.board.at(s)?.color === side &&
-        after.board.at(s)?.type !== "king" &&
+        after.board.at(s)?.type !== PieceType.KING &&
         canMove(next, s, from),
     )
   if (freed)
@@ -167,17 +162,14 @@ export function positionalIntent(
   const defenders = (p: Position, s: Square) =>
     p
       .listAttackers(s)
-      .filter(
-        (a) => p.board.at(a)?.color === side && p.board.at(a)?.type !== "king",
-      ).length
+      .filter((a) => p.board.at(a)?.color === side && p.board.at(a)?.type !== PieceType.KING).length
   const guard = Square.all.find(
     (s) =>
-      Math.max(Math.abs(s.file - king.file), Math.abs(s.rank - king.rank)) ===
-        1 &&
-      reaches(after, to, s) &&
+      adjacent(s, king) &&
+      attacks(after, to, s) &&
       defenders(after, s) > defenders(before, s) &&
       (after.board.hasPower(s, enemy) ||
-        (advance(king, s) && after.board.at(s)?.color === side)),
+        (advances(side, king, s) && after.board.at(s)?.color === side)),
   )
   if (guard) {
     const count = defenders(after, guard)
@@ -198,7 +190,7 @@ export function positionalIntent(
   }
 
   const forward = Square.all.filter(
-    (s) => advance(to, s) && reaches(after, to, s) && !reaches(before, from, s),
+    (s) => advances(side, to, s) && attacks(after, to, s) && !attacks(before, from, s),
   )
   // 相手も利かせている地点に、味方の駒と合わせて利きを増やす。
   for (const s of forward) {
@@ -215,8 +207,8 @@ export function positionalIntent(
         (a) =>
           !a.equals(to) &&
           after.board.at(a)?.color === side &&
-          after.board.at(a)?.type !== "king" &&
-          reaches(before, a, s) &&
+          after.board.at(a)?.type !== PieceType.KING &&
+          attacks(before, a, s) &&
           canMove(next, a, s),
       )
     if (!partner) continue
@@ -242,10 +234,7 @@ export function positionalIntent(
       canMove(next, to, s) &&
       !canMove(before, from, s),
   )
-  if (
-    paths[0] &&
-    (paths.length > 1 || paths[0].file !== to.file || forward.length > 1)
-  ) {
+  if (paths[0] && (paths.length > 1 || paths[0].file !== to.file || forward.length > 1)) {
     const choices = points(paths.slice(0, 3))
     return {
       purpose: "進出の準備",
@@ -259,7 +248,7 @@ export function positionalIntent(
       reason: `${label(to)}の${moved}で、${backed.map((s) => label(s) + "の" + name(after.board.at(s)!.type)).join("・")}をまとめて支えます。`,
     }
 
-  if (piece.type !== "pawn") return
+  if (piece.type !== PieceType.PAWN) return
   const gap = forward[0]
   if (gap && !after.board.at(gap) && canMove(next, to, gap)) {
     const opposite = after
@@ -267,7 +256,7 @@ export function positionalIntent(
       .find(
         (s) =>
           after.board.at(s)?.color === enemy &&
-          after.board.at(s)?.type === "pawn" &&
+          after.board.at(s)?.type === PieceType.PAWN &&
           canMove(after, s, gap),
       )
     if (opposite)
@@ -303,17 +292,12 @@ function commonShape(
         p.checked
       )
         break
-      if (
-        i % 2 ||
-        !p.board.at(to)?.equals(start.board.at(from)!) ||
-        p.board.at(from)
-      )
-        continue
+      if (i % 2 || !p.board.at(to)?.equals(start.board.at(from)!) || p.board.at(from)) continue
       for (const a of p.listAttackers(from)) {
         const guard = p.board.at(a)!
         if (
           guard.color === start.color &&
-          ["gold", "silver"].includes(guard.type) &&
+          [PieceType.GOLD, PieceType.SILVER].includes(guard.type) &&
           !start.board.at(a)?.equals(guard)
         )
           shapes.add(label(a) + "の" + name(guard.type))
