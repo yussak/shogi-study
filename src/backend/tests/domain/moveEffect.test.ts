@@ -14,12 +14,16 @@ function effect(usi: string, sfen = root) {
 
 test("先手の中飛車", () => {
   const result = effect("5g5f")
-  expect(result).toBe("５六の歩が５五に利きます。今の配置なら、２八の飛車を５八に回り、中央の歩を支える中飛車も選べます。")
+  expect(result).toBe(
+    "５六の歩が５五に利きます。今の配置なら、２八の飛車を５八に回り、中央の歩を支える中飛車も選べます。",
+  )
 })
 
 test("後手の中飛車", () => {
   const result = effect("5c5d", root.replace(" b ", " w "))
-  expect(result).toBe("５四の歩が５五に利きます。今の配置なら、８二の飛車を５二に回り、中央の歩を支える中飛車も選べます。")
+  expect(result).toBe(
+    "５四の歩が５五に利きます。今の配置なら、８二の飛車を５二に回り、中央の歩を支える中飛車も選べます。",
+  )
 })
 
 test("飛車の移動経路が塞がっている", () => {

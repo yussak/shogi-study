@@ -1,10 +1,22 @@
-import { Color, type Piece, PieceType, Position, Square, pieceTypeToStringForMove as name } from "tsshogi"
+import {
+  Color,
+  type Piece,
+  PieceType,
+  Position,
+  Square,
+  pieceTypeToStringForMove as name,
+} from "tsshogi"
 import { label } from "../../shared/moveIntent.ts"
 
 const MAX_DROP_TARGETS = 4
 
 // 狙いが読めない場合は、移動した駒の利きや空いた地点に限って説明する。
-export function moveEffect(before: Position, after: Position, from: Square | PieceType, to: Square) {
+export function moveEffect(
+  before: Position,
+  after: Position,
+  from: Square | PieceType,
+  to: Square,
+) {
   const piece = after.board.at(to)!
   const side = piece.color
   const reaches = (square: Square) => attacks(after, to, square)
@@ -22,8 +34,7 @@ export function moveEffect(before: Position, after: Position, from: Square | Pie
   // 玉が失った利きや香の射程より、新しく利く地点を優先する。
   const reachedBefore = (square: Square) => attacks(before, from, square)
   const target = newAttackTarget(from, ahead, reaches, reachedBefore)
-  if (target)
-    return `${label(to)}の${name(piece.type)}が、新たに${label(target)}に利きます。`
+  if (target) return `${label(to)}の${name(piece.type)}が、新たに${label(target)}に利きます。`
 
   if (piece.type === PieceType.KING) return describeLostKingAttacks(to, reaches, reachedBefore)
   if (piece.type === PieceType.LANCE) return describeLanceRange(after, side, from, to, reaches)
@@ -60,7 +71,10 @@ function describePawnMove(after: Position, side: Color, from: Square, to: Square
     const rook = relativeSquare(side, 2, 8)
     const center = relativeSquare(side, 5, 8)
     if (canSwingToCenter(after, side, rook, center))
-      return fact + `今の配置なら、${label(rook)}の飛車を${label(center)}に回り、中央の歩を支える中飛車も選べます。`
+      return (
+        fact +
+        `今の配置なら、${label(rook)}の飛車を${label(center)}に回り、中央の歩を支える中飛車も選べます。`
+      )
   }
   return fact + `${label(from)}が空きました。`
 }
@@ -78,11 +92,21 @@ function canMoveAgain(after: Position, side: Color, from: Square, to: Square) {
   return !!move && next.isValidMove(move)
 }
 
-function describeLanceAdvance(after: Position, side: Color, from: Square, to: Square, ahead: Square) {
+function describeLanceAdvance(
+  after: Position,
+  side: Color,
+  from: Square,
+  to: Square,
+  ahead: Square,
+) {
   if (from.file === 1 || from.file === 9) {
     const bishop = new Square(from.file === 1 ? 2 : 8, to.rank)
     const piece = after.board.at(bishop)
-    if (piece?.type === PieceType.BISHOP && piece.color === side && canMoveAgain(after, side, bishop, from))
+    if (
+      piece?.type === PieceType.BISHOP &&
+      piece.color === side &&
+      canMoveAgain(after, side, bishop, from)
+    )
       return `${label(to)}に香を上げ、${label(bishop)}の角が引ける${label(from)}を空けます。`
   }
   const supported = ahead.valid ? after.board.at(ahead) : undefined
@@ -101,7 +125,13 @@ function describeLostKingAttacks(to: Square, reaches: Reaches, reachedBefore: Re
     return `${label(to)}に玉を移すと、${lost.map(label).join("・")}には玉の利きが届かなくなります。`
 }
 
-function describeLanceRange(after: Position, side: Color, from: Square, to: Square, reaches: Reaches) {
+function describeLanceRange(
+  after: Position,
+  side: Color,
+  from: Square,
+  to: Square,
+  reaches: Reaches,
+) {
   const lastRank = side === Color.BLACK ? 1 : 9
   const end = Square.all.find((s) => reaches(s) && (after.board.at(s) || s.rank === lastRank))
   if (end)
