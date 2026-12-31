@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { solveRecord, solveSummary } from "../../shared/solveRecord.ts"
+import { solveRecord, solveSummary } from "../../../shared/solveRecord.ts"
 
 const record = {
   userId: "a", puzzleId: "one-1", solvedAt: 100000, elapsedMs: 35000, usedHint: true,

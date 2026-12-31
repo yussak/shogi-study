@@ -902,5 +902,7 @@ dialog.practice {
   overflow-wrap:anywhere;
   font:inherit;
 }
+#positions .row button:first-child {min-width:0;overflow-wrap:anywhere}
+#positions .row button:last-child {width:auto;flex:none}
 #positions small {display:block;margin-top:4px;color:#50655f}
 #save-form .row {justify-content:flex-end}

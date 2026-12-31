@@ -31,7 +31,7 @@
 - KIFがある場合は「棋譜を読み込む」で貼り付け、盤の下の手数欄から検討したい局面を選びます。
 - 盤面を手元で再現する場合は「盤面を編集する」で駒の配置、持ち駒、先後を設定します。
 - 直近の検討1件を同じブラウザに自動保存します。検討画面を再読み込みすると、本譜、検討手順、表示中の手数、自分の側を復元し、形勢を再計算します。閉じた後も「検討する」→「続きから」で再開できます。
-- 別の検討を始めた後も残したい局面は「局面を保存」で名前を付け、「保存した局面から」で選びます。盤面、持ち駒、手番、自分の側を同じブラウザに保存します。元の棋譜や検討手順は保存しません。
+- 別の検討を始めた後も残したい局面は「局面を保存」で名前を付け、「保存した局面から」で選びます。盤面、持ち駒、手番、自分の側を標準では同じブラウザに保存します。元の棋譜や検討手順は保存しません。
 
 詰め将棋では、左上のボタンで前の画面へ、右上の「ホーム」でホームへ戻れます。回答中に「ホーム」を押すと計測が止まり、「続ける」か「中止する」を選べます。ブラウザの「戻る」「進む」も使えます。ホームを開いただけでは解析は始まりません。
 
@@ -227,6 +227,37 @@ docker build --secret id=ca,src=/etc/ssl/certs/ca-certificates.crt -t shogi-hint
 ```
 
 </details>
+
+### 名前付き局面をPostgreSQLに保存する（開発用）
+
+Node.js 26 と Docker Compose を使います。DBを使わない場合は従来の `npm start` でブラウザに保存できます。
+
+```sh
+npm ci
+docker compose up -d --wait db
+export DATABASE_URL=postgres://shogi:shogi@127.0.0.1:5432/shogi_dev
+npm run db:migrate
+npm run db:seed
+DEV_POSITIONS=1 npm start
+```
+
+Compose が初回に開発DBを作成し、マイグレーションでテーブルを作ります。シードは開発ユーザーと平手のサンプル局面を追加します。再実行しても既存の行を上書きしません。通常の起動時には初期化しません。終了時は `docker compose stop db`、再開時は `docker compose up -d --wait db` を使います。スキーマ変更時は `npm run db:generate` で生成した SQL を確認してコミットします。
+
+**認証は未実装です。** 固定ユーザーの局面はサーバーに接続できる全員が閲覧・削除できるため、ローカル開発だけで使ってください。「検討する」→「保存した局面から」で保存先を確認できます。既存の局面は移行ボタンで確認後、DBに移せます。直近の検討と詰め将棋の成績は引き続きブラウザ保存です。
+
+#### DBのテスト
+
+`npm run test:db` は DB 作成権限のあるテスト用接続から一時 DB を作成し、終了時にその DB を削除します。ブラウザテストは別の専用 DB で実行します。以下の作成コマンドは初回のみ必要です。
+
+```sh
+export TEST_DATABASE_URL=postgres://shogi:shogi@127.0.0.1:5432/postgres
+npm run test:db
+docker compose exec db createdb -U shogi shogi_test_browser
+export E2E_DATABASE_URL=postgres://shogi:shogi@127.0.0.1:5432/shogi_test_browser
+DATABASE_URL=$E2E_DATABASE_URL npm run db:migrate
+DATABASE_URL=$E2E_DATABASE_URL npm run db:seed
+npm run e2e -- e2e/home.spec.ts e2e/positions.spec.ts
+```
 
 ## アーキテクチャ
 

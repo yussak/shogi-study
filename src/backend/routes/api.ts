@@ -1,3 +1,4 @@
+import { configuredPositions } from "./positions.ts"
 import type { Options } from "../../shared/types/contracts.ts"
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
@@ -14,6 +15,7 @@ api.use(
     onError: (c) => c.json({ error: "棋譜が長すぎます。" }, 413),
   }),
 )
+api.route("/positions", configuredPositions())
 const waitMessage = { error: "解析中です。少し待って再度お試しください。" }
 api.get("/analysis", async (c) => {
   c.header("Cache-Control", "no-store")
