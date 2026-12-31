@@ -1,0 +1,43 @@
+// 第1候補以外で、両方が通常評価の場合。loss = 最善手の評価値 - 指した手の評価値
+behavior gradeLoss : (loss: Int) -> String
+let gradeLoss (loss) = {
+    guard loss > 50 else "好手"
+    guard loss > 150 else "まずまず"
+    guard loss > 300 else "疑問手"
+    guard loss > 600 else "悪手"
+    "大悪手"
+}
+
+example gradeLoss
+    | (49) -> "好手"
+    | (50) -> "好手"
+    | (51) -> "まずまず"
+    | (150) -> "まずまず"
+    | (151) -> "疑問手"
+    | (300) -> "疑問手"
+    | (301) -> "悪手"
+    | (600) -> "悪手"
+    | (601) -> "大悪手"
+    | (602) -> "大悪手"
+
+// 着手側の視点で分類する。loss は両方が Cp のときだけ使う。
+data Score = Cp | WinMate | LoseMate
+
+behavior grade : (first: Bool, best: Score, played: Score, loss: Int) -> String
+let grade (first, best, played, loss) =
+    if first then "最善手"
+    else if played == WinMate then "詰み筋"
+    else if best == LoseMate then "相手に詰み筋"
+    else if played == LoseMate then "詰みを許す"
+    else if best == WinMate then "詰みを逃した可能性"
+    else gradeLoss(loss)
+
+example grade
+    | (true, WinMate, WinMate, 0) -> "最善手"
+    | (false, WinMate, WinMate, 0) -> "詰み筋"
+    | (false, LoseMate, LoseMate, 0) -> "相手に詰み筋"
+    | (false, Cp, LoseMate, 0) -> "詰みを許す"
+    | (false, WinMate, LoseMate, 0) -> "詰みを許す"
+    | (false, WinMate, Cp, 0) -> "詰みを逃した可能性"
+    | (false, Cp, Cp, 51) -> "まずまず"
+    | (false, LoseMate, Cp, 0) -> "相手に詰み筋"
