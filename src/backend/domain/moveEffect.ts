@@ -7,6 +7,7 @@ import {
   pieceTypeToStringForMove as name,
 } from "tsshogi"
 import { label } from "../../shared/moveIntent.ts"
+import { attacks } from "./attacks.ts"
 
 const MAX_DROP_TARGETS = 4
 
@@ -43,10 +44,6 @@ export function moveEffect(
 function relativeSquare(side: Color, file: number, rank: number) {
   const square = new Square(file, rank)
   return side === Color.BLACK ? square : square.opposite
-}
-
-function attacks(position: Position, from: Square, to: Square) {
-  return position.listAttackers(to).some((attacker) => attacker.equals(from))
 }
 
 type Reaches = (square: Square) => boolean

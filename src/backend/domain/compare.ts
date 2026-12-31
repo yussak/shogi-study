@@ -4,6 +4,7 @@ import {
   formatMove,
   pieceTypeToStringForMove as name,
 } from "tsshogi"
+import { attacks } from "./attacks.ts"
 import { label } from "./hints.ts"
 
 function describe(root: Position, line: string[]) {
@@ -23,7 +24,7 @@ function describe(root: Position, line: string[]) {
       label(first.to) + "の" + name(first.capturedPieceType) + "を取る",
     )
   const reach = Square.all.filter((s) =>
-    p.listAttackers(s).some((from) => from.equals(first.to)),
+    attacks(p, first.to, s),
   )
   for (const square of reach) {
     const target = p.board.at(square)
