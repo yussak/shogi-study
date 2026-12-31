@@ -10,6 +10,8 @@ import { isNonEmpty, type NonEmpty } from "../../shared/arrays.ts"
 import { label } from "../../shared/moveIntent.ts"
 import { attacks } from "./attacks.ts"
 
+import { requireLegalMove } from "./usi.ts"
+
 const MIN_COMPARISON_LINES = 2
 const MAX_COMPARISON_LINES = 3
 const MAX_LINE_LENGTH = 16
@@ -37,12 +39,6 @@ function validateLines(lines: unknown) {
   )
     throw Error("Invalid comparison")
   return lines
-}
-
-function requireLegalMove(position: Position, usi: string, message: string) {
-  const move = position.createMoveByUSI(usi)
-  if (!move || move.usi !== usi || !position.isValidMove(move)) throw Error(message)
-  return move
 }
 
 function formatMoveTitle(position: Position, move: Move) {
