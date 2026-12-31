@@ -1,3 +1,4 @@
+import { relativeSquare, forwardSquare } from "./coordinates.ts"
 import {
   Color,
   type Piece,
@@ -23,7 +24,7 @@ export function moveEffect(
   const reaches = (square: Square) => attacks(after, to, square)
   if (!(from instanceof Square)) return describeDrop(after, to, piece, reaches)
 
-  const ahead = new Square(to.file, to.rank + (side === Color.BLACK ? -1 : 1))
+  const ahead = forwardSquare(side, to)
   if (piece.type === PieceType.PAWN && ahead.valid)
     return describePawnMove(after, side, from, to, ahead)
 
@@ -39,11 +40,6 @@ export function moveEffect(
 
   if (piece.type === PieceType.KING) return describeLostKingAttacks(to, reaches, reachedBefore)
   if (piece.type === PieceType.LANCE) return describeLanceRange(after, side, from, to, reaches)
-}
-
-function relativeSquare(side: Color, file: number, rank: number) {
-  const square = new Square(file, rank)
-  return side === Color.BLACK ? square : square.opposite
 }
 
 type Reaches = (square: Square) => boolean

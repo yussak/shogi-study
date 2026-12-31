@@ -1,28 +1,16 @@
-import {
-  type PieceType,
-  Position,
-  Square,
-  pieceTypeToStringForMove as name,
-} from "tsshogi"
+import { attacks } from "./attacks.ts"
+import { adjacent, forwardSquare } from "./coordinates.ts"
+import { Color, PieceType, Position, Square, pieceTypeToStringForMove as name } from "tsshogi"
 import { label } from "../../shared/moveIntent.ts"
 
 // 既存の戦術的な説明がない場合だけ、着手前後の盤面で確認できる変化を示す。
-export function quietMove(
-  before: Position,
-  after: Position,
-  from: Square | PieceType,
-  to: Square,
-) {
+export function quietMove(before: Position, after: Position, from: Square | PieceType, to: Square) {
   const side = before.color
   const enemy = after.color
   const piece = after.board.at(to)!
-  const moved = piece.type === "rook" ? "飛車" : name(piece.type)
-  const near = (a: Square, b: Square) =>
-    Math.max(Math.abs(a.file - b.file), Math.abs(a.rank - b.rank)) === 1
+  const moved = piece.type === PieceType.ROOK ? "飛車" : name(piece.type)
   const own = after.board.listSquaresByColor(side)
-  const support = after
-    .listAttackers(to)
-    .filter((s) => after.board.at(s)?.color === side)
+  const support = after.listAttackers(to).filter((s) => after.board.at(s)?.color === side)
   const king = after.board.findKing(side)
   if (
     from instanceof Square &&
@@ -30,60 +18,16 @@ export function quietMove(
     before.board.hasPower(from, enemy) &&
     !after.board.hasPower(to, enemy)
   ) {
-    const attacker = before
-      .listAttackers(from)
-      .find((s) => before.board.at(s)?.color === enemy)
+    const attacker = before.listAttackers(from).find((s) => before.board.at(s)?.color === enemy)
     if (attacker)
       return {
         purpose: moved + "を逃がす",
         reason: `${label(attacker)}の${name(before.board.at(attacker)!.type)}が利く${label(from)}から、${moved}を${label(to)}に逃がします。`,
       }
   }
-  if (from instanceof Square && piece.type === "pawn") {
-    const rook = support.find(
-      (s) =>
-        s.file === to.file &&
-        after.board.at(s)?.type === "rook" &&
-        (s.rank - from.rank) * (from.rank - to.rank) > 0,
-    )
-    if (rook)
-      return {
-        purpose: "飛車先を伸ばす",
-        reason: `${label(rook)}の飛車の前の歩を進め、飛車の利きを${label(to)}まで伸ばします。`,
-      }
-    if (to.file === 1 || to.file === 9) {
-      const lance = support.find(
-        (s) => s.file === to.file && after.board.at(s)?.type === "lance",
-      )
-      if (lance)
-        return {
-          purpose: "端歩を突く",
-          reason: `端歩を突き、${label(lance)}の香の利きを${label(to)}まで伸ばします。`,
-        }
-    }
-  }
-  if (
-    piece.type === "pawn" &&
-    from instanceof Square &&
-    !before.checked &&
-    !after.checked
-  ) {
-    const bishops = before
-      .listAttackers(to)
-      .filter((s) => before.board.at(s)?.type === "bishop")
-    const ours = bishops.find((s) => before.board.at(s)?.color === side)
-    const theirs = bishops.find((s) => before.board.at(s)?.color === enemy)
-    if (
-      ours &&
-      theirs &&
-      before.listAttackers(ours).some((s) => s.equals(theirs)) &&
-      !after.listAttackers(ours).some((s) => s.equals(theirs))
-    ) {
-      return {
-        purpose: "角道を閉じる",
-        reason: `${label(to)}に歩を突いて、${label(ours)}の角と${label(theirs)}の角の間を遮り、角交換を避けます。`,
-      }
-    }
+  if (from instanceof Square && piece.type === PieceType.PAWN) {
+    const pawn = pawnIntent(before, after, from, to, support)
+    if (pawn) return pawn
   }
   if (king) {
     const guards = (pos: Position, k: Square) =>
@@ -91,33 +35,25 @@ export function quietMove(
         .listSquaresByColor(side)
         .filter(
           (s) =>
-            near(s, k) && ["gold", "silver"].includes(pos.board.at(s)!.type),
+            adjacent(s, k) && [PieceType.GOLD, PieceType.SILVER].includes(pos.board.at(s)!.type),
         )
     const oldKing = before.board.findKing(side)
     const now = guards(after, king)
-    if (oldKing && piece.type === "king") {
-      const newGuard = now.find(
-        (s) =>
-          !near(s, oldKing) &&
-          after.listAttackers(king).some((a) => a.equals(s)),
-      )
+    if (oldKing && piece.type === PieceType.KING) {
+      const newGuard = now.find((s) => !adjacent(s, oldKing) && attacks(after, s, king))
       if (newGuard)
         return {
           purpose: "金銀の利きに入る",
           reason: `${label(newGuard)}の${name(after.board.at(newGuard)!.type)}が利く${label(king)}に玉を移します。`,
         }
       // 同じ金銀のそばでも、玉がその真後ろに回ると囲いの形が変わる。
-      const front = now.find(
-        (s) =>
-          s.file === king.file &&
-          s.rank === king.rank + (side === "black" ? -1 : 1),
-      )
+      const front = now.find((s) => s.equals(forwardSquare(side, king)))
       if (
         front &&
         !before.checked &&
         !after.checked &&
         Math.abs(king.file - 5) > Math.abs(oldKing.file - 5) &&
-        (side === "black" ? king.rank >= 8 : king.rank <= 2) &&
+        (side === Color.BLACK ? king.rank >= 8 : king.rank <= 2) &&
         support.some((s) => now.some((g) => g.equals(s)))
       ) {
         return {
@@ -132,36 +68,10 @@ export function quietMove(
       }
     }
   }
-  if (piece.type === "king") return
+  if (piece.type === PieceType.KING) return
 
-  // 飛車に支えられた相手の歩の直前に、新しく利きが届いた場合。
-  for (const pawn of after.board.listSquaresByColor(enemy)) {
-    if (after.board.at(pawn)!.type !== "pawn") continue
-    const front = new Square(pawn.file, pawn.rank + (side === "black" ? 1 : -1))
-    if (
-      !front.valid ||
-      after.board.at(front) ||
-      (from instanceof Square &&
-        before.listAttackers(front).some((s) => s.equals(from)))
-    )
-      continue
-    if (!after.listAttackers(front).some((s) => s.equals(to))) continue
-    if (
-      after
-        .listAttackers(pawn)
-        .some(
-          (s) =>
-            s.file === pawn.file &&
-            (pawn.rank - s.rank) * (front.rank - pawn.rank) > 0 &&
-            after.board.at(s)?.color === enemy &&
-            after.board.at(s)?.type === "rook",
-        )
-    )
-      return {
-        purpose: "飛車先を受ける",
-        reason: `${label(to)}の${moved}で${label(front)}を押さえ、相手の飛車先の歩が進むのに備えます。`,
-      }
-  }
+  const defense = defendRookPawn(before, after, from, to, moved)
+  if (defense) return defense
   if (from instanceof Square) {
     const opened = openedLine(before, after, from)
     if (opened) return opened
@@ -169,9 +79,9 @@ export function quietMove(
   const supported = own.find(
     (s) =>
       !s.equals(to) &&
-      !["king", "pawn"].includes(after.board.at(s)!.type) &&
+      ![PieceType.KING, PieceType.PAWN].includes(after.board.at(s)!.type) &&
       !before.board.hasPower(s, side) &&
-      after.listAttackers(s).some((a) => a.equals(to)),
+      attacks(after, to, s),
   )
   if (supported)
     return {
@@ -188,14 +98,12 @@ function openedLine(before: Position, after: Position, from: Square) {
     .filter(
       (s) =>
         before.board.at(s)?.color === side &&
-        ["bishop", "rook"].includes(before.board.at(s)!.type),
+        [PieceType.BISHOP, PieceType.ROOK].includes(before.board.at(s)!.type),
     )
   for (const s of rays) {
-    const major = after.board.at(s)!.type === "bishop" ? "角" : "飛車"
+    const major = after.board.at(s)!.type === PieceType.BISHOP ? "角" : "飛車"
     const opened = Square.all.filter(
-      (target) =>
-        after.listAttackers(target).some((a) => a.equals(s)) &&
-        !before.listAttackers(target).some((a) => a.equals(s)),
+      (target) => attacks(after, s, target) && !attacks(before, s, target),
     )
     const target = opened.find((t) => after.board.at(t)?.color === enemy)
     if (target)
@@ -208,6 +116,88 @@ function openedLine(before: Position, after: Position, from: Square) {
       return {
         purpose: major + "の利きを通す",
         reason: `${label(from)}を空け、${label(s)}の${major}の利きをその先の${spaces.length}マスに広げます。`,
+      }
+  }
+}
+
+function pawnIntent(
+  before: Position,
+  after: Position,
+  from: Square,
+  to: Square,
+  support: Square[],
+) {
+  const side = before.color
+  const enemy = after.color
+  const rook = support.find(
+    (s) =>
+      s.file === to.file &&
+      after.board.at(s)?.type === PieceType.ROOK &&
+      (s.rank - from.rank) * (from.rank - to.rank) > 0,
+  )
+  if (rook)
+    return {
+      purpose: "飛車先を伸ばす",
+      reason: `${label(rook)}の飛車の前の歩を進め、飛車の利きを${label(to)}まで伸ばします。`,
+    }
+  if (to.file === 1 || to.file === 9) {
+    const lance = support.find(
+      (s) => s.file === to.file && after.board.at(s)?.type === PieceType.LANCE,
+    )
+    if (lance)
+      return {
+        purpose: "端歩を突く",
+        reason: `端歩を突き、${label(lance)}の香の利きを${label(to)}まで伸ばします。`,
+      }
+  }
+  if (!before.checked && !after.checked) {
+    const bishops = before
+      .listAttackers(to)
+      .filter((s) => before.board.at(s)?.type === PieceType.BISHOP)
+    const ours = bishops.find((s) => before.board.at(s)?.color === side)
+    const theirs = bishops.find((s) => before.board.at(s)?.color === enemy)
+    if (ours && theirs && attacks(before, theirs, ours) && !attacks(after, theirs, ours)) {
+      return {
+        purpose: "角道を閉じる",
+        reason: `${label(to)}に歩を突いて、${label(ours)}の角と${label(theirs)}の角の間を遮り、角交換を避けます。`,
+      }
+    }
+  }
+}
+
+function defendRookPawn(
+  before: Position,
+  after: Position,
+  from: Square | PieceType,
+  to: Square,
+  moved: string,
+) {
+  const enemy = after.color
+  // 飛車に支えられた相手の歩の直前に、新しく利きが届いた場合。
+  for (const pawn of after.board.listSquaresByColor(enemy)) {
+    if (after.board.at(pawn)!.type !== PieceType.PAWN) continue
+    const front = forwardSquare(enemy, pawn)
+    if (
+      !front.valid ||
+      after.board.at(front) ||
+      (from instanceof Square && attacks(before, from, front))
+    )
+      continue
+    if (!attacks(after, to, front)) continue
+    if (
+      after
+        .listAttackers(pawn)
+        .some(
+          (s) =>
+            s.file === pawn.file &&
+            (pawn.rank - s.rank) * (front.rank - pawn.rank) > 0 &&
+            after.board.at(s)?.color === enemy &&
+            after.board.at(s)?.type === PieceType.ROOK,
+        )
+    )
+      return {
+        purpose: "飛車先を受ける",
+        reason: `${label(to)}の${moved}で${label(front)}を押さえ、相手の飛車先の歩が進むのに備えます。`,
       }
   }
 }
